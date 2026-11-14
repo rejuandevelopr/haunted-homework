@@ -11,7 +11,7 @@
   - `AssetLoader` with caching.
   - _Requirements: 4_
 
-- [ ] 3. Toon materials and palette
+- [x] 3. Toon materials and palette
   - `palette.ts` with tokens from art-style.md.
   - Shared 3 step ramp texture.
   - `toonify(object)` that replaces all materials.
