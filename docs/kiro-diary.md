@@ -112,9 +112,9 @@ Conventions:
 - **Kiro feature:** MCP (Playwright). The agent drove a real browser against the running game and read the PNG back, so the comparison used the rendered frame, not the code.
 - **Problems and fixes:**
   - The browser window was 677x861 (portrait), so the framing and sky coverage did not match the 1920x1072 reference. Task 12 now says future screenshots use 1920x1080 and tells the agent to call `browser_resize` first. The review only listed differences that hold at any aspect ratio.
-  - The page logged one console error, a 404 for `/favicon.ico`. The Definition of done says no console errors, so the app needs a favicon (not added yet).
+  - The page logged one console error, a 404 for `/favicon.ico`. The Definition of done says no console errors, so a pumpkin `favicon.svg` was added next to `apps/hollowmere/index.html` and linked from it. A first attempt put it in `apps/hollowmere/public/`, where Vite ignored it, because `vite.config.ts` sets `publicDir` to the shared `/assets` folder. The console still looked clean, but only because the browser quietly ignored the HTML fallback served for `/favicon.svg`. The fix was found by fetching the icon URL in the browser and checking its content type (now `image/svg+xml`). Lesson: a clean console does not prove the file is served.
   - The spec for task 6 describes doorstep pumpkins and a lamp every 10 m, but the screenshot showed small unlit pumpkins and gallows lamps. A passing layout test does not prove the look, which is the reason for a screenshot review.
-  - Playwright MCP wrote its logs and snapshots to `.playwright-mcp/` in the repo root. That folder is not committed.
+  - Playwright MCP wrote its logs and snapshots to `.playwright-mcp/` in the repo root. That folder is now in `.gitignore`.
 - **Credits:** not recorded.
 
 ## Write-up notes

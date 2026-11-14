@@ -4,6 +4,9 @@ asset-packs/
 # Look review screenshots and backups of full size concept art (apps/hollowmere/scripts/shot.mjs)
 .shots/
 
+# Playwright MCP logs and page snapshots
+.playwright-mcp/
+
 # Dependencies and build output
 node_modules/
 dist/

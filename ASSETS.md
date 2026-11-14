@@ -28,6 +28,7 @@ Packs are unzipped into `asset-packs/` (not committed) and converted with `npm r
 | Weapon viewmodel and hands | Blender | planned | Signature asset |
 | Boss enemy | Blender | planned | Pumpkin headed giant |
 | Sky, fog, VFX | Code (shaders) | planned | No external files |
+| Favicon | Hand written SVG (apps/hollowmere/favicon.svg, linked from index.html) | in game | Pumpkin in palette colors (night-navy, pumpkin, candle, slime, ink) |
 
 ## Concept art (reference only, not shipped in the game)
 
