@@ -4,42 +4,46 @@ inclusion: always
 
 # Tech Stack and Code Rules
 
-## Stack
-- Game: Three.js (latest stable), TypeScript, Vite.
-- Postprocessing: pmndrs `postprocessing` library (edge outline, bloom, vignette, color grading).
-- Physics and collision: simple capsule versus static colliders (three-mesh-bvh). No heavy physics engine.
-- Audio: Howler.js.
-- Portal and level API: Next.js app (separate folder `/portal`), serverless routes for saving and loading levels.
-- AI level builder: LLM call on the server only, returns JSON that must pass the level schema validator.
-- Tests: Vitest for unit tests, fast-check for property based tests.
+## Monorepo (npm workspaces)
+```
+/kit                  @hlk/kit — shared skeleton (TypeScript library)
+  /src/schema         question pack schema (zod) — single source of truth
+  /src/engine         answer checking, scoring, adaptive difficulty
+  /src/builder        AI lesson builder (prompt -> question pack)
+  /src/validate       validator used on every pack before play
+  /src/report         learning report
+  /src/ui             palette tokens, fonts, narrator lines (framework free)
+  /test               unit + property based tests
+/apps/hollowmere      3D FPS (Three.js + Vite)
+/apps/seance          2D Ouija tutor (Vite + Canvas or SVG)
+/apps/studio          Lesson Studio: landing, create, review, share, report (Vite + TypeScript)
+/api                  serverless functions: generate pack, save pack, load pack
+/assets               shared models, textures, audio, fonts (see ASSETS.md)
+```
+Root `package.json` declares workspaces: `kit`, `apps/*`, `api`.
 
-## Folder layout
-```
-/game        Three.js game (Vite)
-  /src/core      loop, input, camera, player controller
-  /src/render    toon material, outline, sky, fog, postprocessing
-  /src/entities  enemies, pickups, projectiles
-  /src/level     level loader, kit registry, schema, validator
-  /src/ui        HUD, menus, narrator subtitles
-/portal      Next.js portal, gallery, share pages, level API
-/shared      level schema and validator shared by game and portal
-/assets      models, textures, audio, fonts (see ASSETS.md)
-```
+## Stack
+- TypeScript strict everywhere. Vite for both apps.
+- Hollowmere: Three.js, pmndrs `postprocessing`, three-mesh-bvh, Howler.js.
+- Séance: plain TypeScript with Canvas or SVG, GSAP for planchette motion.
+- Schema and validation: zod.
+- Tests: Vitest + fast-check (property based tests).
+- AI: server side only, Claude API from `/api`. API keys never ship to the browser.
+- Storage for shared packs: a simple key value store (Vercel KV or similar). Packs are JSON.
+- Deploy: Vercel (both apps + api).
 
 ## Code rules
-- TypeScript strict mode. No `any` without a comment explaining why.
-- The level schema lives ONLY in `/shared` and is the single source of truth.
-- Every generated or user level goes through `validateLevel()` before it is loaded. Never load raw AI output.
-- Keep the render loop allocation free (reuse vectors, no `new` in `update()`).
-- Use instancing for repeated props (graves, fences, pumpkins).
-- Every asset loads as compressed `.glb` from `/assets`.
+- Apps import game logic ONLY from `@hlk/kit`. Never copy kit code into an app.
+- The kit has no Three.js or DOM dependencies (except `/src/ui` tokens as plain data).
+- Every pack, whether hand written or AI generated, passes `validatePack()` before an app can load it. Never load raw AI output.
+- Render loop must be allocation free in Hollowmere.
+- Instancing for repeated props.
 
-## Performance budget
-- 60 fps on a mid range laptop (integrated GPU) at 1080p.
-- Under 300 draw calls per frame.
-- Total first load under 15 MB.
+## Performance budget (Hollowmere)
+- 60 fps on a mid range laptop at 1080p, under 300 draw calls, first load under 15 MB.
 
 ## Definition of done for any task
 - Types pass, tests pass, no console errors.
 - Runs in Chrome and Firefox.
-- No new asset added without an entry in ASSETS.md.
+- New assets listed in ASSETS.md.
+- Commit after every task.

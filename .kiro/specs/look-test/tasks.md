@@ -1,6 +1,6 @@
 # Tasks: Look Test
 
-- [ ] 1. Project setup
+- [x] 1. Project setup
   - Create `/game` with Vite + TypeScript (strict), install three, postprocessing, three-mesh-bvh, vitest, fast-check.
   - Add `npm run dev`, `npm run build`, `npm test`.
   - _Requirements: 7_
