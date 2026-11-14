@@ -13,13 +13,18 @@ import {
 } from 'three';
 import { paletteColor } from './render/palette';
 import { Renderer } from './render/Renderer';
+import { Sky } from './render/Sky';
 import { toonify } from './render/toonMaterials';
 
 const container = document.getElementById('app');
 if (!container) throw new Error('Missing #app container');
 
 const scene = new Scene();
+// Fallback only: the sky dome covers the whole background.
 scene.background = paletteColor('night-deep');
+
+const sky = new Sky();
+scene.add(sky);
 
 const camera = new PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 200);
 camera.position.set(0, 1.6, 5);
@@ -49,8 +54,9 @@ scene.add(toonify(knot), toonify(crate), toonify(candle), toonify(ground));
 
 // Cool moon key light (art-style.md). Warm colors (candle, pumpkin) are kept for
 // lanterns and candles so light pools stand out against the cool night.
+// The light comes from the painted moon, so shadows agree with the sky.
 const moon = new DirectionalLight(paletteColor('moonlight'), 2);
-moon.position.set(3, 6, 4);
+moon.position.copy(sky.moonDirection).multiplyScalar(10);
 scene.add(moon, new HemisphereLight(paletteColor('night-purple'), paletteColor('dusk-plum'), 1));
 
 const resize = (): void => renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio);
@@ -61,6 +67,7 @@ const timer = new Timer();
 renderer.webgl.setAnimationLoop((time: number) => {
   timer.update(time);
   const delta = timer.getDelta();
+  sky.update(timer.getElapsed());
   knot.rotation.y += delta * 0.5;
   renderer.render(delta);
 });
