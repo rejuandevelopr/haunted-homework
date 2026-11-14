@@ -5,6 +5,7 @@ import {
   Color,
   DataTexture,
   DoubleSide,
+  FrontSide,
   Group,
   LinearSRGBColorSpace,
   Material,
@@ -23,9 +24,14 @@ import {
 } from 'three';
 import { SURFACE_TOKENS, paletteColor } from './palette';
 import {
+  DIRECTIONAL_SHADOW_LINE,
   HEMISPHERE_HARD_WEIGHT,
   HEMISPHERE_SMOOTH_WEIGHT,
+  TOON_PROGRAM_CACHE_KEY,
   TOON_RAMP_STEPS,
+  TOON_SHADOW_STRENGTH,
+  TOON_SHADOW_TINT,
+  TOON_SHADOW_UNIFORMS,
   createToonRamp,
   disposeToonMaterials,
   getToonMaterial,
@@ -124,19 +130,59 @@ describe('getToonMaterial', () => {
     expect(toon.opacity).toBe(0.5);
   });
 
+  function compileToon(toon: MeshToonMaterial): { fragmentShader: string; uniforms: Record<string, { value: unknown }> } {
+    const toonShader = ShaderLib['toon'];
+    expect(toonShader).toBeDefined();
+    const shader = { fragmentShader: toonShader!.fragmentShader, uniforms: {} as Record<string, { value: unknown }> };
+    toon.onBeforeCompile(shader as unknown as Parameters<MeshToonMaterial['onBeforeCompile']>[0], {} as WebGLRenderer);
+    return shader;
+  }
+
   it('splits hemisphere ambient into two hard tones instead of a smooth gradient', () => {
     // Fails if a three.js upgrade renames the line, so the patch never silently stops working.
     expect(ShaderChunk.lights_pars_begin).toContain(HEMISPHERE_SMOOTH_WEIGHT);
 
-    const toon = getToonMaterial(new MeshStandardMaterial({ color: 0xede3cf }));
-    const toonShader = ShaderLib['toon'];
-    expect(toonShader).toBeDefined();
-    const shader = { fragmentShader: toonShader!.fragmentShader };
-    toon.onBeforeCompile(shader as Parameters<MeshToonMaterial['onBeforeCompile']>[0], {} as WebGLRenderer);
+    const shader = compileToon(getToonMaterial(new MeshStandardMaterial({ color: 0xede3cf })));
     expect(shader.fragmentShader).not.toContain('#include <lights_pars_begin>');
     expect(shader.fragmentShader).toContain(HEMISPHERE_HARD_WEIGHT);
     expect(shader.fragmentShader).not.toContain(HEMISPHERE_SMOOTH_WEIGHT);
-    expect(toon.customProgramCacheKey()).toBe('hlk-toon-hard-hemi');
+  });
+
+  it('tints directional shadows toward night-navy at 60 % instead of removing the light', () => {
+    // Fails if a three.js upgrade changes the shadow line, so the patch never silently stops working.
+    expect(ShaderChunk.lights_fragment_begin).toContain(DIRECTIONAL_SHADOW_LINE);
+
+    const toon = getToonMaterial(new MeshStandardMaterial({ color: 0xede3cf }));
+    const shader = compileToon(toon);
+    expect(shader.fragmentShader).not.toContain(DIRECTIONAL_SHADOW_LINE);
+    expect(shader.fragmentShader).toContain('hlkShadow = min( hlkShadow, ( directLight.visible && receiveShadow ) ? getShadow(');
+    expect(shader.fragmentShader).toContain('uniform vec3 hlkShadowTint;');
+    // The tint runs after the lighting and before fog (opaque_fragment comes first in the toon shader).
+    const tint = shader.fragmentShader.indexOf('outgoingLight = mix( outgoingLight, hlkShadowTint');
+    expect(tint).toBeGreaterThan(shader.fragmentShader.indexOf('vec3 outgoingLight ='));
+    expect(tint).toBeLessThan(shader.fragmentShader.indexOf('#include <fog_fragment>'));
+
+    expect(TOON_SHADOW_TINT).toBe('night-navy');
+    expect(TOON_SHADOW_STRENGTH).toBeCloseTo(0.6);
+    expect(shader.uniforms['hlkShadowTint']).toBe(TOON_SHADOW_UNIFORMS.hlkShadowTint);
+    expect((TOON_SHADOW_UNIFORMS.hlkShadowTint.value as Color).equals(paletteColor('night-navy'))).toBe(true);
+    expect(shader.uniforms['hlkShadowStrength']?.value).toBe(TOON_SHADOW_STRENGTH);
+    expect(toon.customProgramCacheKey()).toBe(TOON_PROGRAM_CACHE_KEY);
+  });
+
+  it('never makes a shadow pure black: a shadowed color keeps 40 % of its lit value', () => {
+    const tint = paletteColor(TOON_SHADOW_TINT);
+    const lit = paletteColor('stone-blue');
+    const shadowed = lit.clone().lerp(tint, TOON_SHADOW_STRENGTH);
+    expect(shadowed.r).toBeGreaterThan(0);
+    expect(shadowed.getHex()).not.toBe(0);
+    // Even a black surface in shadow lands on the tint, not on black.
+    expect(new Color(0x000000).lerp(tint, TOON_SHADOW_STRENGTH).getHex()).not.toBe(0);
+  });
+
+  it('casts shadows from the faces it draws, so faces turned away from the moon never self shadow', () => {
+    expect(getToonMaterial(new MeshStandardMaterial()).shadowSide).toBe(FrontSide);
+    expect(getToonMaterial(new MeshStandardMaterial({ side: DoubleSide })).shadowSide).toBe(DoubleSide);
   });
 
   it('returns toon materials unchanged', () => {

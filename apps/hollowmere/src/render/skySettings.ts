@@ -79,8 +79,10 @@ export const DEFAULT_SKY_SETTINGS: Readonly<SkySettings> = {
     sun: 'sun',
     sunGlow: 'dawn-horizon',
   },
-  // Low enough to sit framed at the street end (70 degree vertical fov).
-  moonElevationDeg: 20,
+  // Low enough to sit framed at the street end (70 degree vertical fov, so the top of a
+  // level view is 35 degrees up), high enough that shadows stay short: a caster throws
+  // a shadow 1 / tan(26) = 2.05 times its height (it was 2.75 at 20 degrees).
+  moonElevationDeg: 26,
   moonAzimuthDeg: 18,
   moonRadiusDeg: 4.5,
   haloRadiusDeg: 14,

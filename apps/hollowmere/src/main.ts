@@ -1,4 +1,5 @@
 import {
+  Box3,
   BoxGeometry,
   FogExp2,
   HemisphereLight,
@@ -10,6 +11,7 @@ import {
   SphereGeometry,
   Timer,
   TorusKnotGeometry,
+  Vector3,
 } from 'three';
 import { createKeyLight } from './render/lighting';
 import { paletteColor } from './render/palette';
@@ -71,7 +73,11 @@ const hemisphere = new HemisphereLight();
 const keyLight = createKeyLight();
 scene.add(hemisphere, keyLight, keyLight.target);
 
-const timeOfDay = new TimeOfDay({ sky, fog, hemisphere, keyLight }, NIGHT);
+// The play area: every shadow caster and receiver. The shadow frustum is fitted to
+// it, so its texels are spent only where the player can see shadows.
+const shadowArea = new Box3(new Vector3(-10, 0, -10), new Vector3(10, 3, 10));
+
+const timeOfDay = new TimeOfDay({ sky, fog, hemisphere, keyLight, shadowArea }, NIGHT);
 
 // Debug: hold T to scrub time of day toward sunrise, Shift+T back toward night.
 let scrubHeld = false;

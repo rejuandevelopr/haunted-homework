@@ -38,7 +38,8 @@ What to match:
   - Key light: one directional light. At night it is the moon in `moonlight` (pale blue-white). Toward sunrise it turns into the sun (see Time of day).
   - Warm light only from lanterns and candles (`candle`, `pumpkin`), so light pools stand out against the cool night.
   - Ambient: hemisphere light, dusk-teal sky, stone-blue ground at night.
-  - Shadows: one directional shadow map from the key light, soft but stylized, with bias and normal bias set so there is no shadow acne.
+  - Shadows: one directional shadow map from the key light, fitted to the play area, with no shadow acne. Shadows are never pure black: a shadowed surface keeps its toon lighting and leans 60% toward `night-navy`, with a hard edge, so it reads as one flat toon shadow band.
+  - The moon sits about 26 degrees up, high enough that shadows stay short (about twice the caster's height).
 
 ## Palette (use these tokens, nothing else)
 Rule: the scene is cool blue and teal. Only pumpkin, candle and slime are warm or bright. No purple surfaces.

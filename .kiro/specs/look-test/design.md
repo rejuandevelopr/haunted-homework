@@ -44,7 +44,8 @@ Inverted sphere, custom ShaderMaterial: 2 octave fbm noise clouds stepped into 3
 `THREE.FogExp2` in dusk-teal at night, density 0.0275 so the street end (40 m) is about 70 percent faded. Thinner and paler (mist) toward sunrise.
 
 ### Lighting
-- Key light: one directional light (`render/lighting.ts`). Moon in `moonlight` (#DCE8F5, pale blue-white) at night, turning into the sun (#FFE3A3) at sunrise. One shadow map 2048, tight frustum around the street, bias -0.0005 and normal bias 0.03 m (about 2.5 texels) against shadow acne.
+- Key light: one directional light (`render/lighting.ts`). Moon in `moonlight` (#DCE8F5, pale blue-white) at 26 degrees at night, turning into the sun (#FFE3A3) at sunrise. One shadow map 4096. Each time the light moves, the orthographic shadow frustum is fitted to the play area box as seen from the light, and the biases follow the fit: normal bias 2 texels, depth bias 2 cm. Toon materials cast from front faces (`shadowSide = side`), so faces turned away from the light never test against their own depth.
+- Shadow band: the toon shader keeps the light in shadow and instead tints the result 60% toward `night-navy`, thresholding the PCF result into a hard edge. Shadows are never pure black.
 - Warm light only from lanterns and candles, in `candle` or `pumpkin`, so light pools contrast with the cool night. Point lights only for the 3 or 4 nearest lanterns (rest use emissive + bloom) to save performance.
 - Hemisphere light: dusk-teal sky, stone-blue ground at night.
 

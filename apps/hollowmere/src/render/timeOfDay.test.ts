@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { FogExp2, HemisphereLight } from 'three';
+import { Box3, FogExp2, HemisphereLight, Vector3 } from 'three';
 import { createKeyLight } from './lighting';
 import { paletteColor } from './palette';
 import { createSkyUniforms, DEFAULT_SKY_SETTINGS } from './skySettings';
@@ -22,6 +22,7 @@ function createTargets() {
     fog: new FogExp2(0x000000),
     hemisphere: new HemisphereLight(),
     keyLight: createKeyLight(),
+    shadowArea: new Box3(new Vector3(-10, 0, -10), new Vector3(10, 3, 10)),
   };
 }
 

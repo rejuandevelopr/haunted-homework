@@ -1,5 +1,13 @@
-import { Color, LinearSRGBColorSpace, Vector3, type DirectionalLight, type FogExp2, type HemisphereLight } from 'three';
-import { aimKeyLight, DEFAULT_KEY_LIGHT_SHADOW } from './lighting';
+import {
+  Color,
+  LinearSRGBColorSpace,
+  Vector3,
+  type Box3,
+  type DirectionalLight,
+  type FogExp2,
+  type HemisphereLight,
+} from 'three';
+import { aimKeyLight, DEFAULT_KEY_LIGHT_SHADOW, type KeyLightShadowSettings } from './lighting';
 import { LIGHT_ONLY_TOKENS, paletteColor, type ColorToken, type PaletteToken } from './palette';
 import { DEFAULT_SKY_SETTINGS, skyDirection, type SkyUniforms } from './skySettings';
 
@@ -78,7 +86,7 @@ const DAWN_KEY: TimeOfDayKey = {
   keyColor: 'moonlight',
   keyIntensity: 1.5,
   keyFromSun: 0.35,
-  moonElevationDeg: 14,
+  moonElevationDeg: 20,
   moonVisibility: 0.6,
   sunElevationDeg: -3,
   sunVisibility: 1,
@@ -99,7 +107,7 @@ const SUNRISE_KEY: TimeOfDayKey = {
   keyColor: 'sun',
   keyIntensity: 2.6,
   keyFromSun: 1,
-  moonElevationDeg: 8,
+  moonElevationDeg: 14,
   moonVisibility: 0,
   sunElevationDeg: 8,
   sunVisibility: 1,
@@ -261,12 +269,14 @@ export interface TimeOfDayTargets {
   fog: FogExp2;
   hemisphere: HemisphereLight;
   keyLight: DirectionalLight;
+  /** Box around every shadow caster and receiver. The shadow frustum is fitted to it. */
+  shadowArea: Box3;
 }
 
 export interface TimeOfDayOptions {
   curve?: TimeOfDayCurve;
-  /** Distance from the key light target to the key light. Default matches the shadow settings. */
-  keyLightDistance?: number;
+  /** Key light shadow settings. Pass the same ones given to `createKeyLight`. */
+  keyLightShadow?: KeyLightShadowSettings;
 }
 
 /**
@@ -277,13 +287,13 @@ export class TimeOfDay {
   readonly state: TimeOfDayState = createTimeOfDayState();
   private readonly targets: TimeOfDayTargets;
   private readonly curve: TimeOfDayCurve;
-  private readonly keyLightDistance: number;
+  private readonly keyLightShadow: KeyLightShadowSettings;
   private current = Number.NaN;
 
   constructor(targets: TimeOfDayTargets, initial: number = NIGHT, options: TimeOfDayOptions = {}) {
     this.targets = targets;
     this.curve = options.curve ?? new TimeOfDayCurve();
-    this.keyLightDistance = options.keyLightDistance ?? DEFAULT_KEY_LIGHT_SHADOW.distance;
+    this.keyLightShadow = options.keyLightShadow ?? DEFAULT_KEY_LIGHT_SHADOW;
     this.set(initial);
   }
 
@@ -326,6 +336,6 @@ export class TimeOfDay {
 
     keyLight.color.copy(s.keyColor);
     keyLight.intensity = s.keyIntensity;
-    aimKeyLight(keyLight, s.keyDirection, this.keyLightDistance);
+    aimKeyLight(keyLight, s.keyDirection, this.targets.shadowArea, this.keyLightShadow);
   }
 }

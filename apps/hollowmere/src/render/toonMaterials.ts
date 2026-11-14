@@ -33,13 +33,66 @@ const HARD_HEMISPHERE_LIGHTS_CHUNK = ShaderChunk.lights_pars_begin.replace(
   HEMISPHERE_HARD_WEIGHT,
 );
 
+/** The line in three's lights chunk that darkens a directional light by its shadow map. */
+export const DIRECTIONAL_SHADOW_LINE =
+  'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
+/** Its replacement: keep the light, only record how much of the fragment is in shadow. */
+const DIRECTIONAL_SHADOW_CAPTURE =
+  'hlkShadow = min( hlkShadow, ' + DIRECTIONAL_SHADOW_LINE.slice('directLight.color *= '.length, -';'.length) + ' );';
+
+const SHADOW_LIGHTS_CHUNK =
+  'float hlkShadow = 1.0;\n' + ShaderChunk.lights_fragment_begin.replace(DIRECTIONAL_SHADOW_LINE, () => DIRECTIONAL_SHADOW_CAPTURE);
+
 /**
- * `onBeforeCompile` for every toon material. The gradient map only bands direct
- * lights. Three adds hemisphere light as a smooth gradient on top, which blurs the
- * bands on curved shapes, so the ambient is split into two hard tones instead.
+ * Toon shadow band (art-style.md): cast shadows are never black. A shadowed
+ * fragment keeps its toon lighting and leans `TOON_SHADOW_STRENGTH` of the way
+ * toward the `TOON_SHADOW_TINT` token. The soft PCF result is thresholded into a
+ * hard edge, so the shadow reads as one flat band and filter noise never shows.
  */
-export function hardenHemisphereLight(shader: { fragmentShader: string }): void {
-  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_pars_begin>', HARD_HEMISPHERE_LIGHTS_CHUNK);
+export const TOON_SHADOW_TINT: PaletteToken = 'night-navy';
+export const TOON_SHADOW_STRENGTH = 0.6;
+/** Shadow map coverage where the band edge starts and ends (about one pixel of smoothing). */
+export const TOON_SHADOW_EDGE = [0.4, 0.6] as const;
+
+/** Shared by every toon material, so the tint can be changed in one place at runtime. */
+export const TOON_SHADOW_UNIFORMS = {
+  hlkShadowTint: { value: paletteColor(TOON_SHADOW_TINT) },
+  hlkShadowStrength: { value: TOON_SHADOW_STRENGTH },
+};
+
+const SHADOW_BAND_GLSL = /* glsl */ `
+float hlkShadowBand = 1.0 - smoothstep( ${TOON_SHADOW_EDGE[0].toFixed(2)}, ${TOON_SHADOW_EDGE[1].toFixed(2)}, hlkShadow );
+outgoingLight = mix( outgoingLight, hlkShadowTint, hlkShadowStrength * hlkShadowBand );
+#include <opaque_fragment>`;
+
+const SHADOW_BAND_UNIFORMS_GLSL = 'uniform vec3 hlkShadowTint;\nuniform float hlkShadowStrength;\nvoid main() {';
+
+/** Bumped whenever the shader patch changes, so three never reuses an old program. */
+export const TOON_PROGRAM_CACHE_KEY = 'hlk-toon-hard-hemi-shadow-band';
+
+/** The parts of three's shader object the patch touches. */
+export interface ToonShader {
+  fragmentShader: string;
+  uniforms: Record<string, { value: unknown }>;
+}
+
+/**
+ * `onBeforeCompile` for every toon material.
+ * - Hard hemisphere: the gradient map only bands direct lights. Three adds hemisphere
+ *   light as a smooth gradient on top, which blurs the bands on curved shapes, so the
+ *   ambient is split into two hard tones instead.
+ * - Shadow band: directional shadows tint toward night-navy instead of removing the
+ *   light (see TOON_SHADOW_TINT).
+ */
+export function patchToonShader(shader: ToonShader): void {
+  // Function replacements, so "$" in three's chunks is never read as a pattern.
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <lights_pars_begin>', () => HARD_HEMISPHERE_LIGHTS_CHUNK)
+    .replace('#include <lights_fragment_begin>', () => SHADOW_LIGHTS_CHUNK)
+    .replace('#include <opaque_fragment>', () => SHADOW_BAND_GLSL)
+    .replace('void main() {', () => SHADOW_BAND_UNIFORMS_GLSL);
+  shader.uniforms['hlkShadowTint'] = TOON_SHADOW_UNIFORMS.hlkShadowTint;
+  shader.uniforms['hlkShadowStrength'] = TOON_SHADOW_UNIFORMS.hlkShadowStrength;
 }
 
 /** Token used when a source material has no color at all. */
@@ -137,10 +190,15 @@ export function getToonMaterial(source: Material): MeshToonMaterial {
     opacity,
     alphaTest,
     side,
+    // Cast shadows from the same faces that are drawn. Three defaults to back faces,
+    // which made faces turned slightly away from the moon (still in the toon mid
+    // band) test against their own depth: the heavy stripes. With front faces, lit
+    // faces are cleared by the normal bias and faces turned away are reliably in shadow.
+    shadowSide: side,
     vertexColors,
   });
-  material.onBeforeCompile = hardenHemisphereLight;
-  material.customProgramCacheKey = () => 'hlk-toon-hard-hemi';
+  material.onBeforeCompile = patchToonShader;
+  material.customProgramCacheKey = () => TOON_PROGRAM_CACHE_KEY;
   created.add(material);
   cache.set(key, material);
   return material;
