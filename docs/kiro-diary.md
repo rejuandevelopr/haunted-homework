@@ -105,5 +105,17 @@ Conventions:
 - **Problems and fixes:** The mock images contain colors the palette bans (brown timber, purple candy) and mock artifacts (a red health bar behind "Lives", placeholder footers). The steering file says to ignore those. The full-size originals are kept in `.shots/concept-originals`, which is git-ignored.
 - **Credits:** not recorded.
 
+### 2026-11-15 · Playwright MCP look review of the street
+- **Built:** No game code. Added `.kiro/settings/mcp.json` with the Playwright MCP server (`npx @playwright/mcp@latest`). Through it, the agent opened the dev server at `http://localhost:5173`, waited 3 seconds, took a screenshot and compared it with `docs/concept/street.jpg`. The review turned into sub-tasks 12.1 to 12.7 in `.kiro/specs/look-test/tasks.md`:
+  - Three main differences, by impact: (1) smooth, upright houses instead of crooked half-timbered ones, with a warm tan wash on the left walls that the palette bans; (2) cobbles that read as flat slabs, with noisy outline scribbles in the distance and no curbs; (3) a flat, off-center moon, hard-edged clouds and weak distance fog.
+  - Smaller gaps: no glowing jack o' lanterns on the doorsteps, no window candles, lanterns on free-standing gallows posts instead of wall brackets, and a stone cross in the right foreground that the reference does not have.
+- **Kiro feature:** MCP (Playwright). The agent drove a real browser against the running game and read the PNG back, so the comparison used the rendered frame, not the code.
+- **Problems and fixes:**
+  - The browser window was 677x861 (portrait), so the framing and sky coverage did not match the 1920x1072 reference. Task 12 now says future screenshots use 1920x1080 and tells the agent to call `browser_resize` first. The review only listed differences that hold at any aspect ratio.
+  - The page logged one console error, a 404 for `/favicon.ico`. The Definition of done says no console errors, so the app needs a favicon (not added yet).
+  - The spec for task 6 describes doorstep pumpkins and a lamp every 10 m, but the screenshot showed small unlit pumpkins and gallows lamps. A passing layout test does not prove the look, which is the reason for a screenshot review.
+  - Playwright MCP wrote its logs and snapshots to `.playwright-mcp/` in the repo root. That folder is not committed.
+- **Credits:** not recorded.
+
 ## Write-up notes
 
