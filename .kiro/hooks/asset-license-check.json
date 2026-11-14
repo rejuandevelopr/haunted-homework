@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Asset license check",
+      "trigger": "PostFileCreate",
+      "description": "When a new model, texture, audio or font file is added under /assets, make sure ASSETS.md lists it with a source and a CC0 or self made license.",
+      "matcher": "(^|[\\\\/])assets[\\\\/]",
+      "action": {
+        "type": "agent",
+        "prompt": "A new file was added under /assets. Check ASSETS.md. If this file (or its pack) is not listed with a source link and a CC0 or self made license, add a row with status 'downloaded' and ask me to confirm the source and license. Never accept assets with unclear or non open licenses."
+      }
+    }
+  ]
+}

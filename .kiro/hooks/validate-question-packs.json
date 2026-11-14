@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Validate question packs",
+      "trigger": "PostFileSave",
+      "description": "Whenever a question pack JSON is saved, run the kit validator on it and report any errors.",
+      "matcher": "((^|[\\\\/])kit[\\\\/]test[\\\\/]fixtures[\\\\/]|(^|[\\\\/])apps[\\\\/].*[\\\\/]packs[\\\\/]).*\\.json$",
+      "action": {
+        "type": "agent",
+        "prompt": "A question pack JSON was saved. Run the kit validator (validatePack from @hlk/kit) against this file. If it fails, list each error in plain English and propose a fix to the pack. Never change the validator to make a pack pass."
+      }
+    }
+  ]
+}
