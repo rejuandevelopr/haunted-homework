@@ -1,24 +1,13 @@
-import {
-  Box3,
-  BoxGeometry,
-  FogExp2,
-  HemisphereLight,
-  Mesh,
-  MeshStandardMaterial,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Scene,
-  SphereGeometry,
-  Timer,
-  TorusKnotGeometry,
-  Vector3,
-} from 'three';
+import { FogExp2, HemisphereLight, PerspectiveCamera, PointLight, Scene, Timer, type Vector3 } from 'three';
+import { AssetLoader } from './core/AssetLoader';
+import { parseLayout } from './level/layout';
+import { buildLevel } from './level/SceneBuilder';
+import { SPAWN, STREET_LAYOUT, STREET_LAYOUT_BOUNDS } from './level/street.layout';
 import { createKeyLight } from './render/lighting';
 import { paletteColor } from './render/palette';
 import { Renderer } from './render/Renderer';
 import { Sky } from './render/Sky';
 import { NIGHT, TIME_OF_DAY_SCRUB_RATE, TimeOfDay } from './render/timeOfDay';
-import { toonify } from './render/toonMaterials';
 
 const container = document.getElementById('app');
 if (!container) throw new Error('Missing #app container');
@@ -30,52 +19,52 @@ scene.background = paletteColor('ink-night');
 const sky = new Sky();
 scene.add(sky);
 
+// Spawn at the graveyard gate end, eye height 1.6 m, looking down the street toward the moon.
 const camera = new PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 200);
-camera.position.set(0, 1.6, 5);
-camera.lookAt(0, 1, 0);
+camera.position.set(...SPAWN);
+camera.rotation.set(0, 0, 0, 'YXZ');
+
+// Dev only: ?cam=x,y,z,yawDeg,pitchDeg places the camera (for look review screenshots).
+if (import.meta.env.DEV) {
+  const cam = new URLSearchParams(window.location.search).get('cam')?.split(',').map(Number);
+  if (cam && cam.length === 5 && cam.every(Number.isFinite)) {
+    const [x, y, z, yaw, pitch] = cam as [number, number, number, number, number];
+    camera.position.set(x, y, z);
+    camera.rotation.set((pitch * Math.PI) / 180, (yaw * Math.PI) / 180, 0, 'YXZ');
+  }
+}
 
 const renderer = new Renderer(container, scene, camera);
 
-// Temporary look check scene until the street scene builder lands (task 6):
-// toon shapes for the outlines and shadows, an emissive candle for the bloom.
-const knot = new Mesh(new TorusKnotGeometry(0.8, 0.25, 96, 16), new MeshStandardMaterial({ color: paletteColor('bone') }));
-knot.position.set(0, 1.4, 0);
-
-const crate = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: paletteColor('pumpkin') }));
-crate.position.set(-2, 0.5, 0.5);
-crate.rotation.y = 0.6;
-
-const candle = new Mesh(
-  new SphereGeometry(0.25, 16, 12),
-  new MeshStandardMaterial({ color: paletteColor('candle'), emissive: paletteColor('candle'), emissiveIntensity: 3 }),
-);
-candle.position.set(2, 0.6, 0.5);
-
-const ground = new Mesh(new PlaneGeometry(20, 20), new MeshStandardMaterial({ color: paletteColor('stone-blue') }));
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-
-for (const prop of [knot, crate]) {
-  prop.castShadow = true;
-  prop.receiveShadow = true;
-}
-// The candle is a light source: it casts no shadow.
-
-scene.add(toonify(knot), toonify(crate), toonify(candle), toonify(ground));
-
 // Fog, ambient and the key light (moon at night, sun at sunrise). Their colors,
 // strengths and the key light direction all come from the time of day.
-// Warm colors (candle, pumpkin) stay for lanterns and candles so light pools
-// stand out against the cool night.
 const fog = new FogExp2(paletteColor('dusk-teal'));
 scene.fog = fog;
 const hemisphere = new HemisphereLight();
 const keyLight = createKeyLight();
 scene.add(hemisphere, keyLight, keyLight.target);
 
-// The play area: every shadow caster and receiver. The shadow frustum is fitted to
-// it, so its texels are spent only where the player can see shadows.
-const shadowArea = new Box3(new Vector3(-10, 0, -10), new Vector3(10, 3, 10));
+/**
+ * Warm light pools at every lantern (art-style.md: warm light only from lanterns and
+ * candles). Task 7 replaces these with point lights for only the nearest lanterns.
+ */
+function addLightPools(anchors: readonly Vector3[]): void {
+  for (const anchor of anchors) {
+    const light = new PointLight(paletteColor('candle'), 12, 9, 2);
+    light.position.copy(anchor);
+    scene.add(light);
+  }
+}
+
+// Every layout passes the parser before it reaches the scene builder.
+const layout = parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS);
+const level = await buildLevel(layout, new AssetLoader());
+scene.add(level.root);
+addLightPools(level.lightAnchors);
+
+// The play area for the shadow map: the box around every layout entry, so the whole
+// street casts and receives shadows. The frustum is fitted to it.
+const shadowArea = level.bounds.clone();
 
 const timeOfDay = new TimeOfDay({ sky, fog, hemisphere, keyLight, shadowArea }, NIGHT);
 
@@ -107,6 +96,5 @@ renderer.webgl.setAnimationLoop((time: number) => {
   const delta = timer.getDelta();
   sky.update(timer.getElapsed());
   if (scrubHeld) timeOfDay.scrub((shiftHeld ? -1 : 1) * TIME_OF_DAY_SCRUB_RATE * delta);
-  knot.rotation.y += delta * 0.5;
   renderer.render(delta);
 });

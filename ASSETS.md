@@ -19,7 +19,7 @@ Status key: planned, downloaded, in game, cut
 | Zombies | Zombie Apocalypse Kit | Quaternius | https://quaternius.com/packs/zombieapocalypsekit.html | CC0 | planned | Zombie enemies |
 | Bats and monsters | LowPoly Animated Monsters | Quaternius | https://quaternius.itch.io/lowpoly-animated-monsters | CC0 | planned | Bats, extras |
 
-Packs are unzipped into `asset-packs/` (not committed) and converted with `npm run assets:optimize --workspace apps/hollowmere`. Only the 31 models listed in `apps/hollowmere/src/level/kitRegistry.ts` are committed under `assets/models/`. The game loads a model only when a level layout references its kit key. Registry total is 1.25 MB, and the first load stays far below the 15 MB budget.
+Packs are unzipped into `asset-packs/` (not committed) and converted with `npm run assets:optimize --workspace apps/hollowmere`. Only the 31 models listed in `apps/hollowmere/src/level/kitRegistry.ts` are committed under `assets/models/`. The game loads a model only when a level layout references its kit key. Registry total is 1.25 MB, and the first load stays far below the 15 MB budget. After changing the registry, run `npm run assets:measure --workspace apps/hollowmere` to regenerate the model bounds in `apps/hollowmere/src/level/kitBounds.ts`.
 
 ## Self made
 

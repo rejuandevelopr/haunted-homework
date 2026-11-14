@@ -50,7 +50,7 @@ Inverted sphere, custom ShaderMaterial: 2 octave fbm noise clouds stepped into 3
 - Hemisphere light: dusk-teal sky, stone-blue ground at night.
 
 ### Layout format
-`street.layout.ts` exports an array of `{ kit: string, pos: [x,y,z], rotY: number, scale?: number }`. The kit key maps to a model path in `kitRegistry.ts`. This is the same format the AI level builder will use later, so we validate the idea early.
+`street.layout.ts` exports an array of `{ kit: string, pos: [x,y,z], rotY: number, rotZ?: number, scale?: number }`. `rotZ` is a small tilt (at most 15 degrees) around the model's own Z axis, applied before `rotY`, so crooked walls can lean. `parseLayout` (`level/layout.ts`) validates every entry: known static kit key, finite numbers, inside the layout bounds. The kit key maps to a model path in `kitRegistry.ts`. This is the same format the AI level builder will use later, so we validate the idea early.
 
 ### Collision
 Merge static collider meshes into one BVH. Player is a capsule (radius 0.35, height 1.7) with a simple sweep and slide.

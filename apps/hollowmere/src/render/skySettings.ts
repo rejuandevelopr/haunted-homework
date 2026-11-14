@@ -83,14 +83,17 @@ export const DEFAULT_SKY_SETTINGS: Readonly<SkySettings> = {
   // level view is 35 degrees up), high enough that shadows stay short: a caster throws
   // a shadow 1 / tan(26) = 2.05 times its height (it was 2.75 at 20 degrees).
   moonElevationDeg: 26,
-  moonAzimuthDeg: 18,
+  // Close to straight down the street (-Z), so the moon sits in the gap between the
+  // rooftops at the far end (street.layout.ts). At 18 degrees the right hand roofs hid it.
+  moonAzimuthDeg: 4,
   moonRadiusDeg: 4.5,
   haloRadiusDeg: 14,
   haloStrength: 0.45,
   moonVisibility: 1,
-  // Below the horizon at night. It rises at the street end, left of the moon.
+  // Below the horizon at night. It rises at the street end, left of the moon, inside
+  // the rooftop gap (at -20 degrees the left hand houses hid it).
   sunElevationDeg: -10,
-  sunAzimuthDeg: -20,
+  sunAzimuthDeg: -4,
   sunRadiusDeg: 3.5,
   sunGlowRadiusDeg: 28,
   sunGlowStrength: 0.6,

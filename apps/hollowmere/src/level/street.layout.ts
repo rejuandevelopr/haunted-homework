@@ -1,0 +1,464 @@
+import { KIT_BOUNDS } from './kitBounds';
+import type { KitKey } from './kitRegistry';
+import type { LayoutBounds, LayoutEntry, Vec3 } from './layout';
+
+/**
+ * Hollowmere Lane look test street (docs/concept/street.jpg).
+ *
+ * Coordinates: meters, +Y up. The street runs along Z. The player starts at the
+ * graveyard gate (+Z) and looks down -Z toward the moon at the far end. +X is the
+ * right hand side. Every entry uses a kit key from kitRegistry.ts.
+ *
+ * Building modules (Kenney Fantasy Town Kit) are 1 m cells at scale 1. They are
+ * placed at `MODULE` scale, so one wall piece is one 3 m story. Each upper story
+ * juts out toward the street (`jetty`) and every house leans in a little (`lean`),
+ * so the upper floors close in over the player like in the concept art.
+ */
+
+/** Building module scale: one Kenney 1 m cell becomes a 3 m story. */
+export const MODULE = 3;
+
+export const STREET = {
+  /** z of the street start (graveyard gate end). */
+  startZ: 20,
+  /** z of the street end (moon end). Houses and fog continue past it. */
+  endZ: -20,
+  /** Distance from the street center line to the ground floor facades. */
+  halfWidth: 4.5,
+  /** Distance from the center line to the curb (start of the raised sidewalk). */
+  curb: 3,
+} as const;
+
+/** Street length in meters (40). */
+export const STREET_LENGTH = STREET.startZ - STREET.endZ;
+
+/** Player eye position at the start, just inside the graveyard gate. */
+export const SPAWN: Vec3 = [0, 1.6, STREET.startZ - 2];
+
+/** Every entry must sit inside this box (graveyard behind the start, fog silhouettes past the end). */
+export const STREET_LAYOUT_BOUNDS: LayoutBounds = {
+  min: [-14, -1, -40],
+  max: [14, 16, 32],
+};
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/** Deterministic random numbers (mulberry32), so the layout is the same every load. */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const round = (n: number): number => Math.round(n * 1000) / 1000 + 0;
+
+function entry(kit: KitKey, x: number, y: number, z: number, rotY = 0, scale = 1, rotZ = 0): LayoutEntry {
+  const e: LayoutEntry = { kit, pos: [round(x), round(y), round(z)], rotY: round(rotY) };
+  if (rotZ !== 0) e.rotZ = round(rotZ);
+  if (scale !== 1) e.scale = round(scale);
+  return e;
+}
+
+/**
+ * Places a prop so the center of its ground footprint lands on (x, z), whatever
+ * the model's own pivot. Most kit pivots sit off center (fences, candles).
+ */
+function prop(kit: KitKey, x: number, z: number, rotY = 0, scale = 1, y = groundY(x, z)): LayoutEntry {
+  const { min, max } = KIT_BOUNDS[kit];
+  const cx = ((min[0] + max[0]) / 2) * scale;
+  const cz = ((min[2] + max[2]) / 2) * scale;
+  // Turn the pivot offset by rotY (three.js Y rotation: x' = x cos + z sin, z' = -x sin + z cos).
+  const c = Math.cos(rotY);
+  const s = Math.sin(rotY);
+  return entry(kit, x - (cx * c + cz * s), y, z - (-cx * s + cz * c), rotY, scale);
+}
+
+/** Side of the street: -1 left, +1 right. */
+type Side = -1 | 1;
+
+/** Turn that makes a wall's outer face (+X in the model) face the street center. */
+const facingStreet = (side: Side): number => (side > 0 ? Math.PI : 0);
+
+// ---------------------------------------------------------------------------
+// Houses
+// ---------------------------------------------------------------------------
+
+/** Wall module letters used in house facades. */
+const WALLS = {
+  D: 'wall_wood_door',
+  W: 'wall_wood_window',
+  S: 'wall_wood_shutters',
+  P: 'wall_wood',
+  T: 'wall_stone',
+} as const satisfies Record<string, KitKey>;
+
+type WallLetter = keyof typeof WALLS;
+
+interface House {
+  side: Side;
+  /** z of the house end nearest the street start. The house runs toward -Z. */
+  z: number;
+  /** One string per story, ground floor first, one letter per 3 m module (see WALLS). */
+  floors: readonly string[];
+  /** How far each upper story juts toward the street, in meters. */
+  jetty: number;
+  /** Inward lean in radians. */
+  lean: number;
+  /** 'eave': ridge along the street. 'gable': the gable end faces the street. */
+  roof: 'eave' | 'gable';
+  /** Use the steep roof. Its atlas paints it red, so the look test street does not use it. */
+  high?: boolean;
+  chimney?: boolean;
+  /** Also close the ground floor ends (next to open ground instead of a neighbor). */
+  openEnds?: boolean;
+}
+
+/** Distance from the street center to a house's facade at a story's base. */
+function facadeAt(house: House, story: number): number {
+  const y = story * MODULE;
+  return STREET.halfWidth - story * house.jetty - y * Math.tan(house.lean);
+}
+
+function houseEntries(house: House): LayoutEntry[] {
+  const out: LayoutEntry[] = [];
+  const { side } = house;
+  const width = house.floors[0]!.length;
+  const rotY = facingStreet(side);
+  // Ry(rotY) * Rz(rotZ) tips the wall top toward the street for both sides.
+  const rotZ = -house.lean;
+  const zMax = house.z;
+  const zMin = house.z - width * MODULE;
+
+  house.floors.forEach((row, story) => {
+    if (row.length !== width) throw new Error(`House at z ${house.z}: every story needs ${width} modules.`);
+    const facade = facadeAt(house, story);
+    // The wall's outer face sits at model x = 0.5, so the cell center is half a module behind the facade.
+    const cellX = side * (facade + MODULE / 2);
+    const y = story * MODULE;
+    [...row].forEach((letter, i) => {
+      const kit = WALLS[letter as WallLetter];
+      if (!kit) throw new Error(`House at z ${house.z}: unknown wall letter "${letter}".`);
+      out.push(entry(kit, cellX, y, zMax - (i + 0.5) * MODULE, rotY, MODULE, rotZ));
+    });
+    // End walls close the gaps where neighbors jut out differently or stand lower.
+    if (story > 0 || house.openEnds) {
+      out.push(entry('wall_wood', cellX, y, zMax - MODULE / 2, -Math.PI / 2, MODULE));
+      out.push(entry('wall_wood', cellX, y, zMin + MODULE / 2, Math.PI / 2, MODULE));
+    }
+    // Beam under each jutting story.
+    if (story > 0) {
+      for (let i = 0; i < width; i += 1) {
+        out.push(entry('overhang', side * (facadeAt(house, story - 1) + MODULE / 2), y - MODULE, zMax - (i + 0.5) * MODULE, rotY, MODULE, rotZ));
+      }
+    }
+  });
+
+  const top = house.floors.length;
+  const roofY = top * MODULE;
+  const roofFacade = facadeAt(house, top - 1) - MODULE * Math.tan(house.lean);
+  const roofX = side * (roofFacade + MODULE / 2);
+  const roofKit: KitKey = house.high ? 'roof_high_gable' : 'roof_gable';
+  for (let i = 0; i < width; i += 1) {
+    const z = zMax - (i + 0.5) * MODULE;
+    if (house.roof === 'eave') out.push(entry(roofKit, roofX, roofY, z, rotY, MODULE, rotZ));
+    else out.push(entry(roofKit, roofX, roofY, z, Math.PI / 2, MODULE));
+  }
+  if (house.chimney) {
+    out.push(entry('chimney', roofX + side * MODULE * 0.2, roofY + MODULE * 0.15, zMin + MODULE * 0.6, rotY, MODULE));
+  }
+  return out;
+}
+
+/** Right side (+X), from the start toward the moon. */
+const RIGHT_HOUSES: House[] = [
+  { side: 1, z: 20, floors: ['DT', 'SW', 'WS'], jetty: 0.6, lean: 0.05, roof: 'eave', chimney: true, openEnds: true },
+  { side: 1, z: 14, floors: ['D', 'S', 'W'], jetty: 0.55, lean: 0.06, roof: 'gable' },
+  { side: 1, z: 11, floors: ['TDT', 'WSW'], jetty: 0.7, lean: 0.045, roof: 'eave', chimney: true },
+  // Two stories: a third one would clip the moon's right edge seen from the spawn.
+  { side: 1, z: 2, floors: ['DS', 'WS'], jetty: 0.55, lean: 0.065, roof: 'eave' },
+  { side: 1, z: -4, floors: ['D', 'W'], jetty: 0.65, lean: 0.055, roof: 'gable' },
+  { side: 1, z: -7, floors: ['TD', 'SS'], jetty: 0.6, lean: 0.05, roof: 'eave', chimney: true },
+  { side: 1, z: -13, floors: ['D', 'W'], jetty: 0.7, lean: 0.06, roof: 'gable' },
+  { side: 1, z: -16, floors: ['DT', 'WS'], jetty: 0.6, lean: 0.05, roof: 'eave' },
+  // Past the street end: fog silhouettes.
+  { side: 1, z: -22, floors: ['TD', 'WW'], jetty: 0.55, lean: 0.055, roof: 'eave' },
+  { side: 1, z: -28, floors: ['D', 'S'], jetty: 0.6, lean: 0.05, roof: 'gable', openEnds: true },
+];
+
+/** Left side (-X). The first 8 m are the graveyard plot. */
+const LEFT_HOUSES: House[] = [
+  { side: -1, z: 12, floors: ['TD', 'WS', 'SW'], jetty: 0.6, lean: 0.055, roof: 'eave', chimney: true, openEnds: true },
+  { side: -1, z: 6, floors: ['D', 'S', 'W'], jetty: 0.55, lean: 0.05, roof: 'gable' },
+  { side: -1, z: 3, floors: ['DT', 'SW'], jetty: 0.7, lean: 0.06, roof: 'eave' },
+  { side: -1, z: -3, floors: ['TDT', 'WSW', 'SWS'], jetty: 0.55, lean: 0.05, roof: 'eave', chimney: true },
+  { side: -1, z: -12, floors: ['D', 'W'], jetty: 0.65, lean: 0.065, roof: 'gable' },
+  { side: -1, z: -15, floors: ['DT', 'WS', 'WP'], jetty: 0.6, lean: 0.055, roof: 'eave' },
+  // Past the street end: fog silhouettes.
+  { side: -1, z: -21, floors: ['TD', 'SW'], jetty: 0.55, lean: 0.05, roof: 'eave' },
+  { side: -1, z: -27, floors: ['D', 'W'], jetty: 0.6, lean: 0.055, roof: 'gable', openEnds: true },
+];
+
+/** Low house across the far end, facing the player. Kept low so the moon stays clear above it. */
+function endHouse(): LayoutEntry[] {
+  const out: LayoutEntry[] = [];
+  const z = -33;
+  // Outer face toward +Z: Ry(-90 degrees) turns the model +X to world +Z.
+  const rotY = -Math.PI / 2;
+  const row = 'SDS';
+  [...row].forEach((letter, i) => {
+    const x = -MODULE + i * MODULE;
+    out.push(entry(WALLS[letter as WallLetter], x, 0, z - MODULE / 2, rotY, MODULE));
+    out.push(entry('roof_gable', x, MODULE, z - MODULE / 2, rotY, MODULE));
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Ground: cobblestones, sidewalks, graveyard ground
+// ---------------------------------------------------------------------------
+
+/** Cobble grid spacing and stone size: small gaps between stones get their own ink line. */
+const STONE_PITCH = 0.62;
+const STONE_SCALE = 0.56;
+/** Base slab size. Two slabs span the road between the curbs. */
+const BASE_SCALE = STREET.curb;
+/** Slab thickness: the model is 0.025 m thick per unit of scale. */
+const SLAB = 0.025 * BASE_SCALE;
+/**
+ * The road base sits this far below the cobblestones (which are only 1.4 cm thick),
+ * so the gaps between stones are real depth steps and get an ink line even close up.
+ */
+const STONE_RELIEF = 0.05;
+/** The sidewalk is two slabs on top of the sunken base, so the curb is this high. */
+export const SIDEWALK_TOP = 2 * SLAB - STONE_RELIEF;
+
+/** z range covered by cobblestones. Elsewhere the road shows its sunken base. */
+const STONES_FROM_Z = 21;
+const STONES_TO_Z = -26;
+
+/** Ground height: cobbles at 0, the bare road base a little lower, the sidewalk past the curb raised. */
+function groundY(x: number, z: number): number {
+  if (Math.abs(x) > STREET.curb) return SIDEWALK_TOP;
+  return z <= STONES_FROM_Z && z >= STONES_TO_Z ? 0 : -STONE_RELIEF;
+}
+
+function groundEntries(): LayoutEntry[] {
+  const out: LayoutEntry[] = [];
+  const random = rng(1031);
+
+  // Base slabs under everything, top at y = 0. Past the curb they are raised by one
+  // slab to form the sidewalk, so their street facing edge is the curb.
+  for (let z = 30 - BASE_SCALE / 2; z > -38; z -= BASE_SCALE) {
+    for (let x = -BASE_SCALE * 2.5; x <= BASE_SCALE * 2.5; x += BASE_SCALE) {
+      const base = -SLAB - STONE_RELIEF;
+      out.push(entry('cobble_road', x, base, z, 0, BASE_SCALE));
+      if (Math.abs(x) > STREET.curb) {
+        out.push(entry('cobble_road', x, base + SLAB, z, 0, BASE_SCALE));
+        out.push(entry('cobble_road', x, base + 2 * SLAB, z, 0, BASE_SCALE));
+      }
+    }
+  }
+
+  // Loose cobblestones on the road, rows offset like a running bond, each a little
+  // tilted and turned so the ink pass outlines every stone.
+  const columns = Math.floor((STREET.curb * 2) / STONE_PITCH);
+  const startX = -((columns - 1) * STONE_PITCH) / 2;
+  let row = 0;
+  for (let z = STONES_FROM_Z; z > STONES_TO_Z; z -= STONE_PITCH, row += 1) {
+    const offset = row % 2 === 0 ? 0 : STONE_PITCH / 2;
+    for (let c = 0; c < columns - (row % 2); c += 1) {
+      const jitterX = (random() - 0.5) * 0.06;
+      const jitterZ = (random() - 0.5) * 0.06;
+      const turn = (random() - 0.5) * 0.12;
+      const tilt = (random() - 0.5) * 0.08;
+      const size = STONE_SCALE * (0.92 + random() * 0.12);
+      out.push(entry('cobble_road', startX + offset + c * STONE_PITCH + jitterX, 0, z + jitterZ, turn, size, tilt));
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Graveyard: the plot on the left at the start, and the gate behind the player
+// ---------------------------------------------------------------------------
+
+/** A straight fence run from (x0, z0) to (x1, z1), panels of `scale` meters. */
+function fenceRun(x0: number, z0: number, x1: number, z1: number, scale: number, gateAt = -1, brokenAt: readonly number[] = []): LayoutEntry[] {
+  const out: LayoutEntry[] = [];
+  const length = Math.hypot(x1 - x0, z1 - z0);
+  const count = Math.max(1, Math.round(length / scale));
+  // The fence model runs along +X; three's Y rotation turns +X toward -Z for positive angles.
+  const rotY = Math.atan2(-(z1 - z0), x1 - x0);
+  for (let i = 0; i < count; i += 1) {
+    const f = (i + 0.5) / count;
+    const kit: KitKey = i === gateAt ? 'fence_gate' : brokenAt.includes(i) ? 'fence_broken' : 'fence';
+    out.push(prop(kit, x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, rotY, scale));
+  }
+  return out;
+}
+
+function graveyardEntries(): LayoutEntry[] {
+  const out: LayoutEntry[] = [];
+  const random = rng(77);
+  const wobble = (): number => (random() - 0.5) * 0.3;
+
+  // Left plot (z 12 to 20): stone back wall, fence along the street, graves inside.
+  for (let z = 20 - MODULE / 2; z > 12; z -= MODULE) {
+    out.push(entry('wall_stone', -9 - MODULE / 2, 0, z, 0, MODULE));
+  }
+  out.push(...fenceRun(-4.2, 20, -4.2, 12.2, 1.35, 2, [4]));
+  const plotGraves: [KitKey, number, number, number][] = [
+    ['grave_cross', -5.4, 18.6, 1.5],
+    ['grave_round', -6.9, 18.9, 1.7],
+    ['grave_mound', -8.1, 17.2, 0.6],
+    ['grave_round', -5.6, 16.1, 1.6],
+    ['coffin', -7.1, 15.4, 1.8],
+    ['grave_cross', -5.3, 13.6, 1.4],
+    ['grave_mound', -7.8, 13.4, 0.55],
+    ['grave_round', -6.6, 12.9, 1.5],
+  ];
+  for (const [kit, x, z, scale] of plotGraves) out.push(prop(kit, x, z, Math.PI / 2 + wobble(), scale));
+  out.push(prop('pumpkin_small', -6.2, 17.3, 0.4, 0.55));
+  out.push(prop('pumpkin', -8.2, 19.2, 1.1, 0.5));
+
+  // Behind the start: an iron fence across the street with the gate in the middle,
+  // graves beyond it, a stone wall closing the view.
+  out.push(...fenceRun(-4.5, 21.4, 4.5, 21.4, 1.5, 3, [1]));
+  for (let x = -9 - MODULE / 2; x < 9; x += MODULE) {
+    out.push(entry('wall_stone', x + MODULE / 2, 0, 29 + MODULE / 2, Math.PI / 2, MODULE));
+  }
+  // Right side of the graveyard (the right house row starts at z 20).
+  for (let z = 20 + MODULE / 2; z < 29; z += MODULE) {
+    out.push(entry('wall_stone', STREET.halfWidth + MODULE / 2, 0, z, Math.PI, MODULE));
+  }
+  for (let z = 20 + MODULE / 2; z < 29; z += MODULE) {
+    out.push(entry('wall_stone', -9 - MODULE / 2, 0, z, 0, MODULE));
+  }
+  const gateGraves: [KitKey, number, number, number][] = [
+    ['grave_cross', -2.8, 23.2, 1.5],
+    ['grave_round', -0.9, 24.1, 1.7],
+    ['grave_mound', 1.6, 23.6, 0.6],
+    ['grave_cross', 3.3, 24.4, 1.4],
+    ['coffin', -3.4, 26.1, 1.8],
+    ['grave_round', 0.6, 26.6, 1.6],
+    ['grave_mound', -6.4, 24.8, 0.55],
+    ['grave_cross', 2.4, 27.4, 1.5],
+    ['grave_round', -5.8, 27.5, 1.6],
+  ];
+  for (const [kit, x, z, scale] of gateGraves) out.push(prop(kit, x, z, wobble(), scale));
+  // Candles by the gate: the light pool of the graveyard.
+  out.push(prop('candle_cluster', -1.9, 22.0, 0.3, 0.8));
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Street props: lanterns every 10 m, doorstep pumpkins, curb clutter
+// ---------------------------------------------------------------------------
+
+/** Lamp posts alternate sides every 10 m. The arm (model +Z) reaches over the street. */
+const LAMP_POSTS: readonly [Side, number][] = [
+  [1, 17],
+  [-1, 7],
+  [1, -3],
+  [-1, -13],
+  [1, -23],
+];
+
+/** Doorstep dressing per side: z of each door, and which pumpkins sit there. */
+function doorDressing(houses: readonly House[]): LayoutEntry[] {
+  const out: LayoutEntry[] = [];
+  const random = rng(houses[0]!.side > 0 ? 5 : 9);
+  for (const house of houses) {
+    const ground = house.floors[0]!;
+    const door = ground.indexOf('D');
+    if (door < 0 || house.z < STREET.endZ) continue;
+    const zDoor = house.z - (door + 0.5) * MODULE;
+    const x = house.side * (STREET.halfWidth - 0.55);
+    // A jack o' lantern on one side of the door, a plain pumpkin on the other.
+    const flip = random() > 0.5 ? 1 : -1;
+    out.push(prop('pumpkin_jack', x, zDoor + flip * 0.95, facingStreet(house.side) + Math.PI / 2 + (random() - 0.5) * 0.6, 0.42));
+    out.push(prop('pumpkin', x + house.side * 0.05, zDoor - flip * 1.0, random() * 6, 0.5));
+    if (random() > 0.4) out.push(prop('pumpkin_small', x - house.side * 0.45, zDoor - flip * 1.35, random() * 6, 0.5));
+  }
+  return out;
+}
+
+/**
+ * Clutter on the cobbles along each curb, so no 4 by 4 m patch of street floor is
+ * left empty (art-style.md, Composition rules). One piece every `CURB_CLUTTER_PITCH`
+ * meters per side, the sides offset by half a pitch, inner edges at
+ * `CURB_CLUTTER_INNER`: the clear lane in the middle stays just under 4 m wide.
+ */
+const CURB_CLUTTER_PITCH = 3.5;
+
+/** Clutter kits and scales, cycled along each curb. Graves only near the graveyard. */
+const CURB_KITS: readonly [KitKey, number][] = [
+  ['pumpkin', 0.55],
+  ['fence_broken', 1.3],
+  ['pumpkin_small', 0.6],
+  ['pumpkin_jack', 0.42],
+  ['coffin', 1.8],
+  ['pumpkin', 0.5],
+];
+const GRAVEYARD_CURB_KITS: readonly [KitKey, number][] = [
+  ['grave_round', 1.5],
+  ['grave_cross', 1.3],
+  ['pumpkin_small', 0.6],
+];
+/** Clutter starting at or above this z uses the graveyard kits. */
+const GRAVEYARD_CURB_FROM_Z = 12;
+
+function curbClutter(side: Side): LayoutEntry[] {
+  const out: LayoutEntry[] = [];
+  const random = rng(side > 0 ? 4242 : 2424);
+  let i = side > 0 ? 0 : 3;
+  for (let z = STREET.startZ - 0.9 - (side > 0 ? CURB_CLUTTER_PITCH / 2 : 0); z > STREET.endZ; z -= CURB_CLUTTER_PITCH, i += 1) {
+    const kits = z >= GRAVEYARD_CURB_FROM_Z ? GRAVEYARD_CURB_KITS : CURB_KITS;
+    const [kit, scale] = kits[i % kits.length]!;
+    // Long pieces lie along the curb; round ones get any turn.
+    const along = kit === 'coffin' || kit === 'fence_broken';
+    const rotY = along ? Math.PI / 2 + (random() - 0.5) * 0.4 : random() * Math.PI * 2;
+    const x = side * (CURB_CLUTTER_INNER + halfWidthX(kit, scale, rotY));
+    out.push(prop(kit, x, z + (random() - 0.5) * 0.6, rotY, scale));
+  }
+  return out;
+}
+
+/** Footprint half width of a prop at a scale, along X, for curb placement. */
+function halfWidthX(kit: KitKey, scale: number, rotY: number): number {
+  const { min, max } = KIT_BOUNDS[kit];
+  const hx = ((max[0] - min[0]) / 2) * scale;
+  const hz = ((max[2] - min[2]) / 2) * scale;
+  return Math.abs(hx * Math.cos(rotY)) + Math.abs(hz * Math.sin(rotY));
+}
+
+/** Inner edge of curb clutter, measured from the center line. Under 2 m keeps the clear lane under 4 m. */
+export const CURB_CLUTTER_INNER = 1.85;
+
+function streetProps(): LayoutEntry[] {
+  const out: LayoutEntry[] = [];
+  for (const [side, z] of LAMP_POSTS) {
+    // Model +Z is the arm. Ry(-90 degrees) points it to -X (from the right side to the center).
+    out.push(entry('lamp_post', side * (STREET.curb + 0.5), SIDEWALK_TOP, z, -side * (Math.PI / 2)));
+  }
+  out.push(...doorDressing(RIGHT_HOUSES), ...doorDressing(LEFT_HOUSES));
+  out.push(...curbClutter(1), ...curbClutter(-1));
+  return out;
+}
+
+/** The street, as plain layout entries. Validate with `parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS)`. */
+export const STREET_LAYOUT: readonly LayoutEntry[] = [
+  ...groundEntries(),
+  ...RIGHT_HOUSES.flatMap(houseEntries),
+  ...LEFT_HOUSES.flatMap(houseEntries),
+  ...endHouse(),
+  ...graveyardEntries(),
+  ...streetProps(),
+];

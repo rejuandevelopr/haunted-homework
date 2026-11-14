@@ -26,7 +26,7 @@
   - Posterized fbm clouds, moon, drift.
   - _Requirements: 3_
 
-- [ ] 6. Street layout and scene builder
+- [x] 6. Street layout and scene builder
   - `street.layout.ts` with buildings, props and lanterns.
   - Layout parser plus property based tests (bounds, unknown kits rejected).
   - Instancing for repeated props.

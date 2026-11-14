@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "assets:optimize": "node scripts/optimize-assets.mjs",
+    "assets:measure": "node scripts/measure-kits.mjs",
     "test": "vitest run"
   },
   "dependencies": {
