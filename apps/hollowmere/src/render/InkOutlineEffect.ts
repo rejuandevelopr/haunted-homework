@@ -13,6 +13,8 @@ import { DEFAULT_POST_SETTINGS, outlineThicknessPx, type OutlineSettings } from 
  *
  * The four taps sit half a line width away, so a silhouette (marked on both sides)
  * comes out one line width wide.
+ *
+ * `inkEdge.ts` holds a CPU copy of this math for tests. Keep the two in sync.
  */
 const fragmentShader = /* glsl */ `
 uniform sampler2D normalBuffer;

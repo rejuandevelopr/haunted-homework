@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   BoxGeometry,
+  Color,
   DataTexture,
   DoubleSide,
   Group,
+  LinearSRGBColorSpace,
   Material,
   Mesh,
   MeshBasicMaterial,
@@ -13,10 +15,16 @@ import {
   NearestFilter,
   Object3D,
   RedFormat,
+  SRGBColorSpace,
+  ShaderChunk,
+  ShaderLib,
   Texture,
+  type WebGLRenderer,
 } from 'three';
 import { PALETTE_TOKENS, paletteColor } from './palette';
 import {
+  HEMISPHERE_HARD_WEIGHT,
+  HEMISPHERE_SMOOTH_WEIGHT,
   TOON_RAMP_STEPS,
   createToonRamp,
   disposeToonMaterials,
@@ -66,6 +74,16 @@ describe('toon ramp', () => {
     expect(mid).toBeLessThan(light);
   });
 
+  it('steps are clearly apart on screen after sRGB encoding', () => {
+    const onScreen = TOON_RAMP_STEPS.map((step) => {
+      const v = step / 255;
+      return new Color().setRGB(v, v, v, LinearSRGBColorSpace).getRGB({ r: 0, g: 0, b: 0 }, SRGBColorSpace).r;
+    });
+    const [shadow, mid, light] = onScreen as [number, number, number];
+    expect(mid - shadow).toBeGreaterThan(0.2);
+    expect(light - mid).toBeGreaterThan(0.2);
+  });
+
   it('getToonRamp returns one shared instance', () => {
     expect(getToonRamp()).toBe(getToonRamp());
     expect(createToonRamp()).not.toBe(getToonRamp());
@@ -104,6 +122,21 @@ describe('getToonMaterial', () => {
     expect(toon.emissiveIntensity).toBe(2);
     expect(toon.transparent).toBe(true);
     expect(toon.opacity).toBe(0.5);
+  });
+
+  it('splits hemisphere ambient into two hard tones instead of a smooth gradient', () => {
+    // Fails if a three.js upgrade renames the line, so the patch never silently stops working.
+    expect(ShaderChunk.lights_pars_begin).toContain(HEMISPHERE_SMOOTH_WEIGHT);
+
+    const toon = getToonMaterial(new MeshStandardMaterial({ color: 0xede3cf }));
+    const toonShader = ShaderLib['toon'];
+    expect(toonShader).toBeDefined();
+    const shader = { fragmentShader: toonShader!.fragmentShader };
+    toon.onBeforeCompile(shader as Parameters<MeshToonMaterial['onBeforeCompile']>[0], {} as WebGLRenderer);
+    expect(shader.fragmentShader).not.toContain('#include <lights_pars_begin>');
+    expect(shader.fragmentShader).toContain(HEMISPHERE_HARD_WEIGHT);
+    expect(shader.fragmentShader).not.toContain(HEMISPHERE_SMOOTH_WEIGHT);
+    expect(toon.customProgramCacheKey()).toBe('hlk-toon-hard-hemi');
   });
 
   it('returns toon materials unchanged', () => {

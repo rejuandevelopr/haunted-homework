@@ -54,7 +54,7 @@ describe('createPostEffects', () => {
   it('applies the settings', () => {
     expect(effects.bloom.luminanceMaterial.threshold).toBe(DEFAULT_POST_SETTINGS.bloom.luminanceThreshold);
     expect(effects.bloom.intensity).toBe(DEFAULT_POST_SETTINGS.bloom.intensity);
-    expect(effects.toneMapping.mode).toBe(ToneMappingMode.NEUTRAL);
+    expect(effects.toneMapping.mode).toBe(ToneMappingMode.LINEAR);
     expect(effects.vignette.darkness).toBe(DEFAULT_POST_SETTINGS.vignette.darkness);
   });
 });
@@ -65,15 +65,15 @@ describe('InkOutlineEffect', () => {
     expect(outline.inkColor.equals(paletteColor('ink'))).toBe(true);
   });
 
-  it('is 2 px at 1080p and scales with the drawing buffer height', () => {
+  it('is 3 px at 1080p and scales with the drawing buffer height', () => {
     const outline = new InkOutlineEffect(new Texture());
-    expect(outline.thicknessPx).toBe(2);
+    expect(outline.thicknessPx).toBe(3);
     outline.setSize(3840, 2160);
-    expect(outline.thicknessPx).toBe(4);
+    expect(outline.thicknessPx).toBe(6);
     outline.setSize(1280, 720);
-    expect(outline.thicknessPx).toBeCloseTo(1.3333, 3);
-    outline.setSize(1920, 1080);
     expect(outline.thicknessPx).toBe(2);
+    outline.setSize(1920, 1080);
+    expect(outline.thicknessPx).toBe(3);
   });
 
   it('reads the normal buffer it was given', () => {

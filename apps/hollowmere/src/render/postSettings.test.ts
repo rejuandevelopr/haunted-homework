@@ -15,14 +15,14 @@ describe('post effect order', () => {
 });
 
 describe('outlineThicknessPx', () => {
-  it('is 2 px at 1080p', () => {
-    expect(outlineThicknessPx(1080)).toBe(2);
+  it('is 3 px at 1080p', () => {
+    expect(outlineThicknessPx(1080)).toBe(3);
   });
 
   it('scales with the buffer height', () => {
-    expect(outlineThicknessPx(1440)).toBeCloseTo(2.6667, 3);
-    expect(outlineThicknessPx(2160)).toBe(4);
-    expect(outlineThicknessPx(720)).toBeCloseTo(1.3333, 3);
+    expect(outlineThicknessPx(1440)).toBe(4);
+    expect(outlineThicknessPx(2160)).toBe(6);
+    expect(outlineThicknessPx(720)).toBe(2);
   });
 
   it('never drops below 1 px', () => {
@@ -31,9 +31,9 @@ describe('outlineThicknessPx', () => {
   });
 
   it('falls back to the reference width for invalid heights', () => {
-    expect(outlineThicknessPx(0)).toBe(2);
-    expect(outlineThicknessPx(-5)).toBe(2);
-    expect(outlineThicknessPx(Number.NaN)).toBe(2);
+    expect(outlineThicknessPx(0)).toBe(3);
+    expect(outlineThicknessPx(-5)).toBe(3);
+    expect(outlineThicknessPx(Number.NaN)).toBe(3);
   });
 
   it('honours a custom reference', () => {

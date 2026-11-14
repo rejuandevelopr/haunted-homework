@@ -5,6 +5,7 @@ import {
   MeshToonMaterial,
   NearestFilter,
   RedFormat,
+  ShaderChunk,
   type Material,
   type Mesh,
   type Object3D,
@@ -14,10 +15,32 @@ import {
 import { nearestToken, paletteColor, type PaletteToken } from './palette';
 
 /**
- * Brightness of the three ramp steps: shadow, mid, light (0 to 255).
- * Shadows stay above black so the palette colors still read in the dark.
+ * Brightness of the three ramp steps: shadow, mid, light (0 to 255, linear light).
+ * Picked so the bands are evenly spaced on screen after sRGB encoding: about 54 %,
+ * 77 % and 100 % brightness. The old 90 / 175 / 255 came out at 63 / 85 / 100 %,
+ * so mid and light were hard to tell apart. Shadows stay above black so the palette
+ * colors still read in the dark.
  */
-export const TOON_RAMP_STEPS = [90, 175, 255] as const;
+export const TOON_RAMP_STEPS = [64, 144, 255] as const;
+
+/** The line in three's hemisphere light that blends sky and ground smoothly by the normal. */
+export const HEMISPHERE_SMOOTH_WEIGHT = 'float hemiDiffuseWeight = 0.5 * dotNL + 0.5;';
+/** Its replacement: sky color on up facing sides, ground color on down facing sides. */
+export const HEMISPHERE_HARD_WEIGHT = 'float hemiDiffuseWeight = step( 0.0, dotNL );';
+
+const HARD_HEMISPHERE_LIGHTS_CHUNK = ShaderChunk.lights_pars_begin.replace(
+  HEMISPHERE_SMOOTH_WEIGHT,
+  HEMISPHERE_HARD_WEIGHT,
+);
+
+/**
+ * `onBeforeCompile` for every toon material. The gradient map only bands direct
+ * lights. Three adds hemisphere light as a smooth gradient on top, which blurs the
+ * bands on curved shapes, so the ambient is split into two hard tones instead.
+ */
+export function hardenHemisphereLight(shader: { fragmentShader: string }): void {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_pars_begin>', HARD_HEMISPHERE_LIGHTS_CHUNK);
+}
 
 /** Token used when a source material has no color at all. */
 const FALLBACK_TOKEN: PaletteToken = 'bone';
@@ -116,6 +139,8 @@ export function getToonMaterial(source: Material): MeshToonMaterial {
     side,
     vertexColors,
   });
+  material.onBeforeCompile = hardenHemisphereLight;
+  material.customProgramCacheKey = () => 'hlk-toon-hard-hemi';
   created.add(material);
   cache.set(key, material);
   return material;

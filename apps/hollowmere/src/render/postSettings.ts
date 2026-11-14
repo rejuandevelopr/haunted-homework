@@ -9,8 +9,8 @@ export const POST_EFFECT_ORDER = ['outline', 'bloom', 'colorGrade', 'vignette', 
 
 export type PostEffectKey = (typeof POST_EFFECT_ORDER)[number];
 
-/** Outlines are 2 px wide at 1080p (art-style.md) and scale with the buffer height. */
-export const OUTLINE_REFERENCE_PX = 2;
+/** Outlines are 3 px wide at 1080p and scale with the buffer height. */
+export const OUTLINE_REFERENCE_PX = 3;
 export const OUTLINE_REFERENCE_HEIGHT = 1080;
 
 /**
@@ -23,9 +23,12 @@ export interface OutlineSettings {
   /** Line width in pixels at the reference height. */
   thicknessPx: number;
   referenceHeight: number;
-  /** Relative jump in inverse depth that counts as an edge (silhouettes, steps). */
+  /**
+   * Relative jump in inverse depth that starts an edge (silhouettes, steps, and inner
+   * overlaps where an object passes in front of itself). The line is full strength at 2x.
+   */
   depthThreshold: number;
-  /** 1 - dot(n1, n2) that counts as a crease. 0.4 is roughly a 53 degree bend. */
+  /** 1 - dot(n1, n2) that starts a crease line (inner edges). The line is full strength at 1.5x. */
   normalThreshold: number;
   /** View distance in meters where outlines start fading, so fog can swallow far buildings. */
   fadeStart: number;
@@ -71,8 +74,14 @@ export const DEFAULT_POST_SETTINGS: Readonly<PostSettings> = {
   outline: {
     thicknessPx: OUTLINE_REFERENCE_PX,
     referenceHeight: OUTLINE_REFERENCE_HEIGHT,
-    depthThreshold: 0.05,
-    normalThreshold: 0.4,
+    // A gap of g meters behind a surface at distance D measures about g / (D + g).
+    // 0.05 needed a 10 % gap for a full line (1.1 m at 10 m), so close overlaps such
+    // as the torus knot crossing itself could lose their line. 0.02 is full at 4 %
+    // (0.42 m at 10 m) and still stays off curved surfaces (see inkEdge.test.ts).
+    depthThreshold: 0.02,
+    // 0.2 starts a crease at about 37 degrees and is full at about 46, so 45 degree
+    // bevels on low poly props get a full line. 0.4 started at 53 degrees.
+    normalThreshold: 0.2,
     fadeStart: 30,
     fadeEnd: 70,
   },
@@ -92,9 +101,12 @@ export const DEFAULT_POST_SETTINGS: Readonly<PostSettings> = {
     darkness: 0.55,
   },
   toneMapping: {
-    // Neutral keeps base colors close to the palette and only rolls off highlights.
-    // ACES and AgX shift hues, which would pull colors off the palette.
-    mode: ToneMappingMode.NEUTRAL,
+    // Linear only applies exposure and clamps, so palette colors reach the screen
+    // unchanged and HDR glow cores clip to a pale highlight under the bloom.
+    // Not NEUTRAL: below 0.08 in the darkest channel it subtracts up to 0.04 from
+    // every channel, which made dark plum render as saturated red at night.
+    // ACES and AgX shift hues, which would also pull colors off the palette.
+    mode: ToneMappingMode.LINEAR,
   },
 };
 
