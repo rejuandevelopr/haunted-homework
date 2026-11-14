@@ -25,11 +25,11 @@ main.ts
 On load, every mesh's material is replaced with `MeshToonMaterial`:
 - `map` = the original KayKit atlas texture if present.
 - `gradientMap` = a 3 pixel ramp texture (NearestFilter) built once and shared.
-- If no texture, `color` = nearest palette token.
+- If no texture, `color` = nearest surface palette token (light only tokens such as `moonlight` are skipped).
 This one function is the main reason mixed packs look like one game.
 
 ### Outlines
-`postprocessing` edge detection on depth and normals, ink color #141014. Thickness scales with resolution. Inverted hull reserved for viewmodel and boss later.
+`postprocessing` edge detection on depth and normals, ink color #141014, 3 px at 1080p. Lines cover silhouettes and inner edges (overlaps and creases). Thickness scales with resolution. Inverted hull reserved for viewmodel and boss later.
 
 ### Postprocessing order
 RenderPass → Outline (edge) → Bloom (luminance threshold so only lights glow) → Color grade (LUT or simple tint toward palette) → Vignette → Tone mapping.
@@ -41,9 +41,9 @@ Inverted sphere, custom ShaderMaterial: 2 octave fbm noise clouds stepped into 3
 `THREE.FogExp2` in night-purple, density tuned so the street end is about 70 percent faded.
 
 ### Lighting
-- Directional moon light, cool, one shadow map 2048, tight frustum around the street.
-- Point lights only for the 3 or 4 nearest lanterns (rest use emissive + bloom) to save performance.
-- Hemisphere light, plum ground, purple sky.
+- Key light: directional moon light in `moonlight` (#DCD4F2, pale lavender-white), one shadow map 2048, tight frustum around the street.
+- Warm light only from lanterns and candles, in `candle` or `pumpkin`, so light pools contrast with the cool night. Point lights only for the 3 or 4 nearest lanterns (rest use emissive + bloom) to save performance.
+- Hemisphere light: night-purple sky, dusk-plum ground.
 
 ### Layout format
 `street.layout.ts` exports an array of `{ kit: string, pos: [x,y,z], rotY: number, scale?: number }`. The kit key maps to a model path in `kitRegistry.ts`. This is the same format the AI level builder will use later, so we validate the idea early.

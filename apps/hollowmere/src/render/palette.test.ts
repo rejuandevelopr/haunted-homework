@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { Color } from 'three';
-import { PALETTE, PALETTE_TOKENS, nearestToken, paletteColor, paletteHex } from './palette';
+import {
+  LIGHT_ONLY_TOKENS,
+  PALETTE,
+  PALETTE_TOKENS,
+  SURFACE_TOKENS,
+  nearestToken,
+  paletteColor,
+  paletteHex,
+} from './palette';
 
 describe('palette', () => {
   it('holds exactly the art-style.md tokens', () => {
@@ -12,11 +20,20 @@ describe('palette', () => {
       pumpkin: '#F28C28',
       candle: '#FFD27A',
       bone: '#EDE3CF',
+      moonlight: '#DCD4F2',
       slime: '#8BD448',
       'blood-candy': '#D9344A',
       ink: '#141014',
     });
-    expect(PALETTE_TOKENS).toHaveLength(9);
+    expect(PALETTE_TOKENS).toHaveLength(10);
+  });
+
+  it('keeps moonlight for lights only', () => {
+    expect(LIGHT_ONLY_TOKENS).toEqual(['moonlight']);
+    expect(SURFACE_TOKENS).not.toContain('moonlight');
+    expect(SURFACE_TOKENS).toHaveLength(PALETTE_TOKENS.length - LIGHT_ONLY_TOKENS.length);
+    // Materials never snap to a light color, even an exact match.
+    expect(nearestToken(paletteHex('moonlight'))).not.toBe('moonlight');
   });
 
   it('paletteHex and paletteColor round trip to the sRGB hex', () => {
@@ -41,18 +58,18 @@ describe('palette', () => {
   });
 
   /** **Validates: Requirements 2** (colors come only from palette tokens) */
-  it('property: the nearest token for any color is a palette token', () => {
+  it('property: the nearest token for any color is a surface palette token', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 0xffffff }), (hex) => {
-        expect(PALETTE_TOKENS).toContain(nearestToken(hex));
+        expect(SURFACE_TOKENS).toContain(nearestToken(hex));
       }),
     );
   });
 
   /** **Validates: Requirements 2** */
-  it('property: every palette color maps to its own token, as hex or as Color', () => {
+  it('property: every surface palette color maps to its own token, as hex or as Color', () => {
     fc.assert(
-      fc.property(fc.constantFrom(...PALETTE_TOKENS), (token) => {
+      fc.property(fc.constantFrom(...SURFACE_TOKENS), (token) => {
         expect(nearestToken(paletteHex(token))).toBe(token);
         expect(nearestToken(paletteColor(token))).toBe(token);
       }),

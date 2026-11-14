@@ -7,14 +7,18 @@ inclusion: always
 Every visual task must follow these rules. If a request conflicts with them, ask before breaking one.
 
 ## Look in one sentence
-A hand inked Halloween cartoon: flat cel shading, bold black outlines, a warm painted night sky, chunky low poly shapes, and comic book VFX.
+A hand inked Halloween cartoon: flat cel shading, bold black outlines, a cool painted night sky broken up by warm lantern light, chunky low poly shapes, and comic book VFX.
 
 ## Rendering (non negotiable)
 - All models use ONE shared toon material: `MeshToonMaterial` with a 3 step gradient map (shadow, mid, light). Never ship the original pack materials.
 - Original KayKit gradient atlas textures may be kept as the color map, but lighting always goes through the toon ramp.
-- Outlines: screen space edge pass (depth plus normals), black, 2px at 1080p. Inverted hull outlines only on the weapon viewmodel and the boss.
+- Outlines: screen space edge pass (depth plus normals), black, 3px at 1080p, on silhouettes and inner edges. Inverted hull outlines only on the weapon viewmodel and the boss.
 - No PBR, no metalness, no realistic reflections.
-- One warm key light (moon), one cool fill, hemisphere ambient. Shadows: one directional shadow map, soft but stylized.
+- Lighting:
+  - Key light: the moon, one cool directional light in `moonlight` (pale lavender-white).
+  - Warm light only from lanterns and candles (`candle`, `pumpkin`), so light pools stand out against the cool night.
+  - Ambient: hemisphere light, night-purple sky, dusk-plum ground.
+  - Shadows: one directional shadow map from the moon, soft but stylized.
 
 ## Palette (use these tokens, nothing else)
 | Token | Hex | Use |
@@ -25,6 +29,7 @@ A hand inked Halloween cartoon: flat cel shading, bold black outlines, a warm pa
 | pumpkin | #F28C28 | lanterns, pickups, UI accent |
 | candle | #FFD27A | light pools, highlights |
 | bone | #EDE3CF | skeletons, UI text |
+| moonlight | #DCD4F2 | moon key light only, never a surface color |
 | slime | #8BD448 | health, magic, ghosts |
 | blood-candy | #D9344A | danger, damage, UI warnings |
 | ink | #141014 | outlines, UI strokes |

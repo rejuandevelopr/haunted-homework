@@ -11,6 +11,7 @@ export const PALETTE = {
   pumpkin: '#F28C28',
   candle: '#FFD27A',
   bone: '#EDE3CF',
+  moonlight: '#DCD4F2',
   slime: '#8BD448',
   'blood-candy': '#D9344A',
   ink: '#141014',
@@ -19,6 +20,14 @@ export const PALETTE = {
 export type PaletteToken = keyof typeof PALETTE;
 
 export const PALETTE_TOKENS = Object.keys(PALETTE) as readonly PaletteToken[];
+
+/** Tokens reserved for light colors. Materials never snap to them. */
+export const LIGHT_ONLY_TOKENS: readonly PaletteToken[] = ['moonlight'];
+
+/** Tokens a surface (material color) may use. */
+export const SURFACE_TOKENS: readonly PaletteToken[] = PALETTE_TOKENS.filter(
+  (token) => !LIGHT_ONLY_TOKENS.includes(token),
+);
 
 interface Rgb {
   r: number;
@@ -30,7 +39,7 @@ function hexToRgb(hex: number): Rgb {
   return { r: (hex >> 16) & 0xff, g: (hex >> 8) & 0xff, b: hex & 0xff };
 }
 
-const TOKEN_RGB: readonly (readonly [PaletteToken, Rgb])[] = PALETTE_TOKENS.map(
+const TOKEN_RGB: readonly (readonly [PaletteToken, Rgb])[] = SURFACE_TOKENS.map(
   (token) => [token, hexToRgb(paletteHex(token))] as const,
 );
 
@@ -57,8 +66,9 @@ function colorDistanceSq(a: Rgb, b: Rgb): number {
 }
 
 /**
- * The palette token closest to a color. Accepts a three.js Color (read as sRGB),
- * a hex number, or a CSS color string. Ties go to the earlier token.
+ * The surface palette token closest to a color (light only tokens are skipped).
+ * Accepts a three.js Color (read as sRGB), a hex number, or a CSS color string.
+ * Ties go to the earlier token.
  */
 export function nearestToken(color: Color | ColorRepresentation): PaletteToken {
   const hex = color instanceof Color ? color.getHex() : new Color(color).getHex();

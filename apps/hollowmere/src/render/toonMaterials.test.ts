@@ -21,7 +21,7 @@ import {
   Texture,
   type WebGLRenderer,
 } from 'three';
-import { PALETTE_TOKENS, paletteColor } from './palette';
+import { SURFACE_TOKENS, paletteColor } from './palette';
 import {
   HEMISPHERE_HARD_WEIGHT,
   HEMISPHERE_SMOOTH_WEIGHT,
@@ -47,7 +47,7 @@ function materialsOf(root: Object3D): Material[] {
 }
 
 function isPaletteColor(material: MeshToonMaterial): boolean {
-  return PALETTE_TOKENS.some((token) => paletteColor(token).equals(material.color));
+  return SURFACE_TOKENS.some((token) => paletteColor(token).equals(material.color));
 }
 
 afterEach(() => {

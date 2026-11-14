@@ -47,10 +47,9 @@ ground.rotation.x = -Math.PI / 2;
 
 scene.add(toonify(knot), toonify(crate), toonify(candle), toonify(ground));
 
-// Bone, not candle: light color multiplies every surface, and candle (#FFD27A) has
-// almost no blue, so it turned the dusk-plum ground red. Bone is warm but close to
-// white, so lit surfaces keep their palette hue. Candle stays for lantern pools.
-const moon = new DirectionalLight(paletteColor('bone'), 2);
+// Cool moon key light (art-style.md). Warm colors (candle, pumpkin) are kept for
+// lanterns and candles so light pools stand out against the cool night.
+const moon = new DirectionalLight(paletteColor('moonlight'), 2);
 moon.position.set(3, 6, 4);
 scene.add(moon, new HemisphereLight(paletteColor('night-purple'), paletteColor('dusk-plum'), 1));
 
