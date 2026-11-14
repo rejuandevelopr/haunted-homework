@@ -85,8 +85,8 @@ describe('InkOutlineEffect', () => {
 
 describe('PaletteGradeEffect', () => {
   it('tints toward the configured palette tokens', () => {
-    const grade = new PaletteGradeEffect({ shadowTint: 'night-deep', highlightTint: 'pumpkin', strength: 0.3 });
-    expect(grade.shadowTint.equals(paletteColor('night-deep'))).toBe(true);
+    const grade = new PaletteGradeEffect({ shadowTint: 'night-navy', highlightTint: 'pumpkin', strength: 0.3 });
+    expect(grade.shadowTint.equals(paletteColor('night-navy'))).toBe(true);
     expect(grade.highlightTint.equals(paletteColor('pumpkin'))).toBe(true);
     expect(grade.strength).toBe(0.3);
   });

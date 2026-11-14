@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { BackSide, Color, Group, PerspectiveCamera, Vector3 } from 'three';
+import { BackSide, Color, Group, PerspectiveCamera, SRGBColorSpace, Vector3 } from 'three';
 import { paletteColor } from './palette';
 import { SKY_RENDER_ORDER, Sky } from './Sky';
 import { DEFAULT_SKY_SETTINGS, createSkyUniforms, skyDirection, type SkySettings } from './skySettings';
 
-const COLOR_UNIFORMS = ['zenithColor', 'horizonColor', 'cloudLowColor', 'cloudHighColor', 'moonColor', 'haloColor'] as const;
+const COLOR_UNIFORMS = [
+  'zenithColor',
+  'horizonColor',
+  'cloudLowColor',
+  'cloudHighColor',
+  'moonColor',
+  'haloColor',
+  'sunColor',
+  'sunGlowColor',
+] as const;
 
 function withSettings(patch: Partial<SkySettings>): SkySettings {
   return { ...DEFAULT_SKY_SETTINGS, ...patch };
@@ -41,19 +50,38 @@ describe('createSkyUniforms', () => {
     expect(uniforms.cloudHighColor.value.equals(paletteColor(colors.cloudHigh))).toBe(true);
     expect(uniforms.moonColor.value.equals(paletteColor(colors.moon))).toBe(true);
     expect(uniforms.haloColor.value.equals(paletteColor(colors.halo))).toBe(true);
+    expect(uniforms.sunColor.value.equals(paletteColor(colors.sun))).toBe(true);
+    expect(uniforms.sunGlowColor.value.equals(paletteColor(colors.sunGlow))).toBe(true);
   });
 
-  it('uses the art-style sky tokens and a bone moon, never moonlight', () => {
-    expect(DEFAULT_SKY_SETTINGS.colors).toMatchObject({ zenith: 'night-deep', horizon: 'night-purple', moon: 'bone' });
+  it('defaults to the cool night sky with a mist moon, never moonlight and never purple', () => {
+    expect(DEFAULT_SKY_SETTINGS.colors).toMatchObject({
+      zenith: 'night-navy',
+      horizon: 'dusk-teal',
+      cloudLow: 'dusk-teal',
+      cloudHigh: 'stone-blue',
+      moon: 'mist',
+    });
     const moonlight = paletteColor('moonlight');
     for (const key of COLOR_UNIFORMS) {
-      expect((uniforms[key].value as Color).equals(moonlight)).toBe(false);
+      const color = uniforms[key].value as Color;
+      expect(color.equals(moonlight)).toBe(false);
+      const { h, s } = color.getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
+      expect(s > 0.1 && h * 360 >= 255 && h * 360 <= 330, key).toBe(false);
     }
+  });
+
+  it('shows the moon and hides the sun below the horizon at night', () => {
+    expect(uniforms.moonVisibility.value).toBe(1);
+    expect(uniforms.sunVisibility.value).toBe(0);
+    expect(uniforms.sunDirection.value.y).toBeLessThan(0);
+    expect(uniforms.sunDirection.value.length()).toBeCloseTo(1);
   });
 
   it('converts angles to radians and normalizes the moon direction', () => {
     expect(uniforms.moonRadius.value).toBeCloseTo((DEFAULT_SKY_SETTINGS.moonRadiusDeg * Math.PI) / 180);
     expect(uniforms.haloRadius.value).toBeGreaterThan(uniforms.moonRadius.value);
+    expect(uniforms.sunGlowRadius.value).toBeGreaterThan(uniforms.sunRadius.value);
     expect(uniforms.moonDirection.value.length()).toBeCloseTo(1);
     expect(uniforms.moonDirection.value.y).toBeGreaterThan(0);
     expect(uniforms.time.value).toBe(0);
@@ -64,6 +92,9 @@ describe('createSkyUniforms', () => {
     expect(() => createSkyUniforms(withSettings({ colors }))).toThrow(/light only/);
     expect(() => createSkyUniforms(withSettings({ cloudThresholds: [0.7, 0.5] }))).toThrow(/thresholds/);
     expect(() => createSkyUniforms(withSettings({ haloRadiusDeg: 2 }))).toThrow(/moon radius/);
+    expect(() => createSkyUniforms(withSettings({ sunGlowRadiusDeg: 1 }))).toThrow(/sun radius/);
+    expect(() => createSkyUniforms(withSettings({ sunVisibility: 2 }))).toThrow(/sunVisibility/);
+    expect(() => createSkyUniforms(withSettings({ discBrightness: 0 }))).toThrow(/disc brightness/);
     expect(() => createSkyUniforms(withSettings({ farFraction: 1 }))).toThrow(/far fraction/);
   });
 });

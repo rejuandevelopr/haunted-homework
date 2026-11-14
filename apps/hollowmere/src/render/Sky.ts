@@ -12,9 +12,10 @@ void main() {
 `;
 
 /**
- * Painted night sky: a horizon band and the zenith, a big moon with a soft halo,
- * and two octave value noise clouds stepped into hard bands (toon look), drifting
- * over time. Band edges get about one pixel of antialiasing, nothing more.
+ * Painted sky: a horizon band and the zenith, a big moon with a soft halo, a sun
+ * with a two ring glow for the sunrise, and two octave value noise clouds stepped
+ * into hard bands (toon look), drifting over time. Band edges get about one pixel
+ * of antialiasing, nothing more. `TimeOfDay` drives the colors and both discs.
  */
 const fragmentShader = /* glsl */ `
 uniform vec3 zenithColor;
@@ -23,10 +24,19 @@ uniform vec3 cloudLowColor;
 uniform vec3 cloudHighColor;
 uniform vec3 moonColor;
 uniform vec3 haloColor;
+uniform vec3 sunColor;
+uniform vec3 sunGlowColor;
 uniform vec3 moonDirection;
 uniform float moonRadius;
 uniform float haloRadius;
 uniform float haloStrength;
+uniform float moonVisibility;
+uniform vec3 sunDirection;
+uniform float sunRadius;
+uniform float sunGlowRadius;
+uniform float sunGlowStrength;
+uniform float sunVisibility;
+uniform float discBrightness;
 uniform float horizonHeight;
 uniform vec2 cloudThresholds;
 uniform float cloudScale;
@@ -69,17 +79,28 @@ void main() {
   float up = dir.y;
 
   vec3 color = mix(horizonColor, zenithColor, skyBand(up, horizonHeight));
+  // Discs never show below the horizon line.
+  float aboveHorizon = skyBand(up, 0.0);
 
-  float angle = acos(clamp(dot(dir, moonDirection), -1.0, 1.0));
-  float halo = haloStrength * (1.0 - smoothstep(moonRadius, haloRadius, angle));
+  // Sun glow: two hard rings (outer half strength), visible even while the sun is still below the horizon.
+  float sunAngle = acos(clamp(dot(dir, sunDirection), -1.0, 1.0));
+  float glow = 0.5 * (1.0 - skyBand(sunAngle, sunGlowRadius)) + 0.5 * (1.0 - skyBand(sunAngle, sunGlowRadius * 0.5));
+  color = mix(color, sunGlowColor, glow * sunGlowStrength * sunVisibility);
+
+  float moonAngle = acos(clamp(dot(dir, moonDirection), -1.0, 1.0));
+  float halo = haloStrength * moonVisibility * (1.0 - smoothstep(moonRadius, haloRadius, moonAngle));
   color = mix(color, haloColor, halo);
-  float disc = 1.0 - skyBand(angle, moonRadius);
-  color = mix(color, moonColor, disc);
+  float moonDisc = moonVisibility * aboveHorizon * (1.0 - skyBand(moonAngle, moonRadius));
+  color = mix(color, moonColor * discBrightness, moonDisc);
+
+  float sunDisc = sunVisibility * aboveHorizon * (1.0 - skyBand(sunAngle, sunRadius));
+  color = mix(color, sunColor * discBrightness, sunDisc);
 
   // Flat cloud layer above the street: clouds bunch up toward the horizon.
   vec2 cloudUv = dir.xz / (max(up, 0.0) + 0.12) * cloudScale;
   float density = skyFbm(cloudUv, cloudDrift * time) * smoothstep(0.0, 0.25, up);
-  // Thin clouds pass behind the moon, thick clouds in front of it.
+  // Thin clouds pass behind the moon and sun, thick clouds in front of them.
+  float disc = max(moonDisc, sunDisc);
   color = mix(color, cloudLowColor, skyBand(density, cloudThresholds.x) * (1.0 - disc));
   color = mix(color, cloudHighColor, skyBand(density, cloudThresholds.y));
 
@@ -134,9 +155,14 @@ export class Sky extends Mesh<SphereGeometry, ShaderMaterial> {
     this.onBeforeRender = (_renderer, _scene, camera) => this.followCamera(camera);
   }
 
-  /** Unit direction toward the moon. Use it to aim the moon key light. */
+  /** Unit direction toward the moon. */
   get moonDirection(): Vector3 {
     return this.uniforms.moonDirection.value;
+  }
+
+  /** Unit direction toward the sun. */
+  get sunDirection(): Vector3 {
+    return this.uniforms.sunDirection.value;
   }
 
   /** Sets the cloud drift clock. Call once per frame. Allocation free. */

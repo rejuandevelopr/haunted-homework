@@ -6,8 +6,28 @@ inclusion: always
 
 Every visual task must follow these rules. If a request conflicts with them, ask before breaking one.
 
-## Look in one sentence
-A hand inked Halloween cartoon: flat cel shading, bold black outlines, a cool painted night sky broken up by warm lantern light, chunky low poly shapes, and comic book VFX.
+## Art direction: "Moonlit blue and pumpkin"
+A hand inked Halloween cartoon: flat cel shading, bold black outlines, a cool blue and teal moonlit night broken up by warm pumpkin and candle light, chunky low poly shapes, and comic book VFX.
+
+## Reference look
+These two images are the visual target. When a screenshot and a reference disagree, match the reference.
+
+| Street (environment) | Gameplay (HUD, ghosts, weapon) |
+|---|---|
+| ![Street reference](../../docs/concept/street.jpg) | ![Gameplay reference](../../docs/concept/gameplay.jpg) |
+| `docs/concept/street.jpg` | `docs/concept/gameplay.jpg` |
+
+What to match:
+- **Crooked timber houses**: half timbered walls with dark beams, leaning and overhanging the street as they rise, so the upper floors close in over the player. Shutters, small paned windows, wooden doors with steps.
+- **Large outlined cobblestones**: big, chunky stones, each one with its own ink outline, in stone-blue with mist highlights. A raised curb runs along each side.
+- **Warm light pools**: iron bracket lanterns on the walls throw pumpkin and candle colored pools onto walls and stones. Window candles glow on sills. Jack o' lanterns sit at doorsteps.
+- **Moon framed at the street end**: a big pale moon with a soft halo, centered in the gap between the rooftops at the far end of the street.
+- **Distance fog**: the far end of the street fades into teal mist, so far buildings read as flat silhouettes.
+- **Small glowing green ghosts**: cute slime green wisps with simple faces, floating at chest height, each holding a small lantern sign with an answer.
+- **Parchment question scroll**: a curled parchment scroll at the top center with the question in dark ink.
+- **Candle health bar**: a melting candle and heart badge at the bottom left, a red bar, and a funny state label on a parchment tag ("MOSTLY BONES").
+- **Flame streak meter**: a flame badge with a small ghost at the bottom center, a parchment "STREAK" label and an orange fill bar.
+- **Brass lantern blaster**: the first person weapon, bottom right. Brass and riveted wood with glowing orange glass chambers, held in a cartoon hand.
 
 ## Rendering (non negotiable)
 - All models use ONE shared toon material: `MeshToonMaterial` with a 3 step gradient map (shadow, mid, light). Never ship the original pack materials.
@@ -15,29 +35,56 @@ A hand inked Halloween cartoon: flat cel shading, bold black outlines, a cool pa
 - Outlines: screen space edge pass (depth plus normals), black, 3px at 1080p, on silhouettes and inner edges. Inverted hull outlines only on the weapon viewmodel and the boss.
 - No PBR, no metalness, no realistic reflections.
 - Lighting:
-  - Key light: the moon, one cool directional light in `moonlight` (pale lavender-white).
+  - Key light: one directional light. At night it is the moon in `moonlight` (pale blue-white). Toward sunrise it turns into the sun (see Time of day).
   - Warm light only from lanterns and candles (`candle`, `pumpkin`), so light pools stand out against the cool night.
-  - Ambient: hemisphere light, night-purple sky, dusk-plum ground.
-  - Shadows: one directional shadow map from the moon, soft but stylized.
+  - Ambient: hemisphere light, dusk-teal sky, stone-blue ground at night.
+  - Shadows: one directional shadow map from the key light, soft but stylized, with bias and normal bias set so there is no shadow acne.
 
 ## Palette (use these tokens, nothing else)
+Rule: the scene is cool blue and teal. Only pumpkin, candle and slime are warm or bright. No purple surfaces.
+
 | Token | Hex | Use |
 |---|---|---|
-| night-deep | #1E1430 | darkest shadows, sky top |
-| night-purple | #3B2558 | sky, far buildings |
-| dusk-plum | #6B3E6E | mid shadows |
-| pumpkin | #F28C28 | lanterns, pickups, UI accent |
-| candle | #FFD27A | light pools, highlights |
-| bone | #EDE3CF | skeletons, UI text |
-| moonlight | #DCD4F2 | moon key light only, never a surface color |
-| slime | #8BD448 | health, magic, ghosts |
+| ink-night | #0B1424 | darkest shadows, deep corners, fallback background |
+| night-navy | #142640 | night sky, shadowed walls, far buildings |
+| dusk-teal | #1F4A5C | fog, horizon band, clouds, mid shadows |
+| stone-blue | #4A5A6E | cobblestones, plaster walls, roofs, the ground |
+| mist | #9FB3C8 | moon disc and halo, lit stone edges, cloud tops |
+| moonlight | #DCE8F5 | moon key light only, never a surface color |
+| bone | #EDE3CF | skeletons, UI text, parchment |
+| pumpkin | #F28C28 | lanterns, jack o' lanterns, pickups, UI accent |
+| candle | #FFD27A | light pools, window candles, highlights |
+| slime | #8BD448 | ghosts, health, magic |
 | blood-candy | #D9344A | danger, damage, UI warnings |
-| ink | #141014 | outlines, UI strokes |
+| ink | #0E0F14 | outlines, UI strokes |
+
+Bone and blood-candy are for characters and UI, not for the environment.
 
 ## Sky and atmosphere
-- Sky is a custom shader dome: layered noise clouds in night-purple and dusk-plum, a big pale moon, slow drift. Not a photo, not an HDRI.
-- Height fog in night-purple that fades distant buildings.
+- Sky is a custom shader dome: layered noise clouds in dusk-teal and stone-blue, a big pale moon with a mist halo, slow drift. Not a photo, not an HDRI.
+- Height fog in dusk-teal that fades distant buildings.
 - Floating particles everywhere: embers, leaves, small bats in the far sky.
+
+## Time of day
+The night slowly turns into sunrise as the player progresses (see game-design.md, Time of day). In code it is one value, `timeOfDay`: 0 is night, 1 is sunrise. It blends the sky, the fog, the hemisphere light and the key light. In dev builds, hold T to scrub it toward sunrise and Shift+T to scrub back.
+
+These colors are for the sky dome and lights only, never for surfaces:
+
+| Token | Hex | Use |
+|---|---|---|
+| dawn-sky | #3A6EA5 | sky top at dawn |
+| dawn-horizon | #F2A65A | horizon band and sun glow at dawn and sunrise |
+| sun | #FFE3A3 | sun disc and sun key light |
+| day-sky | #7FB8E6 | sky top at sunrise |
+
+| timeOfDay | Sky top | Horizon | Fog | Key light |
+|---|---|---|---|---|
+| 0 (night) | night-navy | dusk-teal | dusk-teal, thick | moon, `moonlight` |
+| 0.6 (dawn) | dawn-sky | dawn-horizon | stone-blue | moon, weaker, sun glow below the horizon |
+| 1 (sunrise) | day-sky | dawn-horizon | mist, thin | sun, `sun`, low over the street end |
+
+- The moon sinks and fades out as the sun rises at the street end, left of the moon.
+- Lanterns and candles keep their warm color at every time of day.
 
 ## VFX
 - Comic style puffy smoke (sprite flipbooks with outlines), flat flame sprites, candy and bone burst on enemy death.
@@ -47,10 +94,11 @@ A hand inked Halloween cartoon: flat cel shading, bold black outlines, a cool pa
 ## HUD and UI
 - Fonts: "Special Elite" for orders and narrator text, a bold condensed sans for numbers, "Creepster" only for big titles.
 - Badge style circular icons with thick ink outlines, like the reference health badge.
+- Labels sit on small parchment tags in bone with ink text, like the reference.
 - Health bar has funny state labels (for example "FRESHLY BURIED", "MOSTLY BONES", "ONE FOOT IN THE GRAVE").
-- Orders box top left, enemy counter top center, ammo bottom right, abilities bottom center.
+- Layout (matches game-design.md and the gameplay reference): orders box top left, question parchment top center, candle health bottom left, flame streak meter bottom center, score bottom right.
 
 ## Composition rules
 - Every street needs a light pool every 8 to 12 meters (lantern or candle cluster).
 - Never leave an empty floor area larger than 4 by 4 meters: add props (crates, graves, pumpkins, fences, debris).
-- Silhouettes first: the player must read enemies instantly against the background.
+- Silhouettes first: the player must read enemies instantly against the background. Slime ghosts against the blue night do this by color and glow.

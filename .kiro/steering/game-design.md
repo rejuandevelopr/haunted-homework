@@ -65,6 +65,23 @@ You are the night watch of Hollowmere, a cursed town where ghosts feed on wrong 
 | 3 | The Crypt | Puzzle locks | 2 doors: one `order` puzzle, one `match` puzzle, plus 1 `numeric` altar |
 | 4 | Bell Tower | Boss | The Pumpkin Warden: a 3 step problem, each step is one question |
 
+### Time of day: night to sunrise
+The level starts at deep night and ends at sunrise, so the player sees their progress in the sky. One value, `timeOfDay` (0 night, 1 sunrise), drives the sky, fog and lights (colors and keys in art-style.md, Time of day).
+
+| Moment | timeOfDay | Look |
+|---|---|---|
+| Zone 1 start (Graveyard Gate) | 0 | Deep night, moon framed at the street end, thick teal fog |
+| Zone 2 start (Market Street) | 0.15 | Night |
+| Zone 3 start (The Crypt) | 0.35 | Late night, the moon starts to sink |
+| Zone 4 start (Bell Tower) | 0.6 | Dawn: blue sky, orange glow on the horizon |
+| Each boss phase cracked | +0.1 | The glow grows |
+| Pumpkin Warden defeated | 1 | Sunrise over the street end, blended in over 3 seconds (the hero shot) |
+
+- Within a zone, each correct answer moves `timeOfDay` a small step toward the next zone's start value. Wrong answers never move it back.
+- When the candle runs out and the zone restarts, `timeOfDay` returns to that zone's start value.
+- Lanterns and candles stay lit at every time of day.
+- Debug: in dev builds, hold T to scrub toward sunrise, Shift+T to scrub back.
+
 ### Core loop (Zone 2)
 1. The question appears on a big floating parchment above the street and in the HUD.
 2. 3 to 5 **Answer Wisps** float in, each carrying a lantern sign with one option. Signs also have a shape marker (circle, square, triangle, diamond) so color is never the only cue.

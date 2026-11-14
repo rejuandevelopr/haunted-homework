@@ -25,6 +25,13 @@ Status key: planned, downloaded, in game, cut
 | Boss enemy | Blender | planned | Pumpkin headed giant |
 | Sky, fog, VFX | Code (shaders) | planned | No external files |
 
+## Concept art (reference only, not shipped in the game)
+
+| Asset | File | Source | License | Status | Used for |
+|---|---|---|---|---|---|
+| Street concept | docs/concept/street.jpg | Supplied by the project owner (to confirm) | To confirm | reference | Art direction target (art-style.md) |
+| Gameplay concept | docs/concept/gameplay.jpg | Supplied by the project owner (to confirm) | To confirm | reference | Art direction target (art-style.md) |
+
 ## Textures
 
 | Asset | Source | License | Status |

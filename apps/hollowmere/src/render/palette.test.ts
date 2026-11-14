@@ -1,31 +1,76 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { Color } from 'three';
+import { Color, SRGBColorSpace } from 'three';
 import {
   LIGHT_ONLY_TOKENS,
   PALETTE,
   PALETTE_TOKENS,
+  SKY_PALETTE,
+  SKY_TOKENS,
   SURFACE_TOKENS,
   nearestToken,
   paletteColor,
   paletteHex,
+  type PaletteToken,
 } from './palette';
 
+/** Hue in degrees and saturation (0 to 1) of a token, read in sRGB. */
+function hueAndSaturation(token: PaletteToken): { hue: number; saturation: number } {
+  const hsl = paletteColor(token).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
+  return { hue: hsl.h * 360, saturation: hsl.s };
+}
+
 describe('palette', () => {
-  it('holds exactly the art-style.md tokens', () => {
+  it('holds exactly the art-style.md tokens (Moonlit blue and pumpkin)', () => {
     expect(PALETTE).toEqual({
-      'night-deep': '#1E1430',
-      'night-purple': '#3B2558',
-      'dusk-plum': '#6B3E6E',
+      'ink-night': '#0B1424',
+      'night-navy': '#142640',
+      'dusk-teal': '#1F4A5C',
+      'stone-blue': '#4A5A6E',
+      mist: '#9FB3C8',
+      moonlight: '#DCE8F5',
+      bone: '#EDE3CF',
       pumpkin: '#F28C28',
       candle: '#FFD27A',
-      bone: '#EDE3CF',
-      moonlight: '#DCD4F2',
       slime: '#8BD448',
       'blood-candy': '#D9344A',
-      ink: '#141014',
+      ink: '#0E0F14',
     });
-    expect(PALETTE_TOKENS).toHaveLength(10);
+    expect(PALETTE_TOKENS).toHaveLength(12);
+  });
+
+  it('holds the art-style.md time of day sky colors, apart from the surface palette', () => {
+    expect(SKY_PALETTE).toEqual({
+      'dawn-sky': '#3A6EA5',
+      'dawn-horizon': '#F2A65A',
+      sun: '#FFE3A3',
+      'day-sky': '#7FB8E6',
+    });
+    for (const token of SKY_TOKENS) {
+      expect(PALETTE_TOKENS).not.toContain(token);
+      expect(SURFACE_TOKENS).not.toContain(token);
+      expect('#' + paletteColor(token).getHexString().toUpperCase()).toBe(SKY_PALETTE[token]);
+    }
+    // Materials never snap to a sky color, even an exact match.
+    for (const token of SKY_TOKENS) {
+      expect(SURFACE_TOKENS).toContain(nearestToken(paletteHex(token)));
+    }
+  });
+
+  it('has no purple surfaces (hue 255 to 330 degrees)', () => {
+    for (const token of SURFACE_TOKENS) {
+      const { hue, saturation } = hueAndSaturation(token);
+      const purple = saturation > 0.1 && hue >= 255 && hue <= 330;
+      expect(purple, `${token} at ${hue.toFixed(0)} degrees`).toBe(false);
+    }
+  });
+
+  it('keeps the environment tokens cool blue and teal (hue 190 to 240 degrees)', () => {
+    for (const token of ['ink-night', 'night-navy', 'dusk-teal', 'stone-blue', 'mist'] as const) {
+      const { hue } = hueAndSaturation(token);
+      expect(hue, token).toBeGreaterThanOrEqual(190);
+      expect(hue, token).toBeLessThanOrEqual(240);
+    }
   });
 
   it('keeps moonlight for lights only', () => {
@@ -54,7 +99,11 @@ describe('palette', () => {
     expect(nearestToken(0xffdd88)).toBe('candle');
     expect(nearestToken(0x00ff00)).toBe('slime');
     expect(nearestToken(0xff0000)).toBe('blood-candy');
-    expect(nearestToken(new Color(0x3a2457))).toBe('night-purple');
+    expect(nearestToken(new Color(0x1e495b))).toBe('dusk-teal');
+    expect(nearestToken(0x4b5b6f)).toBe('stone-blue');
+    expect(nearestToken(0xa0b4c8)).toBe('mist');
+    // The old purple palette now lands on cool tokens.
+    expect(nearestToken(0x3b2558)).toBe('night-navy');
   });
 
   /** **Validates: Requirements 2** (colors come only from palette tokens) */

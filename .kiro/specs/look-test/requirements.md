@@ -25,7 +25,7 @@ As a judge, I want the game to look hand inked so it feels like a designed produ
 ### 3. Halloween night atmosphere
 As a player, I want the street to feel like a cursed town at night.
 - The sky SHALL be a shader dome with drifting noise clouds and a moon.
-- Height fog SHALL fade distant buildings into night-purple.
+- Height fog SHALL fade distant buildings into dusk-teal.
 - There SHALL be a light pool (lantern or candle cluster) every 8 to 12 m.
 - Floating particles (embers or leaves) SHALL drift through the air.
 - Bloom SHALL make lanterns and candles glow.

@@ -1,24 +1,31 @@
 import { Color, Vector2, Vector3, type IUniform } from 'three';
-import { LIGHT_ONLY_TOKENS, paletteColor, type PaletteToken } from './palette';
+import { LIGHT_ONLY_TOKENS, paletteColor, type ColorToken, type PaletteToken } from './palette';
 
 /**
  * Settings for the painted sky dome (design.md, Sky). Pure data plus the uniform
  * factory, so it is unit testable without WebGL.
  *
- * Moon color: art-style.md keeps `moonlight` for the key light only, never a
- * surface, so the moon disc is painted in `bone` (the palest surface token).
+ * The defaults are the night look (timeOfDay 0). `TimeOfDay` blends the colors,
+ * the moon and the sun from there toward sunrise.
+ *
+ * Moon color: art-style.md keeps `moonlight` for the key light only, so the moon
+ * disc is painted in `mist` and brightened by `discBrightness`, which makes it the
+ * palest thing in the night sky.
  */
 export interface SkyColors {
   /** Sky above the horizon band. */
-  zenith: PaletteToken;
-  /** The band just above the horizon. Matches the fog so far buildings melt into it. */
-  horizon: PaletteToken;
+  zenith: ColorToken;
+  /** The band just above the horizon. Matches the fog at night so far buildings melt into it. */
+  horizon: ColorToken;
   /** Thin cloud band. */
-  cloudLow: PaletteToken;
+  cloudLow: ColorToken;
   /** Thick cloud band. */
-  cloudHigh: PaletteToken;
-  moon: PaletteToken;
-  halo: PaletteToken;
+  cloudHigh: ColorToken;
+  moon: ColorToken;
+  halo: ColorToken;
+  sun: ColorToken;
+  /** Warm glow around the sun as it nears the horizon. */
+  sunGlow: ColorToken;
 }
 
 export interface SkySettings {
@@ -33,6 +40,22 @@ export interface SkySettings {
   haloRadiusDeg: number;
   /** 0 = no halo, 1 = the halo fully covers the sky next to the disc. */
   haloStrength: number;
+  /** 0 = moon and halo hidden, 1 = fully shown. */
+  moonVisibility: number;
+  /** Sun height above the horizon, in degrees. Negative is below the horizon (only the glow shows). */
+  sunElevationDeg: number;
+  /** Sun heading in degrees, same convention as the moon. */
+  sunAzimuthDeg: number;
+  /** Angular radius of the sun disc, in degrees. */
+  sunRadiusDeg: number;
+  /** Angular radius of the outer glow ring, in degrees. Must be above the sun radius. */
+  sunGlowRadiusDeg: number;
+  /** 0 = no glow, 1 = the inner glow ring fully covers the sky. */
+  sunGlowStrength: number;
+  /** 0 = sun and glow hidden, 1 = fully shown. */
+  sunVisibility: number;
+  /** HDR multiplier for the moon and sun discs. Above 1 the sun disc blooms. */
+  discBrightness: number;
   /** Height (direction y, 0 to 1) where the horizon band ends and the zenith color starts. */
   horizonHeight: number;
   /** Cloud density where the thin band starts and where the thick band starts (0 to 1, ascending). */
@@ -47,19 +70,30 @@ export interface SkySettings {
 
 export const DEFAULT_SKY_SETTINGS: Readonly<SkySettings> = {
   colors: {
-    zenith: 'night-deep',
-    horizon: 'night-purple',
-    cloudLow: 'night-purple',
-    cloudHigh: 'dusk-plum',
-    moon: 'bone',
-    halo: 'dusk-plum',
+    zenith: 'night-navy',
+    horizon: 'dusk-teal',
+    cloudLow: 'dusk-teal',
+    cloudHigh: 'stone-blue',
+    moon: 'mist',
+    halo: 'mist',
+    sun: 'sun',
+    sunGlow: 'dawn-horizon',
   },
-  // Low enough to sit in frame when looking down the street (70 degree vertical fov).
+  // Low enough to sit framed at the street end (70 degree vertical fov).
   moonElevationDeg: 20,
   moonAzimuthDeg: 18,
   moonRadiusDeg: 4.5,
   haloRadiusDeg: 14,
-  haloStrength: 0.55,
+  haloStrength: 0.45,
+  moonVisibility: 1,
+  // Below the horizon at night. It rises at the street end, left of the moon.
+  sunElevationDeg: -10,
+  sunAzimuthDeg: -20,
+  sunRadiusDeg: 3.5,
+  sunGlowRadiusDeg: 28,
+  sunGlowStrength: 0.6,
+  sunVisibility: 0,
+  discBrightness: 1.7,
   horizonHeight: 0.12,
   cloudThresholds: [0.55, 0.7],
   cloudScale: 1.6,
@@ -80,11 +114,15 @@ export function skyDirection(elevationDeg: number, azimuthDeg: number, target: V
   return target.set(Math.sin(az) * flat, Math.sin(el), -Math.cos(az) * flat);
 }
 
+function isUnit(value: number): boolean {
+  return value >= 0 && value <= 1;
+}
+
 /** Throws if the settings would break the look rules or the shader. */
 export function validateSkySettings(settings: SkySettings): void {
-  for (const [slot, token] of Object.entries(settings.colors) as [keyof SkyColors, PaletteToken][]) {
-    if (LIGHT_ONLY_TOKENS.includes(token)) {
-      throw new Error(`Sky color "${slot}" uses light only token "${token}". Pick a surface token.`);
+  for (const [slot, token] of Object.entries(settings.colors) as [keyof SkyColors, ColorToken][]) {
+    if (LIGHT_ONLY_TOKENS.includes(token as PaletteToken)) {
+      throw new Error(`Sky color "${slot}" uses light only token "${token}". Pick a surface or sky token.`);
     }
   }
   const [low, high] = settings.cloudThresholds;
@@ -94,8 +132,16 @@ export function validateSkySettings(settings: SkySettings): void {
   if (!(settings.moonRadiusDeg > 0 && settings.haloRadiusDeg > settings.moonRadiusDeg && settings.haloRadiusDeg < 90)) {
     throw new Error('Sky moon radius must be positive and below the halo radius (under 90 degrees).');
   }
-  if (!(settings.haloStrength >= 0 && settings.haloStrength <= 1)) {
-    throw new Error(`Sky halo strength must be within 0 to 1, got ${settings.haloStrength}.`);
+  if (!(settings.sunRadiusDeg > 0 && settings.sunGlowRadiusDeg > settings.sunRadiusDeg && settings.sunGlowRadiusDeg < 90)) {
+    throw new Error('Sky sun radius must be positive and below the sun glow radius (under 90 degrees).');
+  }
+  for (const key of ['haloStrength', 'moonVisibility', 'sunGlowStrength', 'sunVisibility'] as const) {
+    if (!isUnit(settings[key])) {
+      throw new Error(`Sky ${key} must be within 0 to 1, got ${settings[key]}.`);
+    }
+  }
+  if (!(settings.discBrightness > 0)) {
+    throw new Error(`Sky disc brightness must be positive, got ${settings.discBrightness}.`);
   }
   if (!(settings.horizonHeight >= 0 && settings.horizonHeight < 1)) {
     throw new Error(`Sky horizon height must be within 0 to 1, got ${settings.horizonHeight}.`);
@@ -116,12 +162,23 @@ export type SkyUniforms = {
   cloudHighColor: IUniform<Color>;
   moonColor: IUniform<Color>;
   haloColor: IUniform<Color>;
+  sunColor: IUniform<Color>;
+  sunGlowColor: IUniform<Color>;
   moonDirection: IUniform<Vector3>;
   /** Radians. */
   moonRadius: IUniform<number>;
   /** Radians. */
   haloRadius: IUniform<number>;
   haloStrength: IUniform<number>;
+  moonVisibility: IUniform<number>;
+  sunDirection: IUniform<Vector3>;
+  /** Radians. */
+  sunRadius: IUniform<number>;
+  /** Radians. */
+  sunGlowRadius: IUniform<number>;
+  sunGlowStrength: IUniform<number>;
+  sunVisibility: IUniform<number>;
+  discBrightness: IUniform<number>;
   horizonHeight: IUniform<number>;
   cloudThresholds: IUniform<Vector2>;
   cloudScale: IUniform<number>;
@@ -130,7 +187,7 @@ export type SkyUniforms = {
   time: IUniform<number>;
 };
 
-/** Builds the sky uniforms. Colors come only from palette tokens (linear working space). */
+/** Builds the sky uniforms. Colors come only from named tokens (linear working space). */
 export function createSkyUniforms(settings: SkySettings = DEFAULT_SKY_SETTINGS): SkyUniforms {
   validateSkySettings(settings);
   const { colors } = settings;
@@ -141,10 +198,19 @@ export function createSkyUniforms(settings: SkySettings = DEFAULT_SKY_SETTINGS):
     cloudHighColor: { value: paletteColor(colors.cloudHigh) },
     moonColor: { value: paletteColor(colors.moon) },
     haloColor: { value: paletteColor(colors.halo) },
+    sunColor: { value: paletteColor(colors.sun) },
+    sunGlowColor: { value: paletteColor(colors.sunGlow) },
     moonDirection: { value: skyDirection(settings.moonElevationDeg, settings.moonAzimuthDeg) },
     moonRadius: { value: settings.moonRadiusDeg * DEG },
     haloRadius: { value: settings.haloRadiusDeg * DEG },
     haloStrength: { value: settings.haloStrength },
+    moonVisibility: { value: settings.moonVisibility },
+    sunDirection: { value: skyDirection(settings.sunElevationDeg, settings.sunAzimuthDeg) },
+    sunRadius: { value: settings.sunRadiusDeg * DEG },
+    sunGlowRadius: { value: settings.sunGlowRadiusDeg * DEG },
+    sunGlowStrength: { value: settings.sunGlowStrength },
+    sunVisibility: { value: settings.sunVisibility },
+    discBrightness: { value: settings.discBrightness },
     horizonHeight: { value: settings.horizonHeight },
     cloudThresholds: { value: new Vector2(settings.cloudThresholds[0], settings.cloudThresholds[1]) },
     cloudScale: { value: settings.cloudScale },

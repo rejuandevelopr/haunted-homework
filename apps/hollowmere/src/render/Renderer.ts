@@ -2,6 +2,7 @@ import { EffectComposer, EffectPass, NormalPass, RenderPass } from 'postprocessi
 import {
   HalfFloatType,
   NoToneMapping,
+  PCFShadowMap,
   SRGBColorSpace,
   UnsignedByteType,
   WebGLRenderer,
@@ -23,7 +24,8 @@ export interface RendererOptions {
  *
  * The five effects merge into one fullscreen shader. The NormalPass is the one extra
  * scene draw (it feeds the outline crease detection), so the scene draw count roughly
- * doubles. Keep that in mind against the 300 draw call budget.
+ * doubles, and the shadow map adds one draw per shadow caster. Keep that in mind
+ * against the 300 draw call budget.
  */
 export class Renderer {
   readonly webgl: WebGLRenderer;
@@ -49,6 +51,10 @@ export class Renderer {
     webgl.outputColorSpace = SRGBColorSpace;
     // Count every draw in a frame (scene + normal pass + post), not just the last pass.
     webgl.info.autoReset = false;
+    // One directional shadow map from the key light (art-style.md). Only the RenderPass
+    // refreshes it: postprocessing's NormalPass sets skipShadowMapUpdate.
+    webgl.shadowMap.enabled = true;
+    webgl.shadowMap.type = PCFShadowMap;
     this.webgl = webgl;
 
     // Half float buffers keep emissive values above 1 so bloom can threshold on them.

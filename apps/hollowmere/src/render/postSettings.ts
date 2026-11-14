@@ -92,7 +92,7 @@ export const DEFAULT_POST_SETTINGS: Readonly<PostSettings> = {
     radius: 0.65,
   },
   colorGrade: {
-    shadowTint: 'night-purple',
+    shadowTint: 'night-navy',
     highlightTint: 'candle',
     strength: 0.15,
   },
@@ -104,7 +104,7 @@ export const DEFAULT_POST_SETTINGS: Readonly<PostSettings> = {
     // Linear only applies exposure and clamps, so palette colors reach the screen
     // unchanged and HDR glow cores clip to a pale highlight under the bloom.
     // Not NEUTRAL: below 0.08 in the darkest channel it subtracts up to 0.04 from
-    // every channel, which made dark plum render as saturated red at night.
+    // every channel, which shifted dark colors toward saturated hues at night.
     // ACES and AgX shift hues, which would also pull colors off the palette.
     mode: ToneMappingMode.LINEAR,
   },

@@ -1,25 +1,48 @@
 import { Color, type ColorRepresentation } from 'three';
 
 /**
- * The only colors allowed in Hollowmere (see art-style.md).
+ * The only colors allowed in Hollowmere ("Moonlit blue and pumpkin", see art-style.md).
+ * The scene is cool blue and teal; only pumpkin, candle and slime are warm or bright.
  * Hex values are sRGB, the same as CSS.
  */
 export const PALETTE = {
-  'night-deep': '#1E1430',
-  'night-purple': '#3B2558',
-  'dusk-plum': '#6B3E6E',
+  'ink-night': '#0B1424',
+  'night-navy': '#142640',
+  'dusk-teal': '#1F4A5C',
+  'stone-blue': '#4A5A6E',
+  mist: '#9FB3C8',
+  moonlight: '#DCE8F5',
+  bone: '#EDE3CF',
   pumpkin: '#F28C28',
   candle: '#FFD27A',
-  bone: '#EDE3CF',
-  moonlight: '#DCD4F2',
   slime: '#8BD448',
   'blood-candy': '#D9344A',
-  ink: '#141014',
+  ink: '#0E0F14',
 } as const;
 
 export type PaletteToken = keyof typeof PALETTE;
 
 export const PALETTE_TOKENS = Object.keys(PALETTE) as readonly PaletteToken[];
+
+/**
+ * Time of day colors (art-style.md, Time of day). For the sky dome and lights only,
+ * never a surface, so materials never snap to them.
+ */
+export const SKY_PALETTE = {
+  'dawn-sky': '#3A6EA5',
+  'dawn-horizon': '#F2A65A',
+  sun: '#FFE3A3',
+  'day-sky': '#7FB8E6',
+} as const;
+
+export type SkyToken = keyof typeof SKY_PALETTE;
+
+export const SKY_TOKENS = Object.keys(SKY_PALETTE) as readonly SkyToken[];
+
+/** Any named color: a palette token or a time of day sky token. */
+export type ColorToken = PaletteToken | SkyToken;
+
+const ALL_COLORS: Readonly<Record<ColorToken, string>> = { ...PALETTE, ...SKY_PALETTE };
 
 /** Tokens reserved for light colors. Materials never snap to them. */
 export const LIGHT_ONLY_TOKENS: readonly PaletteToken[] = ['moonlight'];
@@ -44,13 +67,13 @@ const TOKEN_RGB: readonly (readonly [PaletteToken, Rgb])[] = SURFACE_TOKENS.map(
 );
 
 /** The sRGB hex number for a token, for example 0xf28c28 for pumpkin. */
-export function paletteHex(token: PaletteToken): number {
-  return Number.parseInt(PALETTE[token].slice(1), 16);
+export function paletteHex(token: ColorToken): number {
+  return Number.parseInt(ALL_COLORS[token].slice(1), 16);
 }
 
 /** A new three.js Color for a token (converted into the linear working space). */
-export function paletteColor(token: PaletteToken): Color {
-  return new Color(PALETTE[token]);
+export function paletteColor(token: ColorToken): Color {
+  return new Color(ALL_COLORS[token]);
 }
 
 /**
