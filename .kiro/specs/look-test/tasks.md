@@ -5,7 +5,7 @@
   - Add `npm run dev`, `npm run build`, `npm test`.
   - _Requirements: 7_
 
-- [ ] 2. Asset pipeline
+- [x] 2. Asset pipeline
   - Script `scripts/optimize-assets.mjs` using gltf-transform to convert pack GLTFs into compressed `.glb` under `/assets/models`.
   - `kitRegistry.ts` mapping kit keys to model paths.
   - `AssetLoader` with caching.
