@@ -8,14 +8,18 @@ Status key: planned, downloaded, in game, cut
 
 | Asset | Pack | Author | Source | License | Status | Used for |
 |---|---|---|---|---|---|---|
-| Skeleton characters | KayKit Character Pack: Skeletons | Kay Lousberg | https://kaylousberg.itch.io/ | CC0 | planned | Main enemies |
-| Halloween props | KayKit: Halloween Bits | Kay Lousberg | https://kaylousberg.itch.io/halloween-bits | CC0 | planned | Pumpkins, graves, lanterns |
+| Skeleton characters | KayKit Skeletons 1.1 (FREE) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-skeletons | CC0 | downloaded | Main enemies (Skeleton_Minion, Skeleton_Warrior) and Rig_Medium movement and general clips |
+| Character animations | KayKit Character Animations 1.1 | Kay Lousberg | https://kaylousberg.itch.io/kaykit-character-animations | CC0 | downloaded | Not in the kit registry yet. Optimized to assets/models, not committed until a character needs it |
+| Halloween props | KayKit Halloween Bits 1.0 (FREE) | Kay Lousberg | https://kaylousberg.itch.io/halloween-bits | CC0 | downloaded | Pumpkins, grave mound, lanterns, candles |
+| Town buildings and cobblestone | Fantasy Town Kit 2.0 | Kenney | https://kenney.nl/assets/fantasy-town-kit | CC0 | downloaded | Half timbered walls, roofs, overhangs, cobble road and curb, wall lantern |
 | Seasonal props | KayKit: Spooktober Seasonal Pack (Legacy) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-spooktober | CC0 | planned | Extra spooky props |
 | Town buildings | KayKit: City Builder Bits | Kay Lousberg | https://kaylousberg.itch.io/ | CC0 | planned | Haunted town streets |
 | Gray box blocks | KayKit: Prototype Bits | Kay Lousberg | https://kaylousberg.itch.io/ | CC0 | planned | Level testing |
-| Graveyard kit | Graveyard Kit | Kenney | https://kenney.nl/assets/graveyard-kit | CC0 | planned | Graves, coffins, fences |
+| Graveyard kit | Graveyard Kit 5.0 | Kenney | https://kenney.nl/assets/graveyard-kit | CC0 | downloaded | Gravestones, coffin, iron fences |
 | Zombies | Zombie Apocalypse Kit | Quaternius | https://quaternius.com/packs/zombieapocalypsekit.html | CC0 | planned | Zombie enemies |
 | Bats and monsters | LowPoly Animated Monsters | Quaternius | https://quaternius.itch.io/lowpoly-animated-monsters | CC0 | planned | Bats, extras |
+
+Packs are unzipped into `asset-packs/` (not committed) and converted with `npm run assets:optimize --workspace apps/hollowmere`. Only the 31 models listed in `apps/hollowmere/src/level/kitRegistry.ts` are committed under `assets/models/`. The game loads a model only when a level layout references its kit key. Registry total is 1.25 MB, and the first load stays far below the 15 MB budget.
 
 ## Self made
 
