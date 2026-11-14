@@ -26,6 +26,7 @@ On load, every mesh's material is replaced with `MeshToonMaterial`:
 - `map` = the original KayKit atlas texture if present.
 - `gradientMap` = a 3 pixel ramp texture (NearestFilter) built once and shared.
 - If no texture, `color` = nearest surface palette token (light only tokens such as `moonlight` are skipped).
+- Atlas remap (`render/atlasRemap.ts`): each kit in `kitRegistry.ts` names a remap table (`timber-wall`, `roof`, `stone`, `iron`, `pumpkin`, `lantern`, ...). In the shader every atlas texel snaps to the nearest source color of its table and becomes that entry's palette token: plaster and planks to stone-blue and mist, beams to night-navy (the dark wood tone), fences and iron to ink-night and night-navy. Entries can glow: jack o' lantern faces and lantern glass are emissive candle or pumpkin, so bloom picks them up. A per mesh override covers parts that share atlas colors with their kit (doors in a wall).
 This one function is the main reason mixed packs look like one game.
 
 ### Outlines
@@ -41,13 +42,22 @@ Inverted sphere, custom ShaderMaterial: 2 octave fbm noise clouds stepped into 3
 `render/timeOfDay.ts` holds one value, `timeOfDay` (0 night, 1 sunrise). Keys at 0, 0.6 (dawn) and 1 blend the sky colors, moon and sun, fog, hemisphere light and key light. Allocation free, so it can change every frame. Dev builds: hold T to scrub, Shift+T to go back.
 
 ### Fog
-`THREE.FogExp2` in dusk-teal at night, density 0.0275 so the street end (40 m) is about 70 percent faded. Thinner and paler (mist) toward sunrise.
+`THREE.FogExp2` in dusk-teal at night, density 0.0275 so the street end (40 m) is about 70 percent faded. On top of it the toon shader adds a height fog layer in the same color (density 0.03 per meter at street level, thinning by 37 percent every 2.5 m up), so the far cobbles and doorsteps are about 90 percent mist while roofs keep their silhouettes. Both thin out and turn paler (mist) toward sunrise.
+
+### Outline distance fade
+Silhouettes fade from 24 to 55 m. Small detail fades earlier (10 to 22 m): crease lines fade out and the depth threshold rises from 0.02 to 0.08, so pixel sized cobblestone gaps stop flickering while building edges stay.
 
 ### Lighting
 - Key light: one directional light (`render/lighting.ts`). Moon in `moonlight` (#DCE8F5, pale blue-white) at 26 degrees at night, turning into the sun (#FFE3A3) at sunrise. One shadow map 2048. Each time the light moves, the orthographic shadow frustum is fitted to the play area box as seen from the light, and the biases follow the fit: normal bias 2 texels, depth bias 2 cm. Toon materials cast from front faces (`shadowSide = side`), so faces turned away from the light never test against their own depth.
 - Shadow band: the toon shader keeps the light in shadow and instead tints the result 60% toward `night-navy`, thresholding the PCF result into a hard edge. Shadows are never pure black.
-- Warm light only from lanterns and candles, in `candle` or `pumpkin`, so light pools contrast with the cool night. Point lights only for the 3 or 4 nearest lanterns (rest use emissive + bloom) to save performance.
+- Warm light only from lanterns and candles, in `candle` or `pumpkin`, so light pools contrast with the cool night. Point lights only for the 3 or 4 nearest lanterns (rest use emissive + bloom) to save performance. `render/lanternLights.ts` keeps a fixed pool of 4 pumpkin point lights (110 cd, 6.5 m range, decay 2) and moves them to the lanterns nearest the camera every frame. A light fades to zero before it hands over to the next lantern, so nothing pops, and the shader light count never changes.
+- Lantern light and emissive glow are kept out of the moon shadow tint, so a pool inside a house's moon shadow stays warm.
+- Night levels: moon 0.7, hemisphere 0.45, so the street reads dark navy and the pools carry the light.
 - Hemisphere light: dusk-teal sky, stone-blue ground at night.
+
+### Windows and embers
+- Window modules get a pane behind their opening. About 45 percent (picked by position, the same on every load) glow in candle; the rest are dark ink-night glass, so the sky never shows through.
+- Embers (`render/Embers.ts`): one Points draw, 22 per lantern, animated on the GPU (rise, drift, fade). They render after the normal pass, so they get no ink lines, and they bloom.
 
 ### Layout format
 `street.layout.ts` exports an array of `{ kit: string, pos: [x,y,z], rotY: number, rotZ?: number, scale?: number }`. `rotZ` is a small tilt (at most 15 degrees) around the model's own Z axis, applied before `rotY`, so crooked walls can lean. `parseLayout` (`level/layout.ts`) validates every entry: known static kit key, finite numbers, inside the layout bounds. The kit key maps to a model path in `kitRegistry.ts`. This is the same format the AI level builder will use later, so we validate the idea early.

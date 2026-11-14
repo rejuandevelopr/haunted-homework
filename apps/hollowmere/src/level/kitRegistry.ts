@@ -15,64 +15,79 @@
  * Every model added here must have a matching entry in ASSETS.md.
  */
 
+import type { AtlasRemapKey } from '../render/atlasRemap';
+
 export type KitCategory = 'building' | 'ground' | 'prop' | 'light' | 'character' | 'animation';
 
 export interface KitEntry {
   readonly path: string;
   readonly category: KitCategory;
+  /** Atlas remap table that turns the pack's atlas colors into palette tokens (render/atlasRemap.ts). */
+  readonly remap?: AtlasRemapKey;
+  /** Per mesh name overrides of `remap`, for parts that share atlas colors with the rest of the kit. */
+  readonly meshRemap?: Readonly<Record<string, AtlasRemapKey>>;
 }
 
 export const KIT_REGISTRY = {
   // Kenney Fantasy Town Kit: modular half timbered buildings
-  wall_wood: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-wood.glb', category: 'building' },
-  wall_wood_door: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-wood-door.glb', category: 'building' },
+  wall_wood: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-wood.glb', category: 'building', remap: 'timber-wall' },
+  wall_wood_door: {
+    path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-wood-door.glb',
+    category: 'building',
+    remap: 'timber-wall',
+    meshRemap: { door: 'door' },
+  },
   wall_wood_shutters: {
     path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-wood-window-shutters.glb',
     category: 'building',
+    remap: 'timber-wall',
   },
   wall_wood_window: {
     path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-wood-window-small.glb',
     category: 'building',
+    remap: 'timber-wall',
   },
-  wall_stone: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall.glb', category: 'building' },
-  overhang: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/overhang.glb', category: 'building' },
-  roof_gable: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/roof-gable.glb', category: 'building' },
+  wall_stone: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall.glb', category: 'building', remap: 'timber-wall' },
+  overhang: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/overhang.glb', category: 'building', remap: 'timber' },
+  roof_gable: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/roof-gable.glb', category: 'building', remap: 'roof' },
   roof_high_gable: {
     path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/roof-high-gable.glb',
     category: 'building',
+    remap: 'roof',
   },
-  chimney: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/chimney.glb', category: 'building' },
-  stairs_wood: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/stairs-wood.glb', category: 'building' },
+  chimney: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/chimney.glb', category: 'building', remap: 'timber-wall' },
+  stairs_wood: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/stairs-wood.glb', category: 'building', remap: 'timber' },
 
   // Kenney Fantasy Town Kit: cobblestone street
-  cobble_road: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/road.glb', category: 'ground' },
-  cobble_curb: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/road-curb.glb', category: 'ground' },
+  cobble_road: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/road.glb', category: 'ground', remap: 'stone' },
+  cobble_curb: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/road-curb.glb', category: 'ground', remap: 'stone' },
 
   // Lanterns and candles
-  lantern_wall: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/lantern.glb', category: 'light' },
-  lantern: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/lantern_standing.glb', category: 'light' },
-  lantern_hanging: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/lantern_hanging.glb', category: 'light' },
-  lamp_post: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/post_lantern.glb', category: 'light' },
-  candle_cluster: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/candle_triple.glb', category: 'light' },
+  lantern_wall: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/lantern.glb', category: 'light', remap: 'lantern' },
+  lantern: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/lantern_standing.glb', category: 'light', remap: 'lantern' },
+  lantern_hanging: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/lantern_hanging.glb', category: 'light', remap: 'lantern' },
+  lamp_post: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/post_lantern.glb', category: 'light', remap: 'lantern' },
+  candle_cluster: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/candle_triple.glb', category: 'light', remap: 'candle' },
 
   // KayKit Halloween Bits: pumpkins
-  pumpkin: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/pumpkin_orange.glb', category: 'prop' },
+  pumpkin: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/pumpkin_orange.glb', category: 'prop', remap: 'pumpkin' },
   pumpkin_jack: {
     path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/pumpkin_orange_jackolantern.glb',
     category: 'prop',
+    remap: 'pumpkin',
   },
-  pumpkin_small: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/pumpkin_orange_small.glb', category: 'prop' },
+  pumpkin_small: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/pumpkin_orange_small.glb', category: 'prop', remap: 'pumpkin' },
 
   // Graves and coffins
-  grave_cross: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/gravestone-cross.glb', category: 'prop' },
-  grave_round: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/gravestone-round.glb', category: 'prop' },
-  grave_mound: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/grave_A.glb', category: 'prop' },
-  coffin: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/coffin.glb', category: 'prop' },
+  grave_cross: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/gravestone-cross.glb', category: 'prop', remap: 'stone' },
+  grave_round: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/gravestone-round.glb', category: 'prop', remap: 'stone' },
+  grave_mound: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/grave_A.glb', category: 'prop', remap: 'stone' },
+  coffin: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/coffin.glb', category: 'prop', remap: 'wood' },
 
   // Fences
-  fence: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/iron-fence.glb', category: 'prop' },
-  fence_gate: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/iron-fence-border-gate.glb', category: 'prop' },
-  fence_broken: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/iron-fence-damaged.glb', category: 'prop' },
+  fence: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/iron-fence.glb', category: 'prop', remap: 'iron' },
+  fence_gate: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/iron-fence-border-gate.glb', category: 'prop', remap: 'iron' },
+  fence_broken: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/iron-fence-damaged.glb', category: 'prop', remap: 'iron' },
 
   // KayKit Skeletons: enemies plus the shared Rig_Medium animation clips
   skeleton: { path: 'models/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb', category: 'character' },

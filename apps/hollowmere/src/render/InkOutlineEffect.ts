@@ -23,6 +23,8 @@ uniform float sampleRadius;
 uniform float depthThreshold;
 uniform float normalThreshold;
 uniform vec2 fadeRange;
+uniform vec2 detailFadeRange;
+uniform float depthThresholdFar;
 
 float inkViewDistance(const in float d) {
   return max(-getViewZ(d), 1e-4);
@@ -52,14 +54,19 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float creaseY = max(1.0 - dot(nc, inkNormal(uv - dy)), 1.0 - dot(nc, inkNormal(uv + dy)));
   float normalEdge = max(creaseX, creaseY);
 
-  // Soft thresholds keep the line edges from stair stepping.
-  float edge = max(
-    smoothstep(depthThreshold, depthThreshold * 2.0, depthEdge),
-    smoothstep(normalThreshold, normalThreshold * 1.5, normalEdge)
-  );
-
   // Fade by the nearest tap so the near side of a silhouette against the sky keeps its line.
   float nearest = min(zc, min(min(zl, zr), min(zd, zu)));
+
+  // Detail fade: far away, crease lines fade out and only large depth steps keep a
+  // line, so pixel sized cobblestone gaps do not flicker while silhouettes stay.
+  float inkFar = smoothstep(detailFadeRange.x, detailFadeRange.y, nearest);
+  float depthT = mix(depthThreshold, depthThresholdFar, inkFar);
+
+  // Soft thresholds keep the line edges from stair stepping.
+  float edge = max(
+    smoothstep(depthT, depthT * 2.0, depthEdge),
+    smoothstep(normalThreshold, normalThreshold * 1.5, normalEdge) * (1.0 - inkFar)
+  );
   edge *= 1.0 - smoothstep(fadeRange.x, fadeRange.y, nearest);
 
   outputColor = vec4(mix(inputColor.rgb, inkColor, edge), inputColor.a);
@@ -86,6 +93,8 @@ export class InkOutlineEffect extends Effect {
         ['depthThreshold', new Uniform(settings.depthThreshold)],
         ['normalThreshold', new Uniform(settings.normalThreshold)],
         ['fadeRange', new Uniform(new Vector2(settings.fadeStart, settings.fadeEnd))],
+        ['detailFadeRange', new Uniform(new Vector2(settings.detailFadeStart, settings.detailFadeEnd))],
+        ['depthThresholdFar', new Uniform(settings.depthThresholdFar)],
       ]),
     });
     this.radiusUniform = radiusUniform;

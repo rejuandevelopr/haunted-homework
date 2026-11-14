@@ -1,13 +1,16 @@
-import { FogExp2, HemisphereLight, PerspectiveCamera, PointLight, Scene, Timer, type Vector3 } from 'three';
+import { FogExp2, HemisphereLight, PerspectiveCamera, Scene, Timer } from 'three';
 import { AssetLoader } from './core/AssetLoader';
 import { parseLayout } from './level/layout';
 import { buildLevel } from './level/SceneBuilder';
 import { SPAWN, STREET_LAYOUT, STREET_LAYOUT_BOUNDS } from './level/street.layout';
+import { Embers } from './render/Embers';
+import { LanternLights } from './render/lanternLights';
 import { createKeyLight } from './render/lighting';
 import { paletteColor } from './render/palette';
 import { Renderer } from './render/Renderer';
 import { Sky } from './render/Sky';
 import { NIGHT, TIME_OF_DAY_SCRUB_RATE, TimeOfDay } from './render/timeOfDay';
+import { HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
 
 const container = document.getElementById('app');
 if (!container) throw new Error('Missing #app container');
@@ -34,7 +37,9 @@ if (import.meta.env.DEV) {
   }
 }
 
-const renderer = new Renderer(container, scene, camera);
+// Glowing particles, drawn after the normal pass so they never get ink lines.
+const overlay = new Scene();
+const renderer = new Renderer(container, scene, camera, { overlay });
 
 // Fog, ambient and the key light (moon at night, sun at sunrise). Their colors,
 // strengths and the key light direction all come from the time of day.
@@ -44,29 +49,28 @@ const hemisphere = new HemisphereLight();
 const keyLight = createKeyLight();
 scene.add(hemisphere, keyLight, keyLight.target);
 
-/**
- * Warm light pools at every lantern (art-style.md: warm light only from lanterns and
- * candles). Task 7 replaces these with point lights for only the nearest lanterns.
- */
-function addLightPools(anchors: readonly Vector3[]): void {
-  for (const anchor of anchors) {
-    const light = new PointLight(paletteColor('candle'), 12, 9, 2);
-    light.position.copy(anchor);
-    scene.add(light);
-  }
-}
-
 // Every layout passes the parser before it reaches the scene builder.
 const layout = parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS);
 const level = await buildLevel(layout, new AssetLoader());
 scene.add(level.root);
-addLightPools(level.lightAnchors);
+
+// Warm light pools: point lights only at the lanterns nearest the camera; the rest
+// glow through their emissive glass and bloom.
+const lanternLights = new LanternLights(level.lightAnchors);
+scene.add(lanternLights);
+lanternLights.update(camera.position);
+
+const embers = new Embers(level.lightAnchors);
+overlay.add(embers);
 
 // The play area for the shadow map: the box around every layout entry, so the whole
 // street casts and receives shadows. The frustum is fitted to it.
 const shadowArea = level.bounds.clone();
 
-const timeOfDay = new TimeOfDay({ sky, fog, hemisphere, keyLight, shadowArea }, NIGHT);
+const timeOfDay = new TimeOfDay(
+  { sky, fog, hemisphere, keyLight, shadowArea, heightFogDensity: HEIGHT_FOG_UNIFORMS.hlkHeightFogDensity },
+  NIGHT,
+);
 
 // Debug: hold T to scrub time of day toward sunrise, Shift+T back toward night.
 let scrubHeld = false;
@@ -86,7 +90,10 @@ if (import.meta.env.DEV) {
   });
 }
 
-const resize = (): void => renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio);
+const resize = (): void => {
+  renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio);
+  embers.setResolution(renderer.canvas.height, camera.fov);
+};
 window.addEventListener('resize', resize);
 resize();
 
@@ -95,6 +102,8 @@ renderer.webgl.setAnimationLoop((time: number) => {
   timer.update(time);
   const delta = timer.getDelta();
   sky.update(timer.getElapsed());
+  embers.update(timer.getElapsed());
+  lanternLights.update(camera.position);
   if (scrubHeld) timeOfDay.scrub((shiftHeld ? -1 : 1) * TIME_OF_DAY_SCRUB_RATE * delta);
   renderer.render(delta);
 });

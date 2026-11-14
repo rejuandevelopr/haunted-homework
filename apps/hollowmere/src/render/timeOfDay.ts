@@ -30,6 +30,8 @@ export interface TimeOfDayKey {
   fog: ColorToken;
   /** FogExp2 density per meter. */
   fogDensity: number;
+  /** Ground hugging mist (toonMaterials.ts, HEIGHT_FOG_UNIFORMS): extinction per meter at street level. */
+  heightFogDensity: number;
   hemisphereSky: ColorToken;
   hemisphereGround: ColorToken;
   hemisphereIntensity: number;
@@ -57,13 +59,17 @@ const NIGHT_KEY: TimeOfDayKey = {
   cloudLow: 'dusk-teal',
   cloudHigh: 'stone-blue',
   fog: 'dusk-teal',
-  // About 70 % faded at the street end, 40 m away: 1 - exp(-(40 * 0.0275)^2).
+  // Distance fog alone: about 70 % faded at the street end, 40 m away: 1 - exp(-(40 * 0.0275)^2).
   fogDensity: 0.0275,
+  // Plus the mist layer: at street level the far end is about 90 % fog, while roofs
+  // 9 m up barely gain any, so they keep their silhouettes (fogFactorAt).
+  heightFogDensity: 0.03,
+  // Dim moon and ambient, so the street reads dark navy and the lantern pools carry the light.
   hemisphereSky: 'dusk-teal',
   hemisphereGround: 'stone-blue',
-  hemisphereIntensity: 1,
+  hemisphereIntensity: 0.45,
   keyColor: 'moonlight',
-  keyIntensity: 2,
+  keyIntensity: 0.7,
   keyFromSun: 0,
   moonElevationDeg: DEFAULT_SKY_SETTINGS.moonElevationDeg,
   moonVisibility: 1,
@@ -80,11 +86,12 @@ const DAWN_KEY: TimeOfDayKey = {
   cloudHigh: 'mist',
   fog: 'stone-blue',
   fogDensity: 0.022,
+  heightFogDensity: 0.022,
   hemisphereSky: 'dawn-sky',
   hemisphereGround: 'stone-blue',
-  hemisphereIntensity: 1.2,
+  hemisphereIntensity: 0.9,
   keyColor: 'moonlight',
-  keyIntensity: 1.5,
+  keyIntensity: 1.1,
   keyFromSun: 0.35,
   moonElevationDeg: 20,
   moonVisibility: 0.6,
@@ -101,6 +108,7 @@ const SUNRISE_KEY: TimeOfDayKey = {
   cloudHigh: 'candle',
   fog: 'mist',
   fogDensity: 0.016,
+  heightFogDensity: 0.01,
   hemisphereSky: 'day-sky',
   hemisphereGround: 'stone-blue',
   hemisphereIntensity: 1.4,
@@ -131,7 +139,7 @@ const COLOR_SLOTS = ['zenith', 'horizon', 'cloudLow', 'cloudHigh', 'fog', 'hemis
 /** Slots painted on screen (sky and fog). Light only tokens are not allowed there. */
 const PAINTED_SLOTS = ['zenith', 'horizon', 'cloudLow', 'cloudHigh', 'fog'] as const;
 const UNIT_SLOTS = ['keyFromSun', 'moonVisibility', 'sunVisibility'] as const;
-const NON_NEGATIVE_SLOTS = ['fogDensity', 'hemisphereIntensity', 'keyIntensity'] as const;
+const NON_NEGATIVE_SLOTS = ['fogDensity', 'heightFogDensity', 'hemisphereIntensity', 'keyIntensity'] as const;
 
 /** Throws if the keys are out of order or hold values the renderer cannot use. */
 export function validateTimeOfDay(settings: TimeOfDaySettings): void {
@@ -166,6 +174,7 @@ export interface TimeOfDayState {
   cloudHigh: Color;
   fogColor: Color;
   fogDensity: number;
+  heightFogDensity: number;
   hemisphereSky: Color;
   hemisphereGround: Color;
   hemisphereIntensity: number;
@@ -187,6 +196,7 @@ export function createTimeOfDayState(): TimeOfDayState {
     cloudHigh: new Color(),
     fogColor: new Color(),
     fogDensity: 0,
+    heightFogDensity: 0,
     hemisphereSky: new Color(),
     hemisphereGround: new Color(),
     hemisphereIntensity: 0,
@@ -247,6 +257,7 @@ export class TimeOfDayCurve {
     mixColor(out.cloudHigh, a.cloudHigh, b.cloudHigh, f);
     mixColor(out.fogColor, a.fog, b.fog, f);
     out.fogDensity = lerp(a.fogDensity, b.fogDensity, f);
+    out.heightFogDensity = lerp(a.heightFogDensity, b.heightFogDensity, f);
     mixColor(out.hemisphereSky, a.hemisphereSky, b.hemisphereSky, f);
     mixColor(out.hemisphereGround, a.hemisphereGround, b.hemisphereGround, f);
     out.hemisphereIntensity = lerp(a.hemisphereIntensity, b.hemisphereIntensity, f);
@@ -271,6 +282,8 @@ export interface TimeOfDayTargets {
   keyLight: DirectionalLight;
   /** Box around every shadow caster and receiver. The shadow frustum is fitted to it. */
   shadowArea: Box3;
+  /** Height fog density uniform (toonMaterials.ts HEIGHT_FOG_UNIFORMS.hlkHeightFogDensity). Optional. */
+  heightFogDensity?: { value: number };
 }
 
 export interface TimeOfDayOptions {
@@ -329,6 +342,7 @@ export class TimeOfDay {
 
     fog.color.copy(s.fogColor);
     fog.density = s.fogDensity;
+    if (this.targets.heightFogDensity) this.targets.heightFogDensity.value = s.heightFogDensity;
 
     hemisphere.color.copy(s.hemisphereSky);
     hemisphere.groundColor.copy(s.hemisphereGround);

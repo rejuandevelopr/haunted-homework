@@ -1,6 +1,17 @@
-import { Box3, Group, InstancedMesh, Matrix4, Vector3, type Mesh, type Object3D } from 'three';
+import {
+  Box3,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  Vector3,
+  type Mesh,
+  type Object3D,
+} from 'three';
 import type { AssetLoader } from '../core/AssetLoader';
-import { toonify } from '../render/toonMaterials';
+import { paletteHex } from '../render/palette';
+import { getToonMaterial, toonify } from '../render/toonMaterials';
 import { KIT_BOUNDS } from './kitBounds';
 import { getKitEntry, type KitKey } from './kitRegistry';
 import { entryMatrix, groupByKit, type PlacedEntry, type Vec3 } from './layout';
@@ -16,6 +27,85 @@ export const LIGHT_ANCHORS: Partial<Readonly<Record<KitKey, Vec3>>> = {
   lantern_wall: [0, 1.35, 0],
   candle_cluster: [0, 0.7, 0],
 };
+
+/**
+ * Window openings that can hold a candlelit pane (model space, scale 1). The pane
+ * sits just behind the facade (+X is the street side) and a little larger than the
+ * opening, so the frame overlaps its edges.
+ */
+export interface WindowOpening {
+  readonly center: Vec3;
+  readonly halfY: number;
+  readonly halfZ: number;
+}
+
+export const WINDOW_OPENINGS: Partial<Readonly<Record<KitKey, WindowOpening>>> = {
+  wall_wood_shutters: { center: [0.435, 0.5, 0], halfY: 0.21, halfZ: 0.16 },
+  // This module closes its opening with a back panel at x 0.475, so the pane sits just in front of it.
+  wall_wood_window: { center: [0.485, 0.5, 0], halfY: 0.21, halfZ: 0.09 },
+};
+
+/** Share of windows with a candle behind them. The rest stay dark. */
+export const LIT_WINDOW_SHARE = 0.45;
+/** Emissive strength of a lit pane in `candle`: glows, with a soft bloom. */
+export const WINDOW_GLOW = 1.6;
+
+/** Deterministic 0..1 hash of a position, so the same windows are lit on every load. */
+function positionHash(pos: Vec3): number {
+  const s = Math.sin(pos[0] * 12.9898 + pos[1] * 78.233 + pos[2] * 37.719) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+/** True for the window entries that get a candlelit pane. */
+export function isWindowLit(entry: PlacedEntry): boolean {
+  return WINDOW_OPENINGS[entry.kit] !== undefined && positionHash(entry.pos) < LIT_WINDOW_SHARE;
+}
+
+/** World matrices of the lit (or the dark) panes: a unit plane facing +X, scaled to the opening. */
+export function windowPaneMatrices(entries: readonly PlacedEntry[], lit: boolean): Matrix4[] {
+  const out: Matrix4[] = [];
+  const local = new Matrix4();
+  for (const entry of entries) {
+    const opening = WINDOW_OPENINGS[entry.kit];
+    if (!opening || isWindowLit(entry) !== lit) continue;
+    local.makeScale(1, opening.halfY * 2, opening.halfZ * 2).setPosition(...opening.center);
+    out.push(new Matrix4().multiplyMatrices(entryMatrix(entry, _matrix), local));
+  }
+  return out;
+}
+
+/**
+ * Window panes: candlelit ones glow in `candle`, the rest are dark glass in
+ * `ink-night`, so the sky never shows through the facade's openings. One
+ * instanced mesh each (empty sets are skipped).
+ */
+export function buildWindowPanes(entries: readonly PlacedEntry[]): InstancedMesh[] {
+  // Faces +X after the turn, so the facade's outer side sees it.
+  const geometry = new PlaneGeometry(1, 1).rotateY(Math.PI / 2);
+  const variants = [
+    {
+      name: 'window-glow',
+      lit: true,
+      source: new MeshStandardMaterial({ color: paletteHex('ink-night'), emissive: paletteHex('candle'), emissiveIntensity: WINDOW_GLOW }),
+    },
+    { name: 'window-dark', lit: false, source: new MeshStandardMaterial({ color: paletteHex('ink-night') }) },
+  ];
+  const meshes: InstancedMesh[] = [];
+  for (const { name, lit, source } of variants) {
+    const matrices = windowPaneMatrices(entries, lit);
+    if (matrices.length === 0) continue;
+    const mesh = new InstancedMesh(geometry, getToonMaterial(source), matrices.length);
+    mesh.name = name;
+    matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingBox();
+    mesh.computeBoundingSphere();
+    mesh.castShadow = false;
+    mesh.receiveShadow = !lit;
+    meshes.push(mesh);
+  }
+  return meshes;
+}
 
 export interface BuiltLevel {
   /** Every instanced mesh of the layout. */
@@ -67,8 +157,8 @@ function isMesh(object: Object3D): object is Mesh {
  * often the layout repeats it. Materials are converted to the shared toon material.
  */
 export function instanceKit(kit: KitKey, model: Object3D, entries: readonly PlacedEntry[]): InstancedMesh[] {
-  const { category } = getKitEntry(kit);
-  toonify(model);
+  const { category, remap, meshRemap } = getKitEntry(kit);
+  toonify(model, { ...(remap ? { remap } : {}), ...(meshRemap ? { meshRemap } : {}) });
   model.updateMatrixWorld(true);
   const toModel = new Matrix4().copy(model.matrixWorld).invert();
   const meshes: InstancedMesh[] = [];
@@ -110,5 +200,9 @@ export async function buildLevel(entries: readonly PlacedEntry[], assets: AssetL
       meshCount += 1;
     }
   });
+  for (const pane of buildWindowPanes(entries)) {
+    root.add(pane);
+    meshCount += 1;
+  }
   return { root, bounds: layoutBounds(entries), lightAnchors: lightAnchors(entries), meshCount };
 }

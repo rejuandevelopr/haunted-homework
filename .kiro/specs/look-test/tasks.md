@@ -32,7 +32,7 @@
   - Instancing for repeated props.
   - _Requirements: 4_
 
-- [ ] 7. Lighting, fog and particles
+- [x] 7. Lighting, fog and particles
   - Moon light with shadows, nearest lantern point lights, emissive lanterns, fog, ember particles.
   - _Requirements: 3_
 

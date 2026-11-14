@@ -46,10 +46,12 @@ export function normalEdgeMeasure({ c, l, r, d, u }: InkTaps): number {
 
 /** Ink coverage from 0 (no line) to 1 (full line), the same as the shader's `edge`. */
 export function inkEdgeStrength(taps: InkTaps, settings: OutlineSettings): number {
-  const edge = Math.max(
-    smoothstep(settings.depthThreshold, settings.depthThreshold * 2, depthEdgeMeasure(taps)),
-    smoothstep(settings.normalThreshold, settings.normalThreshold * 1.5, normalEdgeMeasure(taps)),
-  );
   const nearest = Math.min(taps.c.z, taps.l.z, taps.r.z, taps.d.z, taps.u.z);
+  const far = smoothstep(settings.detailFadeStart, settings.detailFadeEnd, nearest);
+  const depthT = settings.depthThreshold * (1 - far) + settings.depthThresholdFar * far;
+  const edge = Math.max(
+    smoothstep(depthT, depthT * 2, depthEdgeMeasure(taps)),
+    smoothstep(settings.normalThreshold, settings.normalThreshold * 1.5, normalEdgeMeasure(taps)) * (1 - far),
+  );
   return edge * (1 - smoothstep(settings.fadeStart, settings.fadeEnd, nearest));
 }

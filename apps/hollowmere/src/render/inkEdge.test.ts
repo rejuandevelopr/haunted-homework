@@ -114,6 +114,17 @@ describe('ink edge thresholds', () => {
     expect(inkEdgeStrength(step(facing(5), facing(5, bend(20))), settings)).toBe(0);
   });
 
+  it('drops far cobblestone detail but keeps far silhouettes, so distant stones do not flicker', () => {
+    const z = settings.detailFadeEnd + 2;
+    // A stone's side crease and its small relief step far away: no line.
+    expect(inkEdgeStrength(step(facing(z, bend(-45)), facing(z, bend(45))), settings)).toBe(0);
+    expect(inkEdgeStrength(step(facing(z), facing(z + 0.6)), settings)).toBe(0);
+    // A house front 5 m in front of the next one at the same distance keeps its line (fog fades it later).
+    expect(inkEdgeStrength(step(facing(z), facing(z + 5)), settings)).toBeGreaterThan(0.5);
+    // Close up the same crease is a full line.
+    expect(inkEdgeStrength(step(facing(5, bend(-45)), facing(5, bend(45))), settings)).toBeGreaterThan(0.99);
+  });
+
   it('fades lines out with distance', () => {
     const far = step(facing(settings.fadeEnd + 1, bend(-45)), facing(settings.fadeEnd + 1, bend(45)));
     expect(inkEdgeStrength(far, settings)).toBe(0);

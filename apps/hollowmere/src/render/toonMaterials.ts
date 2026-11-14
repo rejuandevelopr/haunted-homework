@@ -12,6 +12,13 @@ import {
   type Side,
   type Texture,
 } from 'three';
+import {
+  ATLAS_REMAP_GLSL,
+  ATLAS_REMAP_PARS_GLSL,
+  atlasRemapUniforms,
+  type AtlasRemapKey,
+  type AtlasRemapUniforms,
+} from './atlasRemap';
 import { nearestToken, paletteColor, type PaletteToken } from './palette';
 
 /**
@@ -40,8 +47,20 @@ export const DIRECTIONAL_SHADOW_LINE =
 const DIRECTIONAL_SHADOW_CAPTURE =
   'hlkShadow = min( hlkShadow, ' + DIRECTIONAL_SHADOW_LINE.slice('directLight.color *= '.length, -';'.length) + ' );';
 
+/** The line in three's lights chunk that starts the spot lights, right after the point lights. */
+export const SPOT_LIGHTS_START_LINE = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )';
+/**
+ * Point lights run first, so the direct diffuse light at this line is exactly the
+ * lantern light. It is kept out of the moon shadow tint: a lantern pool inside a
+ * house's moon shadow stays warm and bright.
+ */
+const POINT_LIGHT_CAPTURE = 'vec3 hlkPointLight = reflectedLight.directDiffuse;\n' + SPOT_LIGHTS_START_LINE;
+
 const SHADOW_LIGHTS_CHUNK =
-  'float hlkShadow = 1.0;\n' + ShaderChunk.lights_fragment_begin.replace(DIRECTIONAL_SHADOW_LINE, () => DIRECTIONAL_SHADOW_CAPTURE);
+  'float hlkShadow = 1.0;\n' +
+  ShaderChunk.lights_fragment_begin
+    .replace(DIRECTIONAL_SHADOW_LINE, () => DIRECTIONAL_SHADOW_CAPTURE)
+    .replace(SPOT_LIGHTS_START_LINE, () => POINT_LIGHT_CAPTURE);
 
 /**
  * Toon shadow band (art-style.md): cast shadows are never black. A shadowed
@@ -60,18 +79,87 @@ export const TOON_SHADOW_UNIFORMS = {
   hlkShadowStrength: { value: TOON_SHADOW_STRENGTH },
 };
 
+// Emissive light (glowing glass, carved faces, lit windows) and lantern light are
+// taken out before the tint and added back after it, so they stay bright inside
+// the moon's shadow. The moon shadow only darkens moon and ambient light.
 const SHADOW_BAND_GLSL = /* glsl */ `
 float hlkShadowBand = 1.0 - smoothstep( ${TOON_SHADOW_EDGE[0].toFixed(2)}, ${TOON_SHADOW_EDGE[1].toFixed(2)}, hlkShadow );
+vec3 hlkUnshadowed = totalEmissiveRadiance + hlkPointLight;
+outgoingLight -= hlkUnshadowed;
 outgoingLight = mix( outgoingLight, hlkShadowTint, hlkShadowStrength * hlkShadowBand );
+outgoingLight += hlkUnshadowed;
 #include <opaque_fragment>`;
 
-const SHADOW_BAND_UNIFORMS_GLSL = 'uniform vec3 hlkShadowTint;\nuniform float hlkShadowStrength;\nvoid main() {';
+const FRAGMENT_PARS_GLSL =
+  'uniform vec3 hlkShadowTint;\nuniform float hlkShadowStrength;\n' + ATLAS_REMAP_PARS_GLSL + '\nvoid main() {';
+
+const MAP_REMAP_GLSL = 'vec3 hlkGlow = vec3( 0.0 );\n#include <map_fragment>\n' + ATLAS_REMAP_GLSL;
+const EMISSIVE_GLOW_GLSL = '#include <emissivemap_fragment>\ntotalEmissiveRadiance += hlkGlow;';
+
+/**
+ * Height fog (art-style.md, Sky and atmosphere): on top of three's distance fog, a
+ * layer of dusk-teal mist hugs the street. Its density falls off exponentially
+ * above `hlkHeightFogBase`, so the cobbles and doorsteps at the far end sink into
+ * mist while the roofs keep their silhouettes against the sky.
+ */
+export const HEIGHT_FOG_UNIFORMS = {
+  /** Extinction per meter of view distance at the base height. */
+  hlkHeightFogDensity: { value: 0.03 },
+  /** World height (m) where the mist is thickest. */
+  hlkHeightFogBase: { value: 0 },
+  /** Height (m) over which the mist thins to 37 %. */
+  hlkHeightFogFalloff: { value: 2.5 },
+};
+
+const FOG_PARS_VERTEX_GLSL = '#include <fog_pars_vertex>\nvarying float vHlkWorldY;';
+const FOG_VERTEX_GLSL = /* glsl */ `#include <fog_vertex>
+{
+  vec4 hlkWorld = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+  hlkWorld = instanceMatrix * hlkWorld;
+  #endif
+  hlkWorld = modelMatrix * hlkWorld;
+  vHlkWorldY = hlkWorld.y;
+}`;
+const FOG_PARS_FRAGMENT_GLSL = /* glsl */ `#include <fog_pars_fragment>
+varying float vHlkWorldY;
+uniform float hlkHeightFogDensity;
+uniform float hlkHeightFogBase;
+uniform float hlkHeightFogFalloff;`;
+
+/** three's fog_fragment plus the height layer. Both fogs combine like two filters in a row. */
+export const HEIGHT_FOG_FRAGMENT_GLSL = /* glsl */ `
+#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+  #else
+    float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+  #endif
+  float hlkHeight = exp( - max( vHlkWorldY - hlkHeightFogBase, 0.0 ) / hlkHeightFogFalloff );
+  float hlkHeightFog = 1.0 - exp( - hlkHeightFogDensity * hlkHeight * vFogDepth );
+  fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - hlkHeightFog );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif`;
+
+/** CPU copy of the combined fog factor (distance FogExp2 plus height fog), for tests and tuning. */
+export function fogFactorAt(
+  distance: number,
+  worldY: number,
+  fogDensity: number,
+  height: { density: number; base: number; falloff: number },
+): number {
+  const distanceFog = 1 - Math.exp(-((fogDensity * distance) ** 2));
+  const layer = Math.exp(-Math.max(worldY - height.base, 0) / height.falloff);
+  const heightFog = 1 - Math.exp(-height.density * layer * distance);
+  return 1 - (1 - distanceFog) * (1 - heightFog);
+}
 
 /** Bumped whenever the shader patch changes, so three never reuses an old program. */
-export const TOON_PROGRAM_CACHE_KEY = 'hlk-toon-hard-hemi-shadow-band';
+export const TOON_PROGRAM_CACHE_KEY = 'hlk-toon-hard-hemi-shadow-band-remap-height-fog';
 
 /** The parts of three's shader object the patch touches. */
 export interface ToonShader {
+  vertexShader: string;
   fragmentShader: string;
   uniforms: Record<string, { value: unknown }>;
 }
@@ -82,17 +170,34 @@ export interface ToonShader {
  *   light as a smooth gradient on top, which blurs the bands on curved shapes, so the
  *   ambient is split into two hard tones instead.
  * - Shadow band: directional shadows tint toward night-navy instead of removing the
- *   light (see TOON_SHADOW_TINT).
+ *   light (see TOON_SHADOW_TINT). Emissive light is kept out of the tint.
+ * - Atlas remap: with `remap`, atlas texels snap to palette tokens (atlasRemap.ts).
+ * - Height fog: a ground hugging mist layer on top of the distance fog.
  */
-export function patchToonShader(shader: ToonShader): void {
+export function patchToonShader(shader: ToonShader, remap: AtlasRemapUniforms | null = null): void {
   // Function replacements, so "$" in three's chunks is never read as a pattern.
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <fog_pars_vertex>', () => FOG_PARS_VERTEX_GLSL)
+    .replace('#include <fog_vertex>', () => FOG_VERTEX_GLSL);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <lights_pars_begin>', () => HARD_HEMISPHERE_LIGHTS_CHUNK)
+    .replace('#include <fog_pars_fragment>', () => FOG_PARS_FRAGMENT_GLSL)
+    .replace('#include <map_fragment>', () => MAP_REMAP_GLSL)
+    .replace('#include <emissivemap_fragment>', () => EMISSIVE_GLOW_GLSL)
     .replace('#include <lights_fragment_begin>', () => SHADOW_LIGHTS_CHUNK)
     .replace('#include <opaque_fragment>', () => SHADOW_BAND_GLSL)
-    .replace('void main() {', () => SHADOW_BAND_UNIFORMS_GLSL);
+    .replace('#include <fog_fragment>', () => HEIGHT_FOG_FRAGMENT_GLSL)
+    .replace('void main() {', () => FRAGMENT_PARS_GLSL);
   shader.uniforms['hlkShadowTint'] = TOON_SHADOW_UNIFORMS.hlkShadowTint;
   shader.uniforms['hlkShadowStrength'] = TOON_SHADOW_UNIFORMS.hlkShadowStrength;
+  shader.uniforms['hlkHeightFogDensity'] = HEIGHT_FOG_UNIFORMS.hlkHeightFogDensity;
+  shader.uniforms['hlkHeightFogBase'] = HEIGHT_FOG_UNIFORMS.hlkHeightFogBase;
+  shader.uniforms['hlkHeightFogFalloff'] = HEIGHT_FOG_UNIFORMS.hlkHeightFogFalloff;
+  if (remap) {
+    shader.uniforms['hlkRemapFrom'] = remap.hlkRemapFrom;
+    shader.uniforms['hlkRemapTo'] = remap.hlkRemapTo;
+    shader.uniforms['hlkRemapCount'] = remap.hlkRemapCount;
+  }
 }
 
 /** Token used when a source material has no color at all. */
@@ -145,11 +250,13 @@ export function isToonMaterial(material: Material): material is MeshToonMaterial
  * Returns the shared toon material that replaces `source`. Sources with the same
  * map, palette colors and blend settings get the same material instance.
  */
-export function getToonMaterial(source: Material): MeshToonMaterial {
+export function getToonMaterial(source: Material, remapKey: AtlasRemapKey | null = null): MeshToonMaterial {
   if (isToonMaterial(source)) return source;
 
   const s = source as Material & SourceMaterialFields;
   const map = s.map ?? null;
+  // Only atlas colors are remapped; untextured colors already snap to the palette.
+  const remap = map ? remapKey : null;
   // With an atlas map the texture carries the color, so the tint stays white.
   const colorToken = map ? null : s.color ? nearestToken(s.color) : FALLBACK_TOKEN;
   // A black emissive color means no glow (three multiplies the emissive map by it).
@@ -173,13 +280,14 @@ export function getToonMaterial(source: Material): MeshToonMaterial {
     alphaTest,
     side,
     vertexColors,
+    remap ?? '-',
   ].join('|');
 
   const cached = cache.get(key);
   if (cached) return cached;
 
   const material = new MeshToonMaterial({
-    name: `toon:${colorToken ?? map?.name ?? 'map'}`,
+    name: `toon:${colorToken ?? map?.name ?? 'map'}${remap ? `:${remap}` : ''}`,
     gradientMap: getToonRamp(),
     map,
     color: colorToken ? paletteColor(colorToken) : new Color(0xffffff),
@@ -197,8 +305,11 @@ export function getToonMaterial(source: Material): MeshToonMaterial {
     shadowSide: side,
     vertexColors,
   });
-  material.onBeforeCompile = patchToonShader;
+  const remapUniforms = remap ? atlasRemapUniforms(remap) : null;
+  if (remap) material.defines = { ...material.defines, HLK_ATLAS_REMAP: '' };
+  material.onBeforeCompile = (shader) => patchToonShader(shader, remapUniforms);
   material.customProgramCacheKey = () => TOON_PROGRAM_CACHE_KEY;
+  if (remap) material.userData['atlasRemap'] = remap;
   created.add(material);
   cache.set(key, material);
   return material;
@@ -210,6 +321,10 @@ export interface ToonifyOptions {
    * because the toon materials reuse the atlas maps.
    */
   disposeOld?: boolean;
+  /** Atlas remap table for textured materials (see atlasRemap.ts). Default none. */
+  remap?: AtlasRemapKey;
+  /** Per mesh name overrides of `remap`, for kits whose parts share atlas colors (a door in a wall). */
+  meshRemap?: Readonly<Record<string, AtlasRemapKey>>;
 }
 
 function isMesh(object: Object3D): object is Mesh {
@@ -224,17 +339,18 @@ export function toonify<T extends Object3D>(root: T, options: ToonifyOptions = {
   const disposeOld = options.disposeOld ?? true;
   const replaced = new Set<Material>();
 
-  const convert = (material: Material): MeshToonMaterial => {
-    const toon = getToonMaterial(material);
+  const convert = (material: Material, remap: AtlasRemapKey | null): MeshToonMaterial => {
+    const toon = getToonMaterial(material, remap);
     if (toon !== material) replaced.add(material);
     return toon;
   };
 
   root.traverse((object) => {
     if (!isMesh(object)) return;
+    const remap = options.meshRemap?.[object.name] ?? options.remap ?? null;
     object.material = Array.isArray(object.material)
-      ? object.material.map(convert)
-      : convert(object.material);
+      ? object.material.map((material) => convert(material, remap))
+      : convert(object.material, remap);
   });
 
   if (disposeOld) {

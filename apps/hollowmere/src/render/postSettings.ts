@@ -34,6 +34,21 @@ export interface OutlineSettings {
   fadeStart: number;
   /** View distance in meters where outlines are gone. */
   fadeEnd: number;
+  /**
+   * View distance in meters where small detail lines start fading, earlier than
+   * `fadeStart`. Far away, cobblestone gaps and trim shrink to a pixel or two and
+   * their lines flicker, while silhouettes stay stable. Over this range crease lines
+   * (from normals) fade out and the depth threshold rises to `depthThresholdFar`.
+   */
+  detailFadeStart: number;
+  /** View distance in meters where detail lines are gone. */
+  detailFadeEnd: number;
+  /**
+   * Depth threshold past `detailFadeEnd`. High enough to drop small steps (a cobble's
+   * 5 cm relief measures about 3 % at a grazing angle), low enough to keep roofs and
+   * facades against the sky and each other (tens of percent).
+   */
+  depthThresholdFar: number;
 }
 
 export interface BloomSettings {
@@ -82,8 +97,17 @@ export const DEFAULT_POST_SETTINGS: Readonly<PostSettings> = {
     // 0.2 starts a crease at about 37 degrees and is full at about 46, so 45 degree
     // bevels on low poly props get a full line. 0.4 started at 53 degrees.
     normalThreshold: 0.2,
-    fadeStart: 30,
-    fadeEnd: 70,
+    // Silhouettes fade into the fog: about half the street length on, gone past the end house.
+    fadeStart: 24,
+    fadeEnd: 55,
+    // At 1080p a 0.56 m cobblestone seen from eye height is about 8 px deep at 12 m and
+    // 3 px at 22 m, where its side faces become sub pixel slivers.
+    detailFadeStart: 10,
+    detailFadeEnd: 22,
+    // Seen from eye height at 20 to 30 m, a cobble's 5 cm relief hides 0.6 to 0.9 m of
+    // the base behind it, which measures about 0.03. A facade 5 m in front of the
+    // next one measures about 0.17 at 24 m and keeps a full line.
+    depthThresholdFar: 0.08,
   },
   bloom: {
     luminanceThreshold: 1,

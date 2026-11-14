@@ -16,11 +16,16 @@ export interface RendererOptions {
   /** Highest pixel ratio to render at. Default 1.5. */
   maxPixelRatio?: number;
   post?: PostSettings;
+  /**
+   * Drawn into the scene buffer after the normal pass, depth tested against the
+   * scene: glowing particles that must not get ink lines (embers).
+   */
+  overlay?: Scene;
 }
 
 /**
  * WebGLRenderer plus the cel shading post stack:
- * RenderPass -> NormalPass -> EffectPass(outline, bloom, color grade, vignette, tone mapping).
+ * RenderPass -> NormalPass -> overlay RenderPass (optional) -> EffectPass(outline, bloom, color grade, vignette, tone mapping).
  *
  * The five effects merge into one fullscreen shader. The NormalPass is the one extra
  * scene draw (it feeds the outline crease detection), so the scene draw count roughly
@@ -68,6 +73,14 @@ export class Renderer {
     this.effects = createPostEffects(normalPass.texture, options.post ?? DEFAULT_POST_SETTINGS);
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(normalPass);
+    if (options.overlay) {
+      const overlayPass = new RenderPass(options.overlay, camera);
+      // Keep the scene's color and depth; the overlay only adds to them.
+      overlayPass.clearPass.enabled = false;
+      overlayPass.ignoreBackground = true;
+      overlayPass.skipShadowMapUpdate = true;
+      this.composer.addPass(overlayPass);
+    }
     this.composer.addPass(new EffectPass(camera, ...orderedPostEffects(this.effects)));
 
     container.appendChild(webgl.domElement);

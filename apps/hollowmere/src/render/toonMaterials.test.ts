@@ -25,8 +25,11 @@ import {
 import { SURFACE_TOKENS, paletteColor } from './palette';
 import {
   DIRECTIONAL_SHADOW_LINE,
+  HEIGHT_FOG_FRAGMENT_GLSL,
+  HEIGHT_FOG_UNIFORMS,
   HEMISPHERE_HARD_WEIGHT,
   HEMISPHERE_SMOOTH_WEIGHT,
+  SPOT_LIGHTS_START_LINE,
   TOON_PROGRAM_CACHE_KEY,
   TOON_RAMP_STEPS,
   TOON_SHADOW_STRENGTH,
@@ -34,10 +37,12 @@ import {
   TOON_SHADOW_UNIFORMS,
   createToonRamp,
   disposeToonMaterials,
+  fogFactorAt,
   getToonMaterial,
   getToonRamp,
   isToonMaterial,
   toonify,
+  type ToonShader,
 } from './toonMaterials';
 
 const geometry = new BoxGeometry();
@@ -130,13 +135,62 @@ describe('getToonMaterial', () => {
     expect(toon.opacity).toBe(0.5);
   });
 
-  function compileToon(toon: MeshToonMaterial): { fragmentShader: string; uniforms: Record<string, { value: unknown }> } {
+  function compileToon(toon: MeshToonMaterial): ToonShader {
     const toonShader = ShaderLib['toon'];
     expect(toonShader).toBeDefined();
-    const shader = { fragmentShader: toonShader!.fragmentShader, uniforms: {} as Record<string, { value: unknown }> };
+    const shader: ToonShader = {
+      vertexShader: toonShader!.vertexShader,
+      fragmentShader: toonShader!.fragmentShader,
+      uniforms: {},
+    };
     toon.onBeforeCompile(shader as unknown as Parameters<MeshToonMaterial['onBeforeCompile']>[0], {} as WebGLRenderer);
     return shader;
   }
+
+  it('keeps lantern light and glow out of the moon shadow tint', () => {
+    // Fails if a three.js upgrade moves the spot light block, so the capture never silently breaks.
+    expect(ShaderChunk.lights_fragment_begin).toContain(SPOT_LIGHTS_START_LINE);
+    expect(ShaderChunk.lights_fragment_begin.indexOf('NUM_POINT_LIGHTS > 0')).toBeLessThan(
+      ShaderChunk.lights_fragment_begin.indexOf(SPOT_LIGHTS_START_LINE),
+    );
+
+    const shader = compileToon(getToonMaterial(new MeshStandardMaterial({ color: 0x4a5a6e })));
+    const capture = shader.fragmentShader.indexOf('vec3 hlkPointLight = reflectedLight.directDiffuse;');
+    // The last occurrences are the calls inside main (the first ones are the definitions).
+    expect(capture).toBeGreaterThan(shader.fragmentShader.lastIndexOf('getPointLightInfo('));
+    expect(capture).toBeLessThan(shader.fragmentShader.lastIndexOf('getSpotLightInfo('));
+    expect(shader.fragmentShader).toContain('vec3 hlkUnshadowed = totalEmissiveRadiance + hlkPointLight;');
+    expect(shader.fragmentShader).toContain('totalEmissiveRadiance += hlkGlow;');
+  });
+
+  it('adds a height fog layer on top of the distance fog', () => {
+    const shader = compileToon(getToonMaterial(new MeshStandardMaterial({ color: 0x4a5a6e })));
+    expect(shader.vertexShader).toContain('vHlkWorldY = hlkWorld.y;');
+    expect(shader.fragmentShader).toContain(HEIGHT_FOG_FRAGMENT_GLSL);
+    expect(shader.fragmentShader).not.toContain('#include <fog_fragment>');
+    expect(shader.uniforms['hlkHeightFogDensity']).toBe(HEIGHT_FOG_UNIFORMS.hlkHeightFogDensity);
+
+    const height = { density: 0.03, base: 0, falloff: 2.5 };
+    // Street level at the far end is mostly fog; a roof 9 m up at the same distance keeps its silhouette.
+    expect(fogFactorAt(40, 0, 0.0275, height)).toBeGreaterThan(0.85);
+    expect(fogFactorAt(40, 9, 0.0275, height) - fogFactorAt(40, 9, 0.0275, { ...height, density: 0 })).toBeLessThan(0.02);
+    // Near the player the street stays clear.
+    expect(fogFactorAt(3, 0, 0.0275, height)).toBeLessThan(0.1);
+  });
+
+  it('remaps atlas texels only on textured materials with a remap table', () => {
+    const atlas = new Texture();
+    const remapped = getToonMaterial(new MeshStandardMaterial({ map: atlas }), 'stone');
+    expect(remapped.defines?.['HLK_ATLAS_REMAP']).toBe('');
+    expect(remapped).not.toBe(getToonMaterial(new MeshStandardMaterial({ map: atlas })));
+    const shader = compileToon(remapped);
+    expect(shader.fragmentShader).toContain('diffuseColor.rgb = hlkRemapped.rgb;');
+    expect(shader.uniforms['hlkRemapCount']?.value).toBe(9);
+
+    // Untextured colors already snap to the palette, so the remap is ignored.
+    const plain = getToonMaterial(new MeshStandardMaterial({ color: 0xff8000 }), 'stone');
+    expect(plain.defines?.['HLK_ATLAS_REMAP']).toBeUndefined();
+  });
 
   it('splits hemisphere ambient into two hard tones instead of a smooth gradient', () => {
     // Fails if a three.js upgrade renames the line, so the patch never silently stops working.
@@ -160,7 +214,8 @@ describe('getToonMaterial', () => {
     // The tint runs after the lighting and before fog (opaque_fragment comes first in the toon shader).
     const tint = shader.fragmentShader.indexOf('outgoingLight = mix( outgoingLight, hlkShadowTint');
     expect(tint).toBeGreaterThan(shader.fragmentShader.indexOf('vec3 outgoingLight ='));
-    expect(tint).toBeLessThan(shader.fragmentShader.indexOf('#include <fog_fragment>'));
+    // fog_fragment is replaced by the height fog chunk, which starts the same way.
+    expect(tint).toBeLessThan(shader.fragmentShader.indexOf(HEIGHT_FOG_FRAGMENT_GLSL));
 
     expect(TOON_SHADOW_TINT).toBe('night-navy');
     expect(TOON_SHADOW_STRENGTH).toBeCloseTo(0.6);
