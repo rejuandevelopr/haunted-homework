@@ -1,0 +1,100 @@
+import { EffectComposer, EffectPass, NormalPass, RenderPass } from 'postprocessing';
+import {
+  HalfFloatType,
+  NoToneMapping,
+  SRGBColorSpace,
+  UnsignedByteType,
+  WebGLRenderer,
+  type PerspectiveCamera,
+  type Scene,
+} from 'three';
+import { createPostEffects, orderedPostEffects, type PostEffects } from './postEffects';
+import { DEFAULT_MAX_PIXEL_RATIO, DEFAULT_POST_SETTINGS, clampPixelRatio, type PostSettings } from './postSettings';
+
+export interface RendererOptions {
+  /** Highest pixel ratio to render at. Default 1.5. */
+  maxPixelRatio?: number;
+  post?: PostSettings;
+}
+
+/**
+ * WebGLRenderer plus the cel shading post stack:
+ * RenderPass -> NormalPass -> EffectPass(outline, bloom, color grade, vignette, tone mapping).
+ *
+ * The five effects merge into one fullscreen shader. The NormalPass is the one extra
+ * scene draw (it feeds the outline crease detection), so the scene draw count roughly
+ * doubles. Keep that in mind against the 300 draw call budget.
+ */
+export class Renderer {
+  readonly webgl: WebGLRenderer;
+  readonly composer: EffectComposer;
+  readonly effects: PostEffects;
+  private readonly camera: PerspectiveCamera;
+  private readonly maxPixelRatio: number;
+
+  constructor(container: HTMLElement, scene: Scene, camera: PerspectiveCamera, options: RendererOptions = {}) {
+    this.camera = camera;
+    this.maxPixelRatio = options.maxPixelRatio ?? DEFAULT_MAX_PIXEL_RATIO;
+
+    // The composer renders into its own targets, so the canvas needs no depth,
+    // stencil or MSAA. Geometry edges get ink lines, which hide aliasing anyway.
+    const webgl = new WebGLRenderer({
+      powerPreference: 'high-performance',
+      antialias: false,
+      stencil: false,
+      depth: false,
+    });
+    // Tone mapping runs as the last post effect, never in the materials.
+    webgl.toneMapping = NoToneMapping;
+    webgl.outputColorSpace = SRGBColorSpace;
+    // Count every draw in a frame (scene + normal pass + post), not just the last pass.
+    webgl.info.autoReset = false;
+    this.webgl = webgl;
+
+    // Half float buffers keep emissive values above 1 so bloom can threshold on them.
+    const halfFloat = webgl.extensions.has('EXT_color_buffer_half_float') || webgl.extensions.has('EXT_color_buffer_float');
+    this.composer = new EffectComposer(webgl, {
+      frameBufferType: halfFloat ? HalfFloatType : UnsignedByteType,
+      multisampling: 0,
+    });
+
+    const normalPass = new NormalPass(scene, camera);
+    this.effects = createPostEffects(normalPass.texture, options.post ?? DEFAULT_POST_SETTINGS);
+    this.composer.addPass(new RenderPass(scene, camera));
+    this.composer.addPass(normalPass);
+    this.composer.addPass(new EffectPass(camera, ...orderedPostEffects(this.effects)));
+
+    container.appendChild(webgl.domElement);
+  }
+
+  get canvas(): HTMLCanvasElement {
+    return this.webgl.domElement;
+  }
+
+  /** Draw calls in the last frame, across all passes. */
+  get drawCalls(): number {
+    return this.webgl.info.render.calls;
+  }
+
+  /** Resize to a CSS size. Call on window resize; the pixel ratio is re-read each time. */
+  resize(width: number, height: number, devicePixelRatio: number): void {
+    const w = Math.max(1, Math.floor(width));
+    const h = Math.max(1, Math.floor(height));
+    this.webgl.setPixelRatio(clampPixelRatio(devicePixelRatio, this.maxPixelRatio));
+    this.composer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Renders one frame. Allocation free. */
+  render(deltaSeconds: number): void {
+    this.webgl.info.reset();
+    this.composer.render(deltaSeconds);
+  }
+
+  dispose(): void {
+    this.composer.dispose();
+    this.webgl.dispose();
+    this.webgl.domElement.remove();
+  }
+}
