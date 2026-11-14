@@ -18,11 +18,11 @@
   - Unit tests for palette and ramp.
   - _Requirements: 2_
 
-- [ ] 4. Renderer and postprocessing stack
+- [x] 4. Renderer and postprocessing stack
   - EffectComposer with edge outline, bloom, color grade, vignette.
   - _Requirements: 2, 3_
 
-- [ ] 5. Sky dome shader
+- [x] 5. Sky dome shader
   - Posterized fbm clouds, moon, drift.
   - _Requirements: 3_
 

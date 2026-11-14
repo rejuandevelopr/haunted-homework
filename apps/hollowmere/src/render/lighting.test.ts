@@ -23,10 +23,10 @@ function frustumHoldsArea(box: Box3, light: ReturnType<typeof createKeyLight>): 
 }
 
 describe('createKeyLight', () => {
-  it('casts one 4096 shadow map with a small PCF radius', () => {
+  it('casts one 2048 shadow map with a small PCF radius', () => {
     const light = createKeyLight();
     expect(light.castShadow).toBe(true);
-    expect(light.shadow.mapSize.toArray()).toEqual([4096, 4096]);
+    expect(light.shadow.mapSize.toArray()).toEqual([2048, 2048]);
     expect(light.shadow.radius).toBe(DEFAULT_KEY_LIGHT_SHADOW.radius);
   });
 
@@ -48,12 +48,11 @@ describe('aimKeyLight', () => {
     expect(offset.angleTo(toward)).toBeCloseTo(0);
   });
 
-  it('fits the frustum tighter than the old fixed 24 m box with a 2048 map', () => {
+  it('fits the frustum to the play area: texels under 1.5 cm, depth range under half the old 59.5 m', () => {
     const light = createKeyLight();
     aimKeyLight(light, skyDirection(26, 18), area);
     const camera = light.shadow.camera;
-    // Old setup: 24 m / 2048 = 1.17 cm texels over a 59.5 m depth range.
-    expect(shadowTexelSize(light)).toBeLessThan(0.01);
+    expect(shadowTexelSize(light)).toBeLessThan(0.015);
     expect(camera.far - camera.near).toBeLessThan(30);
   });
 

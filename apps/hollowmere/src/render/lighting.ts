@@ -31,7 +31,9 @@ export interface KeyLightShadowSettings {
 }
 
 export const DEFAULT_KEY_LIGHT_SHADOW: Readonly<KeyLightShadowSettings> = {
-  mapSize: 4096,
+  // 2048 keeps GPU memory at 16 MB (4096 would be 64 MB). Over the fitted 20 m test
+  // area that is about 1.3 cm per texel.
+  mapSize: 2048,
   normalBiasTexels: 2,
   depthBiasMeters: 0.02,
   radius: 1,
