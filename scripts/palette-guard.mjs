@@ -14,6 +14,11 @@
  *   <file>:<line>: <color> is not a palette token. Nearest: <token> (#RRGGBB)
  *
  * Prints nothing for a clean file. Always exits 0, so it never blocks a save.
+ *
+ * For a literal that is a math value and not a visible color (a white tint multiplier, a black
+ * "no glow" emissive), add a `palette-guard-ignore` comment on the same line, with a reason:
+ *
+ *   emissive: new Color(0x000000), // palette-guard-ignore: black means no glow
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -165,6 +170,30 @@ export function stripComments(src) {
   return out;
 }
 
+const IGNORE_MARKER = /\bpalette-guard-ignore\b/;
+
+/**
+ * Line numbers (1 based) that carry a `palette-guard-ignore` comment. Only real comments count,
+ * so the marker inside a string does nothing.
+ * @returns {Set<number>}
+ */
+export function findIgnoredLines(source) {
+  const stripped = stripComments(source);
+  const commentByLine = new Map();
+  let line = 1;
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === '\n') {
+      line++;
+    } else if (ch !== stripped[i]) {
+      commentByLine.set(line, (commentByLine.get(line) ?? '') + ch);
+    }
+  }
+  const ignored = new Set();
+  for (const [number, text] of commentByLine) if (IGNORE_MARKER.test(text)) ignored.add(number);
+  return ignored;
+}
+
 const HEX_CSS = /#([0-9a-fA-F]{6})(?![0-9a-zA-Z_])/g;
 const HEX_NUMBER = /\b0[xX]([0-9a-fA-F]{6})(?![0-9a-zA-Z_])/g;
 const NEW_COLOR = /\bnew\s+(?:THREE\s*\.\s*)?Color\s*\(([^()]*)\)/g;
@@ -242,9 +271,10 @@ export function findColors(source) {
  */
 export function scanSource(source, displayPath, palette) {
   const allowed = new Set(palette.map((entry) => entry.hex));
+  const ignored = findIgnoredLines(source);
   const lines = [];
   for (const { line, hex, source: literal } of findColors(source)) {
-    if (allowed.has(hex)) continue;
+    if (allowed.has(hex) || ignored.has(line)) continue;
     const normalized = toHexString(hex);
     const label = literal.toLowerCase() === normalized.toLowerCase() ? normalized : `${normalized} (${literal})`;
     const nearest = nearestToken(hex, palette);

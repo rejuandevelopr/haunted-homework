@@ -76,6 +76,17 @@ describe('scanSource', () => {
     );
   });
 
+  it('skips a line with a palette-guard-ignore comment, and only that line', () => {
+    const text = [
+      'const a = new Color(0xffffff); // palette-guard-ignore: identity tint', // 1 ignored
+      'const b = new Color(0x000000); /* palette-guard-ignore */', // 2 ignored
+      'const c = new Color(0xffffff);', // 3 reported
+      "const d = '#ff0000 palette-guard-ignore';", // 4 marker in a string, reported
+    ].join('\n');
+    const lines = scanSource(text, 'x.ts', palette);
+    expect(lines.map((l) => l.split(': ')[0])).toEqual(['x.ts:3', 'x.ts:4']);
+  });
+
   it('numbers lines correctly around block comments and multi line calls', () => {
     const text = '/* a\n b */\nconst x = new Color(\n  0x123456,\n);\n';
     expect(findColors(text).map((c) => [c.line, toHexString(c.hex)])).toEqual([[3, '#123456']]);

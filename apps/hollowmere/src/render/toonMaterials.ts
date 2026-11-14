@@ -290,9 +290,9 @@ export function getToonMaterial(source: Material, remapKey: AtlasRemapKey | null
     name: `toon:${colorToken ?? map?.name ?? 'map'}${remap ? `:${remap}` : ''}`,
     gradientMap: getToonRamp(),
     map,
-    color: colorToken ? paletteColor(colorToken) : new Color(0xffffff),
+    color: colorToken ? paletteColor(colorToken) : new Color(0xffffff), // palette-guard-ignore: identity tint, the atlas map carries the color
     emissiveMap,
-    emissive: emissiveToken ? paletteColor(emissiveToken) : new Color(0x000000),
+    emissive: emissiveToken ? paletteColor(emissiveToken) : new Color(0x000000), // palette-guard-ignore: black emissive means no glow
     emissiveIntensity,
     transparent,
     opacity,
