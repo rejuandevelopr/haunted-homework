@@ -1,0 +1,203 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import {
+  BoxGeometry,
+  DataTexture,
+  DoubleSide,
+  Group,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  MeshToonMaterial,
+  NearestFilter,
+  Object3D,
+  RedFormat,
+  Texture,
+} from 'three';
+import { PALETTE_TOKENS, paletteColor } from './palette';
+import {
+  TOON_RAMP_STEPS,
+  createToonRamp,
+  disposeToonMaterials,
+  getToonMaterial,
+  getToonRamp,
+  isToonMaterial,
+  toonify,
+} from './toonMaterials';
+
+const geometry = new BoxGeometry();
+
+function materialsOf(root: Object3D): Material[] {
+  const out: Material[] = [];
+  root.traverse((object) => {
+    const mesh = object as Mesh;
+    if (!mesh.isMesh) return;
+    out.push(...(Array.isArray(mesh.material) ? mesh.material : [mesh.material]));
+  });
+  return out;
+}
+
+function isPaletteColor(material: MeshToonMaterial): boolean {
+  return PALETTE_TOKENS.some((token) => paletteColor(token).equals(material.color));
+}
+
+afterEach(() => {
+  disposeToonMaterials();
+});
+
+describe('toon ramp', () => {
+  it('is a 3 pixel, single channel, nearest filtered texture', () => {
+    const ramp = createToonRamp();
+    expect(ramp).toBeInstanceOf(DataTexture);
+    expect(ramp.image.width).toBe(3);
+    expect(ramp.image.height).toBe(1);
+    expect(ramp.format).toBe(RedFormat);
+    expect(ramp.minFilter).toBe(NearestFilter);
+    expect(ramp.magFilter).toBe(NearestFilter);
+    expect(ramp.generateMipmaps).toBe(false);
+    expect(Array.from(ramp.image.data as Uint8Array)).toEqual([...TOON_RAMP_STEPS]);
+  });
+
+  it('steps go from shadow to light without hitting black', () => {
+    const [shadow, mid, light] = TOON_RAMP_STEPS;
+    expect(shadow).toBeGreaterThan(0);
+    expect(shadow).toBeLessThan(mid);
+    expect(mid).toBeLessThan(light);
+  });
+
+  it('getToonRamp returns one shared instance', () => {
+    expect(getToonRamp()).toBe(getToonRamp());
+    expect(createToonRamp()).not.toBe(getToonRamp());
+  });
+});
+
+describe('getToonMaterial', () => {
+  it('snaps an untextured color to the nearest palette token', () => {
+    const toon = getToonMaterial(new MeshStandardMaterial({ color: 0xff8000 }));
+    expect(toon).toBeInstanceOf(MeshToonMaterial);
+    expect(toon.color.equals(paletteColor('pumpkin'))).toBe(true);
+    expect(toon.map).toBeNull();
+    expect(toon.gradientMap).toBe(getToonRamp());
+  });
+
+  it('keeps the atlas map with a white tint', () => {
+    const atlas = new Texture();
+    const toon = getToonMaterial(new MeshStandardMaterial({ map: atlas, color: 0x123456 }));
+    expect(toon.map).toBe(atlas);
+    expect(toon.color.getHex()).toBe(0xffffff);
+  });
+
+  it('shares one material between equivalent sources', () => {
+    const a = getToonMaterial(new MeshStandardMaterial({ color: 0xff8000 }));
+    const b = getToonMaterial(new MeshBasicMaterial({ color: 0xf28c28 }));
+    const c = getToonMaterial(new MeshStandardMaterial({ color: 0xff8000, side: DoubleSide }));
+    expect(a).toBe(b);
+    expect(c).not.toBe(a);
+  });
+
+  it('carries over glow and blend settings', () => {
+    const toon = getToonMaterial(
+      new MeshStandardMaterial({ emissive: 0xffd27a, emissiveIntensity: 2, transparent: true, opacity: 0.5 }),
+    );
+    expect(toon.emissive.equals(paletteColor('candle'))).toBe(true);
+    expect(toon.emissiveIntensity).toBe(2);
+    expect(toon.transparent).toBe(true);
+    expect(toon.opacity).toBe(0.5);
+  });
+
+  it('returns toon materials unchanged', () => {
+    const toon = getToonMaterial(new MeshStandardMaterial());
+    expect(getToonMaterial(toon)).toBe(toon);
+    expect(isToonMaterial(toon)).toBe(true);
+    expect(isToonMaterial(new MeshToonMaterial())).toBe(false);
+  });
+});
+
+describe('toonify', () => {
+  it('replaces every material in a hierarchy, including material arrays', () => {
+    const root = new Group();
+    const child = new Mesh(geometry, new MeshStandardMaterial({ color: 0x00ff00, metalness: 1 }));
+    const nested = new Mesh(geometry, [
+      new MeshStandardMaterial({ map: new Texture() }),
+      new MeshBasicMaterial({ color: 0xff0000 }),
+    ]);
+    child.add(nested);
+    root.add(child, new Object3D());
+
+    expect(toonify(root)).toBe(root);
+
+    const materials = materialsOf(root);
+    expect(materials).toHaveLength(3);
+    for (const material of materials) {
+      expect(isToonMaterial(material)).toBe(true);
+      expect((material as MeshToonMaterial).gradientMap).toBe(getToonRamp());
+    }
+    expect(Array.isArray(nested.material)).toBe(true);
+  });
+
+  it('converts the root itself when it is a mesh', () => {
+    const mesh = toonify(new Mesh(geometry, new MeshStandardMaterial()));
+    expect(isToonMaterial(mesh.material as Material)).toBe(true);
+  });
+
+  it('disposes replaced materials but not their textures', () => {
+    const atlas = new Texture();
+    const old = new MeshStandardMaterial({ map: atlas });
+    let materialDisposed = 0;
+    let textureDisposed = 0;
+    old.addEventListener('dispose', () => (materialDisposed += 1));
+    atlas.addEventListener('dispose', () => (textureDisposed += 1));
+
+    const root = new Group();
+    root.add(new Mesh(geometry, old), new Mesh(geometry, old));
+    toonify(root);
+
+    expect(materialDisposed).toBe(1);
+    expect(textureDisposed).toBe(0);
+  });
+
+  it('can keep the old materials alive', () => {
+    const old = new MeshStandardMaterial();
+    let disposed = false;
+    old.addEventListener('dispose', () => (disposed = true));
+    toonify(new Mesh(geometry, old), { disposeOld: false });
+    expect(disposed).toBe(false);
+  });
+
+  it('is idempotent', () => {
+    const mesh = toonify(new Mesh(geometry, new MeshStandardMaterial({ color: 0x6b3e6e })));
+    const first = mesh.material;
+    toonify(mesh);
+    expect(mesh.material).toBe(first);
+  });
+
+  /** **Validates: Requirements 2** (every mesh uses the shared toon material, palette colors only) */
+  it('property: any hierarchy ends up with only shared toon materials in palette colors', () => {
+    const sourceMaterial = fc
+      .record({ color: fc.integer({ min: 0, max: 0xffffff }), basic: fc.boolean() })
+      .map(({ color, basic }) => (basic ? new MeshBasicMaterial({ color }) : new MeshStandardMaterial({ color })));
+    const meshSpec = fc.array(sourceMaterial, { minLength: 1, maxLength: 3 });
+
+    fc.assert(
+      fc.property(fc.array(fc.tuple(meshSpec, fc.nat()), { minLength: 1, maxLength: 12 }), (specs) => {
+        const root = new Group();
+        const nodes: Object3D[] = [root];
+        for (const [mats, parentIndex] of specs) {
+          const mesh = new Mesh(geometry, mats.length === 1 ? mats[0] : mats);
+          nodes[parentIndex % nodes.length]!.add(mesh);
+          nodes.push(mesh);
+        }
+
+        toonify(root);
+
+        for (const material of materialsOf(root)) {
+          expect(isToonMaterial(material)).toBe(true);
+          const toon = material as MeshToonMaterial;
+          expect(toon.gradientMap).toBe(getToonRamp());
+          expect(isPaletteColor(toon)).toBe(true);
+        }
+      }),
+    );
+  });
+});
