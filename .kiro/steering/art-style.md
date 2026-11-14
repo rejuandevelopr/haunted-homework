@@ -10,7 +10,7 @@ Every visual task must follow these rules. If a request conflicts with them, ask
 A hand inked Halloween cartoon: flat cel shading, bold black outlines, a cool blue and teal moonlit night broken up by warm pumpkin and candle light, chunky low poly shapes, and comic book VFX.
 
 ## Reference look
-These two images are the visual target. When a screenshot and a reference disagree, match the reference.
+These two images are the main visual target (the other screens are listed under Concept references). When a screenshot and a reference disagree, match the reference.
 
 | Street (environment) | Gameplay (HUD, ghosts, weapon) |
 |---|---|
@@ -28,6 +28,30 @@ What to match:
 - **Candle health bar**: a melting candle and heart badge at the bottom left, a red bar, and a funny state label on a parchment tag ("MOSTLY BONES").
 - **Flame streak meter**: a flame badge with a small ghost at the bottom center, a parchment "STREAK" label and an orange fill bar.
 - **Brass lantern blaster**: the first person weapon, bottom right. Brass and riveted wood with glowing orange glass chambers, held in a cartoon hand.
+
+## Concept references
+Every image in `docs/concept/` and the screen or spec it targets. They are 1920 px wide JPGs under 400 KB each. Full size originals are not in the repo.
+
+| Image | Targets | Take from it |
+|---|---|---|
+| `street.jpg` | Environment: Hollowmere Lane look test (`.kiro/specs/look-test`), all street zones | Houses, cobbles, light pools, moon, fog (see What to match above) |
+| `gameplay.jpg` | Core loop and HUD: Zone 2 Market Street, HUD spec | Ghosts with lantern signs, question parchment, candle health, streak meter, blaster |
+| `title.jpg` | Hollowmere Title screen | Logo, "Tonight's lesson" parchment tag, Play and Settings as wooden plank buttons, street behind |
+| `zone1-graveyard.jpg` | Zone 1 Graveyard Gate (tutorial) | Iron gate and fence, bare trees, Mortimer's radio and subtitle bar, a question with 4 wisps |
+| `zone3-crypt.jpg` | Zone 3 The Crypt | Candle row (`order`), stone keypad altar (`numeric`), chained spirit pairs (`match`) |
+| `zone4-boss.jpg` | Zone 4 Bell Tower boss, The Pumpkin Warden | Boss health bar at top center, step scroll in the boss's hand, bells, moonlit arches |
+| `dawn.jpg` | Sunrise ending, `timeOfDay` 1 (the hero shot) | Warm sky, sun glow low at the street end, candy and confetti burst, lit windows and lanterns, "VICTORY!" |
+| `results.jpg` | Hollowmere Results screen (and the shared report component) | Parchment report, 3 stars, score, accuracy, longest streak, skills with Mastered, Practising, Needs help, three wooden buttons |
+| `seance.jpg` | The Séance Tutor main screen | Ouija board, planchette, spirit portrait, question parchment top right, candle lives, answer plates in the four corners |
+| `studio-create.jpg` | Lesson Studio, Create screen | Topic, grade and subject fields, parchment notes box, orange "Summon the questions" button |
+| `studio-review.jpg` | Lesson Studio, Review screen (and the Share buttons) | Question cards with the correct answer marked, Medium and Validated badges, Edit and Regenerate, Launch Game and QR panel |
+
+How to use them:
+- **Colors come from the palette, not the image.** The concept images show brown timber, purple candy wrappers and a few other colors that the palette bans for surfaces. Take layout, shapes, mood and lighting from the image and the colors from the tokens above. In the world, beams use the dark wood tone (night-navy).
+- **Shape markers still apply.** The wisp signs in `zone1-graveyard.jpg` show only the answer. The circle, square, triangle or diamond marker from game-design.md is required on top.
+- **Ignore mock artifacts.** `seance.jpg` has a red health bar behind the "Lives" tag and the words "answer" on two plates. Lives are only the three candles, and plates show just the option text. Footer text such as "Version 1.2" and "Hollowmere Studio © 2026" is placeholder.
+- **Studio sidebar and account icons are decoration only.** The Dashboard, My Lessons, Activity Reports and Settings sidebar, and the globe, settings and account icons in the header of `studio-create.jpg` and `studio-review.jpg`, are for looks. There are no accounts in v1 (product.md): they do nothing and have no pages behind them. Mark them as non interactive (no links, `aria-hidden`), or leave them out. The real screens are the ones in game-design.md.
+- **The Create screen also needs "number of questions"** (8, 12, 16 per game-design.md). The concept does not show it.
 
 ## Rendering (non negotiable)
 - All models use ONE shared toon material: `MeshToonMaterial` with a 3 step gradient map (shadow, mid, light). Never ship the original pack materials.
