@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { KIT_REGISTRY, getKitPath, isKitKey, listKitKeys } from './kitRegistry';
 
-const assetsDir = fileURLToPath(new URL('../../../assets', import.meta.url));
+const assetsDir = fileURLToPath(new URL('../../../../assets', import.meta.url));
 
 /** True if any .glb exists under the given folder. */
 function hasGlb(dir: string): boolean {

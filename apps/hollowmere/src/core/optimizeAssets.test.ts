@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { outputPathFor, parseArgs } from '../../scripts/optimize-assets.mjs';
 
-const gameRoot = fileURLToPath(new URL('../..', import.meta.url));
+const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 
 describe('parseArgs', () => {
   it('uses the default folders and texture size with no arguments', () => {
     const args = parseArgs([]);
-    expect(args.in).toBe(path.resolve(gameRoot, '../asset-packs'));
-    expect(args.out).toBe(path.resolve(gameRoot, '../assets/models'));
+    expect(args.in).toBe(path.resolve(repoRoot, 'asset-packs'));
+    expect(args.out).toBe(path.resolve(repoRoot, 'assets/models'));
     expect(args.textureSize).toBe(1024);
   });
 

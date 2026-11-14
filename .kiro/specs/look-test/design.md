@@ -1,7 +1,7 @@
 # Design: Look Test
 
 ## Overview
-A Vite + TypeScript + Three.js app in `/game`. One scene, built from a hand written layout file, rendered through a postprocessing stack that gives the cel shaded look.
+A Vite + TypeScript + Three.js app in `/apps/hollowmere`. One scene, built from a hand written layout file, rendered through a postprocessing stack that gives the cel shaded look.
 
 ## Architecture
 ```

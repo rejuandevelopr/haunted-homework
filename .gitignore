@@ -1,2 +1,7 @@
-# Raw unzipped asset packs (inputs for game/scripts/optimize-assets.mjs)
+# Raw unzipped asset packs (inputs for apps/hollowmere/scripts/optimize-assets.mjs)
 asset-packs/
+
+# Dependencies and build output
+node_modules/
+dist/
+*.local

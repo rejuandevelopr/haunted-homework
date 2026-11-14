@@ -3,13 +3,13 @@
  * Converts pack models (.gltf + .bin + textures, or .glb) into compressed
  * single-file .glb under /assets/models, keeping the relative folder layout.
  *
- * Usage (from /game):
+ * Usage (from /apps/hollowmere):
  *   npm run assets:optimize
  *   node scripts/optimize-assets.mjs [--in <dir>] [--out <dir>] [--texture-size <px>]
  *
  * Defaults:
- *   --in            ../asset-packs     (unzipped packs, not committed)
- *   --out           ../assets/models
+ *   --in            <repo>/asset-packs  (unzipped packs, not committed)
+ *   --out           <repo>/assets/models
  *   --texture-size  1024
  *
  * Compression: meshopt geometry (loaded in game via MeshoptDecoder),
@@ -25,13 +25,15 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const gameRoot = path.resolve(here, '..');
+const appRoot = path.resolve(here, '..');
+// Repo root holds the shared asset-packs/ and assets/ folders (two levels above apps/hollowmere).
+const repoRoot = path.resolve(appRoot, '../..');
 
 /** Parses `--key value` pairs. */
 export function parseArgs(argv) {
   const args = {
-    in: path.resolve(gameRoot, '../asset-packs'),
-    out: path.resolve(gameRoot, '../assets/models'),
+    in: path.resolve(repoRoot, 'asset-packs'),
+    out: path.resolve(repoRoot, 'assets/models'),
     textureSize: 1024,
   };
   for (let i = 0; i < argv.length; i += 2) {
