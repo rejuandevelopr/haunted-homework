@@ -15,6 +15,7 @@ import { Renderer } from './render/Renderer';
 import { Sky } from './render/Sky';
 import { NIGHT, TIME_OF_DAY_SCRUB_RATE, TimeOfDay } from './render/timeOfDay';
 import { HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
+import { Debug } from './ui/Debug';
 import { Hud } from './ui/Hud';
 
 const container = document.getElementById('app');
@@ -50,7 +51,10 @@ const overlay = new Scene();
 const renderer = new Renderer(container, scene, camera, { overlay });
 
 // Static HUD mockup over the canvas. One root element, so screenshot mode can hide it.
-new Hud();
+const hud = new Hud();
+
+// F3 shows fps and draw calls; P hides the HUD and downloads a PNG (P again shows the HUD).
+const debug = new Debug(renderer, hud);
 
 // Fog, ambient and the key light (moon at night, sun at sunrise). Their colors,
 // strengths and the key light direction all come from the time of day.
@@ -138,4 +142,5 @@ renderer.webgl.setAnimationLoop((time: number) => {
   lanternLights.update(camera.position);
   if (scrubHeld) timeOfDay.scrub((shiftHeld ? -1 : 1) * TIME_OF_DAY_SCRUB_RATE * delta);
   renderer.render(delta);
+  debug.endFrame(delta);
 });
