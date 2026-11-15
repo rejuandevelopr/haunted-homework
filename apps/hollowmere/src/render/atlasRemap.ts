@@ -48,6 +48,26 @@ export const ATLAS_REMAPS = {
     { from: '#777d94', to: 'night-navy' },
     { from: '#656a81', to: 'night-navy' },
   ],
+  /**
+   * Kenney Fantasy Town plaster modules as half timbered walls (docs/concept/street.jpg):
+   * the brown frame, braces, rails, shutters and window bars become dark timber
+   * (night-navy), the lavender plaster and window reveals stone-blue. Walls stay cool;
+   * warm color only comes from lanterns and candles.
+   */
+  'half-timber': [
+    { from: '#cc8665', to: 'night-navy' },
+    { from: '#be7d5c', to: 'night-navy' },
+    { from: '#c07c5c', to: 'night-navy' },
+    { from: '#c17d5e', to: 'night-navy' },
+    { from: '#ba785a', to: 'night-navy' },
+    { from: '#cb8564', to: 'night-navy' },
+    { from: '#d28b68', to: 'night-navy' },
+    { from: '#aeb6da', to: 'stone-blue' },
+    { from: '#8d94b1', to: 'stone-blue' },
+    { from: '#a6aed0', to: 'stone-blue' },
+    { from: '#9499b7', to: 'stone-blue' },
+    { from: '#a9b0d4', to: 'stone-blue' },
+  ],
   /** Door leaves: dark planks, darker frame. */
   door: [
     { from: '#d18966', to: 'night-navy' },

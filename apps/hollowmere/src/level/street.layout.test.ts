@@ -2,9 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { Box3, Ray, Vector3 } from 'three';
 import { DEFAULT_SKY_SETTINGS, skyDirection } from '../render/skySettings';
 import { getKitEntry, type KitKey } from './kitRegistry';
-import { entryFootprint, findEmptyFloor, groupByKit, parseLayout, type PlacedEntry } from './layout';
+import { facadeDetails } from './facadeDetails';
+import { entryFootprint, entryMatrix, findEmptyFloor, groupByKit, parseLayout, type PlacedEntry } from './layout';
 import { layoutBounds, lightAnchors } from './SceneBuilder';
-import { MODULE, SPAWN, STREET, STREET_LAYOUT, STREET_LAYOUT_BOUNDS, STREET_LENGTH } from './street.layout';
+import {
+  FACADE_KITS,
+  MODULE,
+  SPAWN,
+  STREET,
+  STREET_LAYOUT,
+  STREET_LAYOUT_BOUNDS,
+  STREET_LENGTH,
+  streetFaceX,
+} from './street.layout';
 
 const entries = parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS);
 const inStreet = (z: number): boolean => z <= STREET.startZ && z >= STREET.endZ;
@@ -48,30 +58,54 @@ describe('street layout', () => {
     }
   });
 
-  it('lines both sides with houses whose upper floors jut out and lean toward the street', () => {
-    const facades = ofKits('wall_wood', 'wall_wood_door', 'wall_wood_shutters', 'wall_wood_window', 'wall_stone').filter(
+  it('lines both sides with crooked houses whose upper floors jut out and lean toward the street', () => {
+    /** World point on a wall's street face, at model height `y` (0 base, 1 top). */
+    const facePoint = (e: PlacedEntry, y: number): Vector3 => new Vector3(streetFaceX(e.kit), y, 0).applyMatrix4(entryMatrix(e));
+    const facades = ofKits(...FACADE_KITS).filter(
       // Facing the street: rotY 0 or pi (stored rounded to 3 decimals).
       (e) => inStreet(e.pos[2]) && Math.abs(Math.sin(e.rotY)) < 0.01 && Math.abs(e.pos[0]) < STREET.halfWidth + MODULE,
     );
     for (const side of [-1, 1]) {
       const sideWalls = facades.filter((e) => Math.sign(e.pos[0]) === side);
-      const ground = sideWalls.filter((e) => e.pos[1] === 0);
-      const upper = sideWalls.filter((e) => e.pos[1] >= MODULE);
+      const ground = sideWalls.filter((e) => Math.abs(e.pos[1]) < 0.5);
+      const upper = sideWalls.filter((e) => e.pos[1] >= MODULE - 0.5);
       expect(ground.length).toBeGreaterThan(5);
       expect(upper.length).toBeGreaterThan(5);
-      const groundX = Math.min(...ground.map((e) => Math.abs(e.pos[0])));
-      for (const wall of upper) expect(Math.abs(wall.pos[0])).toBeLessThan(groundX);
+      // Ground floor faces stand on the facade line.
+      for (const wall of ground) expect(Math.abs(facePoint(wall, 0).x)).toBeCloseTo(STREET.halfWidth, 1);
+      // Every upper story face starts at least 0.7 m closer to the center than the ground floor.
+      for (const wall of upper) expect(Math.abs(facePoint(wall, 0).x)).toBeLessThan(STREET.halfWidth - 0.7);
       for (const wall of sideWalls) {
-        // The top of every facade wall tips toward the street center.
-        const topX = wall.pos[0] + Math.cos(wall.rotY) * -Math.sin(wall.rotZ);
-        expect(Math.abs(topX)).toBeLessThan(Math.abs(wall.pos[0]));
+        // The top of every facade wall tips toward the street center by 4 to 6 degrees.
+        const base = facePoint(wall, 0);
+        const top = facePoint(wall, 1);
+        const lean = Math.atan2(Math.abs(base.x) - Math.abs(top.x), top.y - base.y);
+        expect(lean).toBeGreaterThan(0.065);
+        expect(lean).toBeLessThan(0.105);
       }
     }
   });
 
+  it('builds facades from half timbered plaster modules with shutters, paned windows and doors', () => {
+    const facades = ofKits(...FACADE_KITS);
+    for (const kit of FACADE_KITS) expect(ofKits(kit).length, kit).toBeGreaterThan(0);
+    for (const wall of facades) expect(getKitEntry(wall.kit).remap).toBe('half-timber');
+    // The old plank and arched door modules are gone from the houses.
+    expect(ofKits('wall_wood', 'wall_wood_door', 'wall_wood_shutters', 'wall_wood_window')).toHaveLength(0);
+  });
+
+  it('gives every street door a plank leaf and a doorstep, and plain walls stone patches', () => {
+    const doors = ofKits('wall_timber_door').filter((e) => Math.abs(e.pos[1]) < 0.5);
+    const details = facadeDetails(entries);
+    const count = (kind: string): number => details.filter((d) => d.kind === kind).length;
+    expect(count('doorstep')).toBe(doors.length * 2);
+    expect(count('door-back')).toBe(ofKits('wall_timber_door').length);
+    expect(count('wall-stone')).toBeGreaterThan(10);
+  });
+
   it('puts pumpkins on the doorstep of every street door', () => {
     const pumpkins = ofKits('pumpkin', 'pumpkin_jack', 'pumpkin_small');
-    const doors = ofKits('wall_wood_door').filter((e) => e.pos[1] === 0 && inStreet(e.pos[2]));
+    const doors = ofKits('wall_timber_door').filter((e) => e.pos[1] === 0 && inStreet(e.pos[2]));
     expect(doors.length).toBeGreaterThan(8);
     for (const door of doors) {
       const near = pumpkins.filter((p) => Math.abs(p.pos[2] - door.pos[2]) < 1.8 && Math.sign(p.pos[0]) === Math.sign(door.pos[0]));

@@ -56,6 +56,37 @@ export const KIT_REGISTRY = {
     remap: 'roof',
   },
   chimney: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/chimney.glb', category: 'building', remap: 'timber-wall' },
+  // Half timbered house facades (plaster modules, remapped to dark beams on stone-blue plaster)
+  wall_timber_cross: {
+    path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-detail-cross.glb',
+    category: 'building',
+    remap: 'half-timber',
+  },
+  wall_timber_diagonal: {
+    path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-detail-diagonal.glb',
+    category: 'building',
+    remap: 'half-timber',
+  },
+  wall_timber_rail: {
+    path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-detail-horizontal.glb',
+    category: 'building',
+    remap: 'half-timber',
+  },
+  wall_timber_door: {
+    path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-doorway-square.glb',
+    category: 'building',
+    remap: 'half-timber',
+  },
+  wall_timber_window: {
+    path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-window-glass.glb',
+    category: 'building',
+    remap: 'half-timber',
+  },
+  wall_timber_shutters: {
+    path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-window-shutters.glb',
+    category: 'building',
+    remap: 'half-timber',
+  },
   stairs_wood: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/stairs-wood.glb', category: 'building', remap: 'timber' },
 
   // Kenney Fantasy Town Kit: cobblestone street

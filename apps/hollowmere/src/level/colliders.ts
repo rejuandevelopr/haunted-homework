@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { KIT_BOUNDS, type KitBounds } from './kitBounds';
 import { getKitEntry, type KitCategory, type KitKey } from './kitRegistry';
+import { solidFacadeBoxes } from './facadeDetails';
 import { entryMatrix, type PlacedEntry } from './layout';
 
 /**
@@ -48,7 +49,8 @@ const _corner = new Vector3();
 
 /**
  * Merged collider geometry (positions plus index, world space) for every solid
- * entry whose box reaches below head height.
+ * entry whose box reaches below head height, plus the solid facade details
+ * (doorsteps, facadeDetails.ts).
  */
 export function buildColliderGeometry(entries: readonly PlacedEntry[]): BufferGeometry {
   const positions: number[] = [];
@@ -69,6 +71,16 @@ export function buildColliderGeometry(entries: readonly PlacedEntry[]): BufferGe
     if (bottom > MAX_COLLIDER_BOTTOM) {
       positions.length = start;
       continue;
+    }
+    for (const corner of BOX_TRIANGLES) index.push(corners + corner);
+    corners += 8;
+  }
+
+  // Solid facade details (doorsteps): unit boxes placed by their matrices.
+  for (const matrix of solidFacadeBoxes(entries)) {
+    for (let i = 0; i < 8; i += 1) {
+      _corner.set(i & 1 ? 0.5 : -0.5, i & 2 ? 0.5 : -0.5, i & 4 ? 0.5 : -0.5).applyMatrix4(matrix);
+      positions.push(_corner.x, _corner.y, _corner.z);
     }
     for (const corner of BOX_TRIANGLES) index.push(corners + corner);
     corners += 8;

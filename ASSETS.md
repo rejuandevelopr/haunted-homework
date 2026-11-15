@@ -11,7 +11,7 @@ Status key: planned, downloaded, in game, cut
 | Skeleton characters | KayKit Skeletons 1.1 (FREE) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-skeletons | CC0 | in game | Main enemies (Skeleton_Minion, Skeleton_Warrior) and Rig_Medium movement and general clips. Skeleton_Minion with the Idle_A clip from Rig_Medium_General stands in the look test street (apps/hollowmere/src/entities/EnemyPreview.ts) |
 | Character animations | KayKit Character Animations 1.1 | Kay Lousberg | https://kaylousberg.itch.io/kaykit-character-animations | CC0 | downloaded | Not in the kit registry yet. Optimized to assets/models, not committed until a character needs it |
 | Halloween props | KayKit Halloween Bits 1.0 (FREE) | Kay Lousberg | https://kaylousberg.itch.io/halloween-bits | CC0 | downloaded | Pumpkins, grave mound, lanterns, candles |
-| Town buildings and cobblestone | Fantasy Town Kit 2.0 | Kenney | https://kenney.nl/assets/fantasy-town-kit | CC0 | downloaded | Half timbered walls, roofs, overhangs, cobble road and curb, wall lantern |
+| Town buildings and cobblestone | Fantasy Town Kit 2.0 | Kenney | https://kenney.nl/assets/fantasy-town-kit | CC0 | in game | Half timbered walls, roofs, overhangs, cobble road and curb, wall lantern. The Hollowmere Lane houses use the plaster modules wall-detail-cross, wall-detail-diagonal, wall-detail-horizontal, wall-doorway-square, wall-window-glass and wall-window-shutters, remapped to night-navy beams on stone-blue plaster (atlas remap `half-timber`). Door planks, doorsteps, wall stones and shutter window bars are code-made boxes (apps/hollowmere/src/level/facadeDetails.ts) |
 | Seasonal props | KayKit: Spooktober Seasonal Pack (Legacy) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-spooktober | CC0 | planned | Extra spooky props |
 | Town buildings | KayKit: City Builder Bits | Kay Lousberg | https://kaylousberg.itch.io/ | CC0 | planned | Haunted town streets |
 | Gray box blocks | KayKit: Prototype Bits | Kay Lousberg | https://kaylousberg.itch.io/ | CC0 | planned | Level testing |
@@ -19,7 +19,7 @@ Status key: planned, downloaded, in game, cut
 | Zombies | Zombie Apocalypse Kit | Quaternius | https://quaternius.com/packs/zombieapocalypsekit.html | CC0 | planned | Zombie enemies |
 | Bats and monsters | LowPoly Animated Monsters | Quaternius | https://quaternius.itch.io/lowpoly-animated-monsters | CC0 | planned | Bats, extras |
 
-Packs are unzipped into `asset-packs/` (not committed) and converted with `npm run assets:optimize --workspace apps/hollowmere`. Only the 31 models listed in `apps/hollowmere/src/level/kitRegistry.ts` are committed under `assets/models/`. The game loads a model only when a level layout references its kit key. Registry total is 1.25 MB, and the first load stays far below the 15 MB budget. After changing the registry, run `npm run assets:measure --workspace apps/hollowmere` to regenerate the model bounds in `apps/hollowmere/src/level/kitBounds.ts`.
+Packs are unzipped into `asset-packs/` (not committed) and converted with `npm run assets:optimize --workspace apps/hollowmere`. Only the 37 models listed in `apps/hollowmere/src/level/kitRegistry.ts` are committed under `assets/models/`. The game loads a model only when a level layout references its kit key. Registry total is 1.29 MB, and the first load stays far below the 15 MB budget. After changing the registry, run `npm run assets:measure --workspace apps/hollowmere` to regenerate the model bounds in `apps/hollowmere/src/level/kitBounds.ts`.
 
 ## Self made
 

@@ -106,16 +106,74 @@ const facingStreet = (side: Side): number => (side > 0 ? Math.PI : 0);
 // Houses
 // ---------------------------------------------------------------------------
 
-/** Wall module letters used in house facades. */
+/**
+ * Wall module letters used in house facades. All are half timbered plaster modules
+ * (dark beams on stone-blue plaster, atlas remap 'half-timber'):
+ * D door with a plank leaf and doorstep, W small paned window, S window with open
+ * shutters, P plain wall with a cross or diagonal brace, T plain wall with a rail
+ * and stone patches (facadeDetails.ts).
+ */
 const WALLS = {
-  D: 'wall_wood_door',
-  W: 'wall_wood_window',
-  S: 'wall_wood_shutters',
-  P: 'wall_wood',
-  T: 'wall_stone',
+  D: 'wall_timber_door',
+  W: 'wall_timber_window',
+  S: 'wall_timber_shutters',
+  P: 'wall_timber_cross',
+  T: 'wall_timber_rail',
 } as const satisfies Record<string, KitKey>;
 
 type WallLetter = keyof typeof WALLS;
+
+/** Facade wall kits, for tests and tools. */
+export const FACADE_KITS: readonly KitKey[] = [...Object.values(WALLS), 'wall_timber_diagonal'];
+
+/**
+ * Modules whose street side is their -X face (the shutters and the glass sit
+ * there): the layout turns them around. Value: model x of that face at scale 1.
+ */
+const BACK_FACED: Partial<Readonly<Record<KitKey, number>>> = {
+  wall_timber_shutters: 0.4,
+};
+
+/** Model x of the street face of an ordinary wall module at scale 1. */
+const FRONT_FACE_X = 0.5;
+
+/** Model x (scale 1) of the face a facade kit turns toward the street. */
+export function streetFaceX(kit: KitKey): number {
+  return BACK_FACED[kit] ?? FRONT_FACE_X;
+}
+
+/** Plain walls alternate between a cross and a diagonal brace, picked by position. */
+function plainWall(story: number, i: number, z: number): KitKey {
+  return Math.abs(story + i + Math.round(z)) % 2 === 0 ? 'wall_timber_diagonal' : 'wall_timber_cross';
+}
+
+/**
+ * Entry for a facade module whose street face (model x = FRONT_FACE_X, rotated
+ * with the wall) must land where an ordinary module at (cellX, y, z) puts it.
+ * Back faced modules are turned half way round and moved so their -X face lands there.
+ */
+function facadeEntry(kit: KitKey, cellX: number, y: number, z: number, rotY: number, rotZ: number): LayoutEntry {
+  const backFace = BACK_FACED[kit];
+  if (backFace === undefined) return entry(kit, cellX, y, z, rotY, MODULE, rotZ);
+  // Street face point of the ordinary module: pos + Ry(rotY) Rz(rotZ) (FRONT_FACE_X * MODULE, 0, 0).
+  const a = FRONT_FACE_X * MODULE;
+  const fx = cellX + a * Math.cos(rotZ) * Math.cos(rotY);
+  const fy = y + a * Math.sin(rotZ);
+  const fz = z - a * Math.cos(rotZ) * Math.sin(rotY);
+  // Turned half way round, the lean flips sign so the top still tips toward the street.
+  const flipY = rotY > 0 ? rotY - Math.PI : rotY + Math.PI;
+  const flipZ = -rotZ;
+  const b = backFace * MODULE;
+  return entry(
+    kit,
+    fx - b * Math.cos(flipZ) * Math.cos(flipY),
+    fy - b * Math.sin(flipZ),
+    fz + b * Math.cos(flipZ) * Math.sin(flipY),
+    flipY,
+    MODULE,
+    flipZ,
+  );
+}
 
 interface House {
   side: Side;
@@ -159,14 +217,16 @@ function houseEntries(house: House): LayoutEntry[] {
     const cellX = side * (facade + MODULE / 2);
     const y = story * MODULE;
     [...row].forEach((letter, i) => {
-      const kit = WALLS[letter as WallLetter];
-      if (!kit) throw new Error(`House at z ${house.z}: unknown wall letter "${letter}".`);
-      out.push(entry(kit, cellX, y, zMax - (i + 0.5) * MODULE, rotY, MODULE, rotZ));
+      const lettered = WALLS[letter as WallLetter];
+      if (!lettered) throw new Error(`House at z ${house.z}: unknown wall letter "${letter}".`);
+      const z = zMax - (i + 0.5) * MODULE;
+      const kit = letter === 'P' ? plainWall(story, i, z) : lettered;
+      out.push(facadeEntry(kit, cellX, y, z, rotY, rotZ));
     });
     // End walls close the gaps where neighbors jut out differently or stand lower.
     if (story > 0 || house.openEnds) {
-      out.push(entry('wall_wood', cellX, y, zMax - MODULE / 2, -Math.PI / 2, MODULE));
-      out.push(entry('wall_wood', cellX, y, zMin + MODULE / 2, Math.PI / 2, MODULE));
+      out.push(entry('wall_timber_cross', cellX, y, zMax - MODULE / 2, -Math.PI / 2, MODULE));
+      out.push(entry('wall_timber_cross', cellX, y, zMin + MODULE / 2, Math.PI / 2, MODULE));
     }
     // Beam under each jutting story.
     if (story > 0) {
@@ -193,32 +253,36 @@ function houseEntries(house: House): LayoutEntry[] {
 }
 
 /** Right side (+X), from the start toward the moon. */
+// Jetty 0.75 to 0.9 m per story and a 4 to 6 degree lean: three story houses close
+// the street from 9 m at the ground to under 5 m at the eaves (docs/concept/street.jpg).
+// Each house leans a little differently, so the row reads crooked.
+
 const RIGHT_HOUSES: House[] = [
-  { side: 1, z: 20, floors: ['DT', 'SW', 'WS'], jetty: 0.6, lean: 0.05, roof: 'eave', chimney: true, openEnds: true },
-  { side: 1, z: 14, floors: ['D', 'S', 'W'], jetty: 0.55, lean: 0.06, roof: 'gable' },
-  { side: 1, z: 11, floors: ['TDT', 'WSW'], jetty: 0.7, lean: 0.045, roof: 'eave', chimney: true },
+  { side: 1, z: 20, floors: ['DT', 'SW', 'WS'], jetty: 0.8, lean: 0.075, roof: 'eave', chimney: true, openEnds: true },
+  { side: 1, z: 14, floors: ['D', 'S', 'W'], jetty: 0.75, lean: 0.09, roof: 'gable' },
+  { side: 1, z: 11, floors: ['TDT', 'WSP'], jetty: 0.9, lean: 0.07, roof: 'eave', chimney: true },
   // Two stories: a third one would clip the moon's right edge seen from the spawn.
-  { side: 1, z: 2, floors: ['DS', 'WS'], jetty: 0.55, lean: 0.065, roof: 'eave' },
-  { side: 1, z: -4, floors: ['D', 'W'], jetty: 0.65, lean: 0.055, roof: 'gable' },
-  { side: 1, z: -7, floors: ['TD', 'SS'], jetty: 0.6, lean: 0.05, roof: 'eave', chimney: true },
-  { side: 1, z: -13, floors: ['D', 'W'], jetty: 0.7, lean: 0.06, roof: 'gable' },
-  { side: 1, z: -16, floors: ['DT', 'WS'], jetty: 0.6, lean: 0.05, roof: 'eave' },
+  { side: 1, z: 2, floors: ['DS', 'WS'], jetty: 0.75, lean: 0.095, roof: 'eave' },
+  { side: 1, z: -4, floors: ['D', 'W'], jetty: 0.85, lean: 0.08, roof: 'gable' },
+  { side: 1, z: -7, floors: ['TD', 'SS'], jetty: 0.8, lean: 0.07, roof: 'eave', chimney: true },
+  { side: 1, z: -13, floors: ['D', 'W'], jetty: 0.9, lean: 0.09, roof: 'gable' },
+  { side: 1, z: -16, floors: ['DT', 'WS'], jetty: 0.8, lean: 0.075, roof: 'eave' },
   // Past the street end: fog silhouettes.
-  { side: 1, z: -22, floors: ['TD', 'WW'], jetty: 0.55, lean: 0.055, roof: 'eave' },
-  { side: 1, z: -28, floors: ['D', 'S'], jetty: 0.6, lean: 0.05, roof: 'gable', openEnds: true },
+  { side: 1, z: -22, floors: ['TD', 'WW'], jetty: 0.75, lean: 0.08, roof: 'eave' },
+  { side: 1, z: -28, floors: ['D', 'S'], jetty: 0.8, lean: 0.07, roof: 'gable', openEnds: true },
 ];
 
 /** Left side (-X). The first 8 m are the graveyard plot. */
 const LEFT_HOUSES: House[] = [
-  { side: -1, z: 12, floors: ['TD', 'WS', 'SW'], jetty: 0.6, lean: 0.055, roof: 'eave', chimney: true, openEnds: true },
-  { side: -1, z: 6, floors: ['D', 'S', 'W'], jetty: 0.55, lean: 0.05, roof: 'gable' },
-  { side: -1, z: 3, floors: ['DT', 'SW'], jetty: 0.7, lean: 0.06, roof: 'eave' },
-  { side: -1, z: -3, floors: ['TDT', 'WSW', 'SWS'], jetty: 0.55, lean: 0.05, roof: 'eave', chimney: true },
-  { side: -1, z: -12, floors: ['D', 'W'], jetty: 0.65, lean: 0.065, roof: 'gable' },
-  { side: -1, z: -15, floors: ['DT', 'WS', 'WP'], jetty: 0.6, lean: 0.055, roof: 'eave' },
+  { side: -1, z: 12, floors: ['TD', 'WS', 'SW'], jetty: 0.8, lean: 0.08, roof: 'eave', chimney: true, openEnds: true },
+  { side: -1, z: 6, floors: ['D', 'S', 'W'], jetty: 0.75, lean: 0.07, roof: 'gable' },
+  { side: -1, z: 3, floors: ['DT', 'SP'], jetty: 0.9, lean: 0.09, roof: 'eave' },
+  { side: -1, z: -3, floors: ['TDT', 'WSW', 'SPS'], jetty: 0.75, lean: 0.07, roof: 'eave', chimney: true },
+  { side: -1, z: -12, floors: ['D', 'W'], jetty: 0.85, lean: 0.095, roof: 'gable' },
+  { side: -1, z: -15, floors: ['DT', 'WS', 'WP'], jetty: 0.8, lean: 0.08, roof: 'eave' },
   // Past the street end: fog silhouettes.
-  { side: -1, z: -21, floors: ['TD', 'SW'], jetty: 0.55, lean: 0.05, roof: 'eave' },
-  { side: -1, z: -27, floors: ['D', 'W'], jetty: 0.6, lean: 0.055, roof: 'gable', openEnds: true },
+  { side: -1, z: -21, floors: ['TD', 'SW'], jetty: 0.75, lean: 0.07, roof: 'eave' },
+  { side: -1, z: -27, floors: ['D', 'W'], jetty: 0.8, lean: 0.08, roof: 'gable', openEnds: true },
 ];
 
 /** Low house across the far end, facing the player. Kept low so the moon stays clear above it. */
@@ -230,7 +294,7 @@ function endHouse(): LayoutEntry[] {
   const row = 'SDS';
   [...row].forEach((letter, i) => {
     const x = -MODULE + i * MODULE;
-    out.push(entry(WALLS[letter as WallLetter], x, 0, z - MODULE / 2, rotY, MODULE));
+    out.push(facadeEntry(WALLS[letter as WallLetter], x, 0, z - MODULE / 2, rotY, 0));
     out.push(entry('roof_gable', x, MODULE, z - MODULE / 2, rotY, MODULE));
   });
   return out;

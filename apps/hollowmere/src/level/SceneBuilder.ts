@@ -1,5 +1,6 @@
 import {
   Box3,
+  BoxGeometry,
   Group,
   InstancedMesh,
   Matrix4,
@@ -12,6 +13,7 @@ import {
 import type { AssetLoader } from '../core/AssetLoader';
 import { paletteHex } from '../render/palette';
 import { getToonMaterial, toonify } from '../render/toonMaterials';
+import { FACADE_DETAIL_TOKENS, facadeDetails, type FacadeDetailKind } from './facadeDetails';
 import { KIT_BOUNDS } from './kitBounds';
 import { getKitEntry, type KitKey } from './kitRegistry';
 import { entryMatrix, groupByKit, type PlacedEntry, type Vec3 } from './layout';
@@ -37,12 +39,19 @@ export interface WindowOpening {
   readonly center: Vec3;
   readonly halfY: number;
   readonly halfZ: number;
+  /** -1 if the module's street side is its -X face (the layout turns it around), so the pane faces -X. */
+  readonly facing?: 1 | -1;
 }
 
 export const WINDOW_OPENINGS: Partial<Readonly<Record<KitKey, WindowOpening>>> = {
   wall_wood_shutters: { center: [0.435, 0.5, 0], halfY: 0.21, halfZ: 0.16 },
   // This module closes its opening with a back panel at x 0.475, so the pane sits just in front of it.
   wall_wood_window: { center: [0.485, 0.5, 0], halfY: 0.21, halfZ: 0.09 },
+  // Paned window: the pane sits behind the window bars (x 0.44 to 0.46), inside the reveal.
+  wall_timber_window: { center: [0.43, 0.5, 0], halfY: 0.305, halfZ: 0.205 },
+  // Shutters and glass are on the module's -X face: just in front of the glass (x 0.39).
+  // Window bars in front of it come from facadeDetails.ts.
+  wall_timber_shutters: { center: [0.386, 0.5, 0], halfY: 0.2, halfZ: 0.23, facing: -1 },
 };
 
 /** Share of windows with a candle behind them. The rest stay dark. */
@@ -65,10 +74,13 @@ export function isWindowLit(entry: PlacedEntry): boolean {
 export function windowPaneMatrices(entries: readonly PlacedEntry[], lit: boolean): Matrix4[] {
   const out: Matrix4[] = [];
   const local = new Matrix4();
+  const turn = new Matrix4().makeRotationY(Math.PI);
   for (const entry of entries) {
     const opening = WINDOW_OPENINGS[entry.kit];
     if (!opening || isWindowLit(entry) !== lit) continue;
-    local.makeScale(1, opening.halfY * 2, opening.halfZ * 2).setPosition(...opening.center);
+    local.makeScale(1, opening.halfY * 2, opening.halfZ * 2);
+    if (opening.facing === -1) local.premultiply(turn);
+    local.setPosition(...opening.center);
     out.push(new Matrix4().multiplyMatrices(entryMatrix(entry, _matrix), local));
   }
   return out;
@@ -102,6 +114,35 @@ export function buildWindowPanes(entries: readonly PlacedEntry[]): InstancedMesh
     mesh.computeBoundingSphere();
     mesh.castShadow = false;
     mesh.receiveShadow = !lit;
+    meshes.push(mesh);
+  }
+  return meshes;
+}
+
+/**
+ * Facade details (facadeDetails.ts): door planks, doorsteps and wall stones, one
+ * instanced unit box mesh per kind, each in its palette token. Empty kinds are skipped.
+ */
+export function buildFacadeDetails(entries: readonly PlacedEntry[]): InstancedMesh[] {
+  const geometry = new BoxGeometry(1, 1, 1);
+  const byKind = new Map<FacadeDetailKind, Matrix4[]>();
+  for (const { kind, matrix } of facadeDetails(entries)) {
+    const list = byKind.get(kind);
+    if (list) list.push(matrix);
+    else byKind.set(kind, [matrix]);
+  }
+  const meshes: InstancedMesh[] = [];
+  for (const [kind, matrices] of byKind) {
+    const source = new MeshStandardMaterial({ color: paletteHex(FACADE_DETAIL_TOKENS[kind]) });
+    const mesh = new InstancedMesh(geometry, getToonMaterial(source), matrices.length);
+    mesh.name = `facade:${kind}`;
+    matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingBox();
+    mesh.computeBoundingSphere();
+    // Flat details on the wall add nothing to the moon shadow; steps do.
+    mesh.castShadow = kind === 'doorstep';
+    mesh.receiveShadow = true;
     meshes.push(mesh);
   }
   return meshes;
@@ -200,8 +241,8 @@ export async function buildLevel(entries: readonly PlacedEntry[], assets: AssetL
       meshCount += 1;
     }
   });
-  for (const pane of buildWindowPanes(entries)) {
-    root.add(pane);
+  for (const mesh of [...buildWindowPanes(entries), ...buildFacadeDetails(entries)]) {
+    root.add(mesh);
     meshCount += 1;
   }
   return { root, bounds: layoutBounds(entries), lightAnchors: lightAnchors(entries), meshCount };
