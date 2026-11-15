@@ -10,7 +10,7 @@ Status key: planned, downloaded, in game, cut
 |---|---|---|---|---|---|---|
 | Skeleton characters | KayKit Skeletons 1.1 (FREE) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-skeletons | CC0 | in game | Main enemies (Skeleton_Minion, Skeleton_Warrior) and Rig_Medium movement and general clips. Skeleton_Minion with the Idle_A clip from Rig_Medium_General stands in the look test street (apps/hollowmere/src/entities/EnemyPreview.ts) |
 | Character animations | KayKit Character Animations 1.1 | Kay Lousberg | https://kaylousberg.itch.io/kaykit-character-animations | CC0 | downloaded | Not in the kit registry yet. Optimized to assets/models, not committed until a character needs it |
-| Halloween props | KayKit Halloween Bits 1.0 (FREE) | Kay Lousberg | https://kaylousberg.itch.io/halloween-bits | CC0 | downloaded | Pumpkins, grave mound, lanterns, candles |
+| Halloween props | KayKit Halloween Bits 1.0 (FREE) | Kay Lousberg | https://kaylousberg.itch.io/halloween-bits | CC0 | downloaded | Pumpkins, grave mound, lanterns, candles. pumpkin_orange_jackolantern stands beside every street doorstep (apps/hollowmere/src/level/doorstepDressing.ts), with the atlas remap `jack`: glowing candle face, skin warmed from inside |
 | Town buildings and cobblestone | Fantasy Town Kit 2.0 | Kenney | https://kenney.nl/assets/fantasy-town-kit | CC0 | in game | Half timbered walls, roofs, overhangs, cobble road and curb, wall lantern. The road model is the sunken road base under the cobbles and the stacked sidewalk slabs; the cobblestones and curb stones on top are code-made (see Self made). The Hollowmere Lane houses use the plaster modules wall-detail-cross, wall-detail-diagonal, wall-detail-horizontal, wall-doorway-square, wall-window-glass and wall-window-shutters, remapped to night-navy beams on stone-blue plaster (atlas remap `half-timber`). Door planks, doorsteps, wall stones and shutter window bars are code-made boxes (apps/hollowmere/src/level/facadeDetails.ts) |
 | Seasonal props | KayKit: Spooktober Seasonal Pack (Legacy) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-spooktober | CC0 | planned | Extra spooky props |
 | Town buildings | KayKit: City Builder Bits | Kay Lousberg | https://kaylousberg.itch.io/ | CC0 | planned | Haunted town streets |
@@ -29,7 +29,7 @@ Packs are unzipped into `asset-packs/` (not committed) and converted with `npm r
 | Boss enemy | Blender | planned | Pumpkin headed giant |
 | Sky, fog, VFX | Code (shaders) | planned | No external files |
 | Cobblestones and curb stones | Code (apps/hollowmere/src/level/cobbles.ts) | in game | Seeded low poly stone blocks (stone-blue top, mist bevel, night-navy sides) on an ink-night gap floor, two instanced meshes. No external files |
-| Lantern light pools on the street | Code (toon shader, apps/hollowmere/src/render/lightPools.ts) | in game | Two band pumpkin pools under every lantern on the ground materials. No external files |
+| Lantern light pools on the street | Code (toon shader, apps/hollowmere/src/render/lightPools.ts) | in game | Two band pumpkin pools under every lantern on the ground materials, plus smaller, softer glow pools round every jack o' lantern on the sidewalk, curbs, cobbles and doorsteps. No external files |
 | Favicon | Hand written SVG (apps/hollowmere/favicon.svg, linked from index.html) | in game | Pumpkin in palette colors (night-navy, pumpkin, candle, slime, ink) |
 
 ## Concept art (reference only, not shipped in the game)

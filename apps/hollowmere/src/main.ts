@@ -16,7 +16,7 @@ import {
 } from './level/street.layout';
 import { Embers } from './render/Embers';
 import { LanternLights } from './render/lanternLights';
-import { setLightPools } from './render/lightPools';
+import { DEFAULT_LIGHT_POOLS, setLightPools } from './render/lightPools';
 import { createKeyLight } from './render/lighting';
 import { paletteColor } from './render/palette';
 import { Renderer } from './render/Renderer';
@@ -80,8 +80,9 @@ const [level, skeleton] = await Promise.all([
   EnemyPreview.load(assets),
 ]);
 scene.add(level.root);
-// A flat warm pool on the street stones under every lantern, near or far.
-setLightPools(level.lightAnchors);
+// A flat warm pool on the street stones under every lantern, near or far, and a
+// smaller one on the steps and stones around every jack o' lantern.
+setLightPools(level.lightAnchors, 0, DEFAULT_LIGHT_POOLS, level.glowPools);
 
 // One KayKit skeleton idling in the street, to judge how characters sit in the world.
 scene.add(skeleton);

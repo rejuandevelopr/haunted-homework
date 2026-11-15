@@ -118,7 +118,7 @@ export const KIT_REGISTRY = {
   pumpkin_jack: {
     path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/pumpkin_orange_jackolantern.glb',
     category: 'prop',
-    remap: 'pumpkin',
+    remap: 'jack',
   },
   pumpkin_small: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/pumpkin_orange_small.glb', category: 'prop', remap: 'pumpkin' },
 

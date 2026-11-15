@@ -29,6 +29,14 @@ export const COLLIDER_BOUNDS: Partial<Readonly<Record<KitKey, KitBounds>>> = {
   lamp_post: { min: [-0.25, 0, -0.216], max: [0.25, 3.3, 0.216] },
 };
 
+/**
+ * Round props collide as an unturned box: their shape barely changes with the turn,
+ * and an unturned box never forms a sharp wedge with the street bounds or the walls,
+ * where the capsule could get pinched a little way into it (a jack o' lantern turned
+ * toward the spawn, right against the facade). Their pivots are centered.
+ */
+export const ROUND_KITS: readonly KitKey[] = ['pumpkin', 'pumpkin_jack', 'pumpkin_small'];
+
 /** Corner `i` takes max on x if bit 0 is set, on y if bit 1, on z if bit 2. Two triangles per face. */
 const BOX_TRIANGLES: readonly number[] = [
   0, 2, 6, 0, 6, 4, // -x
@@ -60,7 +68,7 @@ export function buildColliderGeometry(entries: readonly PlacedEntry[]): BufferGe
   for (const entry of entries) {
     if (!isSolidKit(entry.kit)) continue;
     const { min, max } = COLLIDER_BOUNDS[entry.kit] ?? KIT_BOUNDS[entry.kit];
-    entryMatrix(entry, _matrix);
+    entryMatrix(ROUND_KITS.includes(entry.kit) ? { ...entry, rotY: 0, rotZ: 0 } : entry, _matrix);
     const start = positions.length;
     let bottom = Infinity;
     for (let i = 0; i < 8; i += 1) {

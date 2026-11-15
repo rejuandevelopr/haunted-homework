@@ -195,7 +195,7 @@ export function fogFactorAt(
 }
 
 /** Bumped whenever the shader patch changes, so three never reuses an old program. */
-export const TOON_PROGRAM_CACHE_KEY = 'hlk-toon-hard-hemi-shadow-band-remap-height-fog-moon-glow-light-pools';
+export const TOON_PROGRAM_CACHE_KEY = 'hlk-toon-hard-hemi-shadow-band-remap-height-fog-moon-glow-light-pools-glow-pools';
 
 /** The parts of three's shader object the patch touches. */
 export interface ToonShader {

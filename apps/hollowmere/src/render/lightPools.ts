@@ -14,10 +14,29 @@ import { paletteColor, type PaletteToken } from './palette';
  *
  * The pools follow the light anchors of the layout, so moving the lanterns (for
  * example onto wall brackets) moves the pools with them.
+ *
+ * Doorstep jack o' lanterns add smaller, softer glow pools (`GlowPool`) on the
+ * steps and stones around them. Doorsteps are ground materials too.
  */
 
-/** Most pools the shader loops over. */
-export const MAX_LIGHT_POOLS = 16;
+/**
+ * Most pools the shader loops over: every lantern plus a small pool for every
+ * jack o' lantern (glow pools). Lantern pools come first when there are more.
+ */
+export const MAX_LIGHT_POOLS = 32;
+
+/**
+ * A small pool from a low glowing prop (a jack o' lantern on a doorstep), with its
+ * own radius and strength. It has no point light, so it adds no warm wash on walls.
+ */
+export interface GlowPool {
+  readonly x: number;
+  readonly z: number;
+  /** Outer radius in meters. */
+  readonly radius: number;
+  /** Share of the lantern pool strength (1 = as bright as a lantern pool). */
+  readonly strength: number;
+}
 
 export interface LightPoolSettings {
   color: PaletteToken;
@@ -52,7 +71,7 @@ export function poolRadius(height: number, settings: LightPoolSettings = DEFAULT
   return Math.min(settings.maxRadius, Math.max(settings.minRadius, height * settings.radiusPerHeight));
 }
 
-/** Shared by every ground toon material. xz: pool center, w: outer radius. */
+/** Shared by every ground toon material. xz: pool center, y: strength share, w: outer radius. */
 export const LIGHT_POOL_UNIFORMS = {
   hlkPools: { value: Array.from({ length: MAX_LIGHT_POOLS }, () => new Vector4()) },
   hlkPoolCount: { value: 0 },
@@ -62,15 +81,24 @@ export const LIGHT_POOL_UNIFORMS = {
 };
 
 /**
- * Puts a pool under each light anchor (flame position), on the ground at `groundY`.
- * Extra anchors past `MAX_LIGHT_POOLS` are dropped. Returns the number of pools.
+ * Puts a pool under each light anchor (flame position, radius from its height above
+ * `groundY`), then the `glowPools`. Pools past `MAX_LIGHT_POOLS` are dropped, glow
+ * pools first. Returns the number of pools.
  */
-export function setLightPools(anchors: readonly Vector3[], groundY = 0, settings: LightPoolSettings = DEFAULT_LIGHT_POOLS): number {
+export function setLightPools(
+  anchors: readonly Vector3[],
+  groundY = 0,
+  settings: LightPoolSettings = DEFAULT_LIGHT_POOLS,
+  glowPools: readonly GlowPool[] = [],
+): number {
   const pools = LIGHT_POOL_UNIFORMS.hlkPools.value;
-  const count = Math.min(anchors.length, MAX_LIGHT_POOLS);
+  const lanterns = Math.min(anchors.length, MAX_LIGHT_POOLS);
+  const count = Math.min(anchors.length + glowPools.length, MAX_LIGHT_POOLS);
   for (let i = 0; i < MAX_LIGHT_POOLS; i += 1) {
     const anchor = anchors[i];
-    if (i < count && anchor) pools[i]!.set(anchor.x, groundY, anchor.z, poolRadius(anchor.y - groundY, settings));
+    const glow = glowPools[i - lanterns];
+    if (i < lanterns && anchor) pools[i]!.set(anchor.x, 1, anchor.z, poolRadius(anchor.y - groundY, settings));
+    else if (i < count && glow) pools[i]!.set(glow.x, glow.strength, glow.z, glow.radius);
     else pools[i]!.set(0, 0, 0, 0);
   }
   LIGHT_POOL_UNIFORMS.hlkPoolCount.value = count;
@@ -95,7 +123,7 @@ export function poolLightAt(x: number, z: number): number {
     const d = Math.hypot(x - pool.x, z - pool.z);
     const ring = 1 - smoothstep(pool.w - edge, pool.w, d);
     const core = 1 - smoothstep(pool.w * share - edge, pool.w * share, d);
-    light += outer * ring * (1 - core) + inner * core;
+    light += pool.y * (outer * ring * (1 - core) + inner * core);
   }
   return light;
 }
@@ -117,7 +145,7 @@ vec3 hlkLightPool( const in vec3 albedo ) {
     float d = distance( vHlkWorldXZ, pool.xz );
     float ring = 1.0 - smoothstep( pool.w - hlkPoolShape.y, pool.w, d );
     float core = 1.0 - smoothstep( pool.w * hlkPoolShape.x - hlkPoolShape.y, pool.w * hlkPoolShape.x, d );
-    light += hlkPoolStrength.y * ring * ( 1.0 - core ) + hlkPoolStrength.x * core;
+    light += pool.y * ( hlkPoolStrength.y * ring * ( 1.0 - core ) + hlkPoolStrength.x * core );
   }
   return hlkPoolColor * albedo * light;
 }

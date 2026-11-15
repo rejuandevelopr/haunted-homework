@@ -113,10 +113,14 @@ describe('street layout', () => {
     const pumpkins = ofKits('pumpkin', 'pumpkin_jack', 'pumpkin_small');
     const doors = ofKits('wall_timber_door').filter((e) => e.pos[1] === 0 && inStreet(e.pos[2]));
     expect(doors.length).toBeGreaterThan(8);
+    const posts = ofKits('lamp_post');
     for (const door of doors) {
-      const near = pumpkins.filter((p) => Math.abs(p.pos[2] - door.pos[2]) < 1.8 && Math.sign(p.pos[0]) === Math.sign(door.pos[0]));
-      expect(near.length, `door at z ${door.pos[2]}`).toBeGreaterThanOrEqual(2);
-      expect(near.some((p) => p.kit === 'pumpkin_jack')).toBe(true);
+      const sameSide = (e: PlacedEntry): boolean => Math.sign(e.pos[0]) === Math.sign(door.pos[0]);
+      const near = pumpkins.filter((p) => Math.abs(p.pos[2] - door.pos[2]) < 1.8 && sameSide(p));
+      expect(near.some((p) => p.kit === 'pumpkin_jack'), `door at z ${door.pos[2]}`).toBe(true);
+      // A lamp post beside the steps leaves room for the jack o' lantern only.
+      const postBeside = posts.some((p) => sameSide(p) && Math.abs(p.pos[2] - door.pos[2]) < 2);
+      if (!postBeside) expect(near.length, `door at z ${door.pos[2]}`).toBeGreaterThanOrEqual(2);
     }
   });
 

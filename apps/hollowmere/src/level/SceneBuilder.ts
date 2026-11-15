@@ -11,6 +11,7 @@ import {
   type Object3D,
 } from 'three';
 import type { AssetLoader } from '../core/AssetLoader';
+import type { GlowPool } from '../render/lightPools';
 import { paletteHex } from '../render/palette';
 import { getToonMaterial, toonify } from '../render/toonMaterials';
 import {
@@ -24,7 +25,7 @@ import {
   streetStones,
   type CobbleStreet,
 } from './cobbles';
-import { FACADE_DETAIL_TOKENS, facadeDetails, type FacadeDetailKind } from './facadeDetails';
+import { FACADE_DETAIL_TOKENS, LIGHT_POOL_FACADE_DETAILS, facadeDetails, type FacadeDetailKind } from './facadeDetails';
 import { KIT_BOUNDS } from './kitBounds';
 import { getKitEntry, type KitKey } from './kitRegistry';
 import { entryMatrix, groupByKit, type PlacedEntry, type Vec3 } from './layout';
@@ -40,6 +41,28 @@ export const LIGHT_ANCHORS: Partial<Readonly<Record<KitKey, Vec3>>> = {
   lantern_wall: [0, 1.35, 0],
   candle_cluster: [0, 0.7, 0],
 };
+
+/**
+ * Low glowing props that throw a small ground pool (render/lightPools.ts `GlowPool`)
+ * but get no point light and no embers: jack o' lanterns. Radius in meters at scale
+ * 1 (it scales with the entry); strength is a share of a lantern pool.
+ */
+export const GLOW_POOLS: Partial<Readonly<Record<KitKey, { readonly radius: number; readonly strength: number }>>> = {
+  pumpkin_jack: { radius: 3, strength: 0.75 },
+};
+
+/** A glow pool centered under the footprint of every glowing prop entry. */
+export function glowPools(entries: readonly PlacedEntry[]): GlowPool[] {
+  const pools: GlowPool[] = [];
+  for (const entry of entries) {
+    const glow = GLOW_POOLS[entry.kit];
+    if (!glow) continue;
+    const { min, max } = KIT_BOUNDS[entry.kit];
+    _corner.set((min[0] + max[0]) / 2, 0, (min[2] + max[2]) / 2).applyMatrix4(entryMatrix(entry, _matrix));
+    pools.push({ x: _corner.x, z: _corner.z, radius: glow.radius * entry.scale, strength: glow.strength });
+  }
+  return pools;
+}
 
 /**
  * Window openings that can hold a candlelit pane (model space, scale 1). The pane
@@ -145,7 +168,8 @@ export function buildFacadeDetails(entries: readonly PlacedEntry[]): InstancedMe
   const meshes: InstancedMesh[] = [];
   for (const [kind, matrices] of byKind) {
     const source = new MeshStandardMaterial({ color: paletteHex(FACADE_DETAIL_TOKENS[kind]) });
-    const mesh = new InstancedMesh(geometry, getToonMaterial(source), matrices.length);
+    const material = getToonMaterial(source, null, { lightPools: LIGHT_POOL_FACADE_DETAILS.includes(kind) });
+    const mesh = new InstancedMesh(geometry, material, matrices.length);
     mesh.name = `facade:${kind}`;
     matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
     mesh.instanceMatrix.needsUpdate = true;
@@ -211,6 +235,8 @@ export interface BuiltLevel {
   readonly bounds: Box3;
   /** World positions of the flames of every light entry, in layout order. */
   readonly lightAnchors: readonly Vector3[];
+  /** Small ground pools of the glowing props (jack o' lanterns), in layout order. */
+  readonly glowPools: readonly GlowPool[];
   /** Number of instanced meshes, one draw call each per scene pass. */
   readonly meshCount: number;
 }
@@ -306,5 +332,5 @@ export async function buildLevel(
     root.add(mesh);
     meshCount += 1;
   }
-  return { root, bounds: layoutBounds(entries), lightAnchors: lightAnchors(entries), meshCount };
+  return { root, bounds: layoutBounds(entries), lightAnchors: lightAnchors(entries), glowPools: glowPools(entries), meshCount };
 }

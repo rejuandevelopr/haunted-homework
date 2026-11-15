@@ -30,6 +30,8 @@ export interface AtlasRemapEntry {
 export const LANTERN_GLOW = 3;
 /** Glow of carved jack o' lantern faces. */
 export const JACK_GLOW = 2.4;
+/** Glow of a jack o' lantern's skin: warm from the candle inside, well under the bloom threshold. */
+export const JACK_SKIN_GLOW = 0.3;
 
 export const ATLAS_REMAPS = {
   /** Kenney Fantasy Town wall modules: planks and plaster become stone, beams dark wood. */
@@ -127,6 +129,20 @@ export const ATLAS_REMAPS = {
     { from: '#cf6b34', to: 'pumpkin' },
     { from: '#a34d2a', to: 'pumpkin' },
     { from: '#8d3c25', to: 'pumpkin' },
+    { from: '#74645a', to: 'night-navy' },
+    { from: '#564a43', to: 'night-navy' },
+    { from: '#333333', to: 'candle', glow: JACK_GLOW },
+  ],
+  /**
+   * KayKit jack o' lanterns: like `pumpkin`, but the candle inside also warms the
+   * skin a little (`JACK_SKIN_GLOW`), so a jack o' lantern reads lit from within
+   * even in a house's moon shadow (docs/concept/street.jpg doorsteps).
+   */
+  jack: [
+    { from: '#e87835', to: 'pumpkin', glow: JACK_SKIN_GLOW },
+    { from: '#cf6b34', to: 'pumpkin', glow: JACK_SKIN_GLOW },
+    { from: '#a34d2a', to: 'pumpkin', glow: JACK_SKIN_GLOW },
+    { from: '#8d3c25', to: 'pumpkin', glow: JACK_SKIN_GLOW },
     { from: '#74645a', to: 'night-navy' },
     { from: '#564a43', to: 'night-navy' },
     { from: '#333333', to: 'candle', glow: JACK_GLOW },

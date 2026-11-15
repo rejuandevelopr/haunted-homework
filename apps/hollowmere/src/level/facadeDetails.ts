@@ -34,6 +34,12 @@ export const FACADE_DETAIL_TOKENS: Readonly<Record<FacadeDetailKind, PaletteToke
 /** Detail kinds that block the player. */
 export const SOLID_FACADE_DETAILS: readonly FacadeDetailKind[] = ['doorstep'];
 
+/**
+ * Detail kinds lit by the flat ground light pools (render/lightPools.ts), like the
+ * cobbles: the doorsteps catch the pools of the jack o' lanterns beside them.
+ */
+export const LIGHT_POOL_FACADE_DETAILS: readonly FacadeDetailKind[] = ['doorstep'];
+
 /** Kit that gets a plank door leaf and, on the ground floor, a doorstep. */
 export const DOOR_KIT: KitKey = 'wall_timber_door';
 /** Kit that gets stone patches on the ground floor. */
@@ -63,7 +69,7 @@ export const DOORSTEP_STEPS: readonly { readonly width: number; readonly depth: 
 const STEP_INSET = 0.1;
 
 /** Entries whose base is below this height (meters) stand on the ground floor. */
-const GROUND_FLOOR_MAX_Y = 0.5;
+export const GROUND_FLOOR_MAX_Y = 0.5;
 
 /** Stone patches per plain wall module, and the area they may cover (model space, between the corner posts, above the rail). */
 const STONES_PER_WALL = 3;

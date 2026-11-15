@@ -1,7 +1,8 @@
 import type { CobbleStreet } from './cobbles';
+import { doorstepDressing } from './doorstepDressing';
 import { KIT_BOUNDS } from './kitBounds';
 import type { KitKey } from './kitRegistry';
-import type { LayoutBounds, LayoutEntry, Vec3 } from './layout';
+import { parseLayout, type LayoutBounds, type LayoutEntry, type Vec3 } from './layout';
 
 /**
  * Hollowmere Lane look test street (docs/concept/street.jpg).
@@ -437,7 +438,7 @@ function graveyardEntries(): LayoutEntry[] {
 }
 
 // ---------------------------------------------------------------------------
-// Street props: lanterns every 10 m, doorstep pumpkins, curb clutter
+// Street props: lanterns every 10 m, curb clutter (doorstep pumpkins: see DOORSTEP_PUMPKINS)
 // ---------------------------------------------------------------------------
 
 /** Distance from the road edge to a lamp post's pole center, in meters. */
@@ -451,26 +452,6 @@ const LAMP_POSTS: readonly [Side, number][] = [
   [-1, -13],
   [1, -23],
 ];
-
-/** Doorstep dressing per side: z of each door, and which pumpkins sit there. */
-function doorDressing(houses: readonly House[]): LayoutEntry[] {
-  const out: LayoutEntry[] = [];
-  const random = rng(houses[0]!.side > 0 ? 5 : 9);
-  for (const house of houses) {
-    const ground = house.floors[0]!;
-    const door = ground.indexOf('D');
-    if (door < 0 || house.z < STREET.endZ) continue;
-    const zDoor = house.z - (door + 0.5) * MODULE;
-    const x = house.side * (STREET.halfWidth - 0.55);
-    // A jack o' lantern on one side of the door, a plain pumpkin on the other.
-    const flip = random() > 0.5 ? 1 : -1;
-    out.push(prop('pumpkin_jack', x, zDoor + flip * 0.95, facingStreet(house.side) + Math.PI / 2 + (random() - 0.5) * 0.6, 0.42));
-    out.push(prop('pumpkin', x + house.side * 0.05, zDoor - flip * 1.0, random() * 6, 0.5));
-    // The small one sits toward the street, but stays on the sidewalk, clear of the curb stones.
-    if (random() > 0.4) out.push(prop('pumpkin_small', x - house.side * 0.35, zDoor - flip * 1.35, random() * 6, 0.5));
-  }
-  return out;
-}
 
 /**
  * Clutter on the cobbles along each curb, so no 4 by 4 m patch of street floor is
@@ -536,13 +517,12 @@ function streetProps(): LayoutEntry[] {
     // On the sidewalk, clear of the curb stones (the pole is 0.22 m in radius).
     out.push(entry('lamp_post', side * (STREET.curb + LAMP_POST_FROM_CURB), SIDEWALK_TOP, z, -side * (Math.PI / 2)));
   }
-  out.push(...doorDressing(RIGHT_HOUSES), ...doorDressing(LEFT_HOUSES));
   out.push(...curbClutter(1), ...curbClutter(-1));
   return out;
 }
 
-/** The street, as plain layout entries. Validate with `parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS)`. */
-export const STREET_LAYOUT: readonly LayoutEntry[] = [
+/** Everything but the doorstep pumpkins, which are derived from its doors. */
+const BASE_LAYOUT: readonly LayoutEntry[] = [
   ...groundEntries(),
   ...RIGHT_HOUSES.flatMap(houseEntries),
   ...LEFT_HOUSES.flatMap(houseEntries),
@@ -550,3 +530,16 @@ export const STREET_LAYOUT: readonly LayoutEntry[] = [
   ...graveyardEntries(),
   ...streetProps(),
 ];
+
+/**
+ * Doorstep pumpkins (doorstepDressing.ts): a glowing jack o' lantern beside every
+ * street door's steps, a plain pumpkin on the other side. The jack o' lanterns turn
+ * half way toward the spawn, so their carved faces read down the street.
+ */
+const DOORSTEP_PUMPKINS: readonly LayoutEntry[] = doorstepDressing(parseLayout(BASE_LAYOUT, STREET_LAYOUT_BOUNDS), {
+  groundY,
+  faceToward: [SPAWN[0], SPAWN[2]],
+}).map((placed) => entry(placed.kit, placed.pos[0], placed.pos[1], placed.pos[2], placed.rotY, placed.scale));
+
+/** The street, as plain layout entries. Validate with `parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS)`. */
+export const STREET_LAYOUT: readonly LayoutEntry[] = [...BASE_LAYOUT, ...DOORSTEP_PUMPKINS];
