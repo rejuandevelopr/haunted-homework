@@ -91,6 +91,18 @@
         "chatSessionId": "sess_9e7aeba9-6cf0-44e7-bb80-95fd62e44cdd",
         "timestamp": 1794770555660
       }
+    ],
+    "11. Debug overlay and screenshot mode": [
+      {
+        "executionId": "f71d9dfa-c944-45b9-8a79-d15c62f3b113",
+        "chatSessionId": "sess_99a84c7a-c029-4c80-be63-ecd7032b7296",
+        "timestamp": 1794770859997
+      },
+      {
+        "executionId": "f71d9dfa-c944-45b9-8a79-d15c62f3b113",
+        "chatSessionId": "sess_99a84c7a-c029-4c80-be63-ecd7032b7296",
+        "timestamp": 1794771123959
+      }
     ]
   }
 }

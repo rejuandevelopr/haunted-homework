@@ -48,7 +48,7 @@
   - Orders box, health badge and bar with funny label, abilities, ammo.
   - _Requirements: 6_
 
-- [ ] 11. Debug overlay and screenshot mode
+- [x] 11. Debug overlay and screenshot mode
   - F3 fps and draw calls, P hides HUD and downloads PNG.
   - _Requirements: 7, 8_
 
