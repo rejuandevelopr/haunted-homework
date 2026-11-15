@@ -9,10 +9,19 @@
       html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1430; }
       #app { position: fixed; inset: 0; }
       canvas { display: block; }
+      #lock-hint {
+        position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%);
+        padding: 10px 18px; border: 3px solid #0E0F14; border-radius: 6px;
+        background: #EDE3CF; color: #0E0F14;
+        font: 18px "Special Elite", "Courier New", monospace; text-align: center;
+        pointer-events: none; user-select: none;
+      }
+      #lock-hint[hidden] { display: none; }
     </style>
   </head>
   <body>
     <div id="app"></div>
+    <div id="lock-hint">Click to look around &middot; WASD to walk &middot; Esc to release the mouse</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

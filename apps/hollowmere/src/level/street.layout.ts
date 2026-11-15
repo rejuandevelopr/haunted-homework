@@ -35,6 +35,22 @@ export const STREET_LENGTH = STREET.startZ - STREET.endZ;
 /** Player eye position at the start, just inside the graveyard gate. */
 export const SPAWN: Vec3 = [0, 1.6, STREET.startZ - 2];
 
+/**
+ * Where the player center may walk: the street between the ground floor facades,
+ * from the graveyard gate to the street end. The controller keeps the capsule inside.
+ */
+export const STREET_WALK_BOUNDS = {
+  minX: -STREET.halfWidth,
+  maxX: STREET.halfWidth,
+  minZ: STREET.endZ,
+  maxZ: STREET.startZ,
+} as const;
+
+/** Where the player stands: cobbles at 0, the raised sidewalk past the curb a step higher. */
+export function walkHeight(x: number): number {
+  return Math.abs(x) > STREET.curb ? SIDEWALK_TOP : 0;
+}
+
 /** Every entry must sit inside this box (graveyard behind the start, fog silhouettes past the end). */
 export const STREET_LAYOUT_BOUNDS: LayoutBounds = {
   min: [-14, -1, -40],

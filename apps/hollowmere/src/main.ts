@@ -1,8 +1,11 @@
 import { FogExp2, HemisphereLight, PerspectiveCamera, Scene, Timer } from 'three';
 import { AssetLoader } from './core/AssetLoader';
+import { PlayerController } from './entities/PlayerController';
+import { PlayerInput } from './entities/PlayerInput';
+import { buildColliders } from './level/colliders';
 import { parseLayout } from './level/layout';
 import { buildLevel } from './level/SceneBuilder';
-import { SPAWN, STREET_LAYOUT, STREET_LAYOUT_BOUNDS } from './level/street.layout';
+import { SPAWN, STREET_LAYOUT, STREET_LAYOUT_BOUNDS, STREET_WALK_BOUNDS, walkHeight } from './level/street.layout';
 import { Embers } from './render/Embers';
 import { LanternLights } from './render/lanternLights';
 import { createKeyLight } from './render/lighting';
@@ -28,12 +31,15 @@ camera.position.set(...SPAWN);
 camera.rotation.set(0, 0, 0, 'YXZ');
 
 // Dev only: ?cam=x,y,z,yawDeg,pitchDeg places the camera (for look review screenshots).
+// The camera then stays where it is: no player controller, so it can float anywhere.
+let freeCamera = false;
 if (import.meta.env.DEV) {
   const cam = new URLSearchParams(window.location.search).get('cam')?.split(',').map(Number);
   if (cam && cam.length === 5 && cam.every(Number.isFinite)) {
     const [x, y, z, yaw, pitch] = cam as [number, number, number, number, number];
     camera.position.set(x, y, z);
     camera.rotation.set((pitch * Math.PI) / 180, (yaw * Math.PI) / 180, 0, 'YXZ');
+    freeCamera = true;
   }
 }
 
@@ -53,6 +59,21 @@ scene.add(hemisphere, keyLight, keyLight.target);
 const layout = parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS);
 const level = await buildLevel(layout, new AssetLoader());
 scene.add(level.root);
+
+// The player walks the street: one BVH over every solid entry, capsule collision,
+// WASD and mouse look (click the canvas to lock the pointer).
+const colliders = buildColliders(layout);
+const lockHint = document.getElementById('lock-hint');
+const player = freeCamera
+  ? null
+  : new PlayerController(camera, { bvh: colliders.bvh, bounds: STREET_WALK_BOUNDS, groundHeight: walkHeight });
+if (player) {
+  new PlayerInput(player, renderer.canvas, {
+    onLockChange: (locked) => lockHint?.toggleAttribute('hidden', locked),
+  });
+} else {
+  lockHint?.setAttribute('hidden', '');
+}
 
 // Warm light pools: point lights only at the lanterns nearest the camera; the rest
 // glow through their emissive glass and bloom.
@@ -101,6 +122,7 @@ const timer = new Timer();
 renderer.webgl.setAnimationLoop((time: number) => {
   timer.update(time);
   const delta = timer.getDelta();
+  player?.update(delta);
   sky.update(timer.getElapsed());
   embers.update(timer.getElapsed());
   lanternLights.update(camera.position);
