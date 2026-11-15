@@ -79,6 +79,18 @@
         "chatSessionId": "sess_a95fe33f-0bdc-4597-aba1-5c70ce47a053",
         "timestamp": 1794769731298
       }
+    ],
+    "10. HUD mockup": [
+      {
+        "executionId": "fe918f3a-f319-4731-ac3b-e78bbd9074b3",
+        "chatSessionId": "sess_9e7aeba9-6cf0-44e7-bb80-95fd62e44cdd",
+        "timestamp": 1794770314743
+      },
+      {
+        "executionId": "fe918f3a-f319-4731-ac3b-e78bbd9074b3",
+        "chatSessionId": "sess_9e7aeba9-6cf0-44e7-bb80-95fd62e44cdd",
+        "timestamp": 1794770555660
+      }
     ]
   }
 }

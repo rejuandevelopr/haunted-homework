@@ -44,7 +44,7 @@
   - Load KayKit skeleton, toonify, play idle animation.
   - _Requirements: 5_
 
-- [ ] 10. HUD mockup
+- [x] 10. HUD mockup
   - Orders box, health badge and bar with funny label, abilities, ammo.
   - _Requirements: 6_
 
