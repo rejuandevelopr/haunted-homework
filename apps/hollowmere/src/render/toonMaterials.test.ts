@@ -23,8 +23,10 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { SURFACE_TOKENS, paletteColor } from './palette';
+import { DEFAULT_TIME_OF_DAY } from './timeOfDay';
 import {
   DIRECTIONAL_SHADOW_LINE,
+  FOG_GLOW_UNIFORMS,
   HEIGHT_FOG_FRAGMENT_GLSL,
   HEIGHT_FOG_UNIFORMS,
   HEMISPHERE_HARD_WEIGHT,
@@ -170,12 +172,26 @@ describe('getToonMaterial', () => {
     expect(shader.fragmentShader).not.toContain('#include <fog_fragment>');
     expect(shader.uniforms['hlkHeightFogDensity']).toBe(HEIGHT_FOG_UNIFORMS.hlkHeightFogDensity);
 
-    const height = { density: 0.03, base: 0, falloff: 2.5 };
-    // Street level at the far end is mostly fog; a roof 9 m up at the same distance keeps its silhouette.
-    expect(fogFactorAt(40, 0, 0.0275, height)).toBeGreaterThan(0.85);
-    expect(fogFactorAt(40, 9, 0.0275, height) - fogFactorAt(40, 9, 0.0275, { ...height, density: 0 })).toBeLessThan(0.02);
+    const night = DEFAULT_TIME_OF_DAY.keys[0]!;
+    const height = { density: night.heightFogDensity, base: 0, falloff: 2.5 };
+    // Street level at the far end is almost all fog; a roof 9 m up at the same distance gains
+    // almost nothing from the mist layer, but the distance fog still flattens it to a silhouette.
+    expect(fogFactorAt(40, 0, night.fogDensity, height)).toBeGreaterThan(0.93);
+    expect(fogFactorAt(40, 9, night.fogDensity, height)).toBeGreaterThan(0.8);
+    expect(fogFactorAt(40, 9, night.fogDensity, height) - fogFactorAt(40, 9, night.fogDensity, { ...height, density: 0 })).toBeLessThan(0.02);
     // Near the player the street stays clear.
-    expect(fogFactorAt(3, 0, 0.0275, height)).toBeLessThan(0.1);
+    expect(fogFactorAt(3, 0, night.fogDensity, height)).toBeLessThan(0.1);
+  });
+
+  it('lights the fog toward the moon with the shared moonlit mist uniforms', () => {
+    const shader = compileToon(getToonMaterial(new MeshStandardMaterial({ color: 0x4a5a6e })));
+    expect(shader.vertexShader).toContain('vHlkWorldPos = hlkWorld.xyz;');
+    expect(shader.fragmentShader).toContain('mix( fogColor, hlkFogGlowColor, hlkFogGlow )');
+    for (const name of Object.keys(FOG_GLOW_UNIFORMS) as (keyof typeof FOG_GLOW_UNIFORMS)[]) {
+      expect(shader.uniforms[name]).toBe(FOG_GLOW_UNIFORMS[name]);
+    }
+    expect((FOG_GLOW_UNIFORMS.hlkFogGlowColor.value as Color).equals(paletteColor('mist'))).toBe(true);
+    expect(FOG_GLOW_UNIFORMS.hlkFogGlowDirection.value.length()).toBeCloseTo(1);
   });
 
   it('remaps atlas texels only on textured materials with a remap table', () => {

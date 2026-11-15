@@ -36,13 +36,13 @@ This one function is the main reason mixed packs look like one game.
 RenderPass → Outline (edge) → Bloom (luminance threshold so only lights glow) → Color grade (LUT or simple tint toward palette) → Vignette → Tone mapping.
 
 ### Sky
-Inverted sphere, custom ShaderMaterial: 2 octave fbm noise clouds stepped into 3 bands (posterized to match the toon look), a moon disc with a soft halo, a sun disc with a banded glow for sunrise, slow uv drift over time.
+Inverted sphere, custom ShaderMaterial: 2 octave fbm noise clouds in two soft, partly see through mist bands (dusk-teal and stone-blue at night, leaning toward mist near the moon so their tops catch its light), a soft blend from the dusk-teal horizon band to the zenith, a moon disc with flat hard edged crater patches (mist, painted without the disc brightness) and a soft two part mist halo, a sun disc with a banded glow for sunrise, slow uv drift over time. The moon sits 26 degrees up at azimuth 4, inside the rooftop gap at the street end; the key light shares that direction so shadows stay short.
 
 ### Time of day
 `render/timeOfDay.ts` holds one value, `timeOfDay` (0 night, 1 sunrise). Keys at 0, 0.6 (dawn) and 1 blend the sky colors, moon and sun, fog, hemisphere light and key light. Allocation free, so it can change every frame. Dev builds: hold T to scrub, Shift+T to go back.
 
 ### Fog
-`THREE.FogExp2` in dusk-teal at night, density 0.0275 so the street end (40 m) is about 70 percent faded. On top of it the toon shader adds a height fog layer in the same color (density 0.03 per meter at street level, thinning by 37 percent every 2.5 m up), so the far cobbles and doorsteps are about 90 percent mist while roofs keep their silhouettes. Both thin out and turn paler (mist) toward sunrise.
+`THREE.FogExp2` in dusk-teal at night, density 0.034 so the street end (40 m) is about 84 percent faded and the far houses read as flat silhouettes. On top of it the toon shader adds a height fog layer in the same color (density 0.03 per meter at street level, thinning by 37 percent every 2.5 m up), so the far cobbles and doorsteps are about 95 percent mist while roofs keep their outlines. Moonlit mist: looking toward the moon, the fog color leans toward mist by `0.5 * max(dot(view, moon), 0)^8` (about 21 percent on a level view down the street), and the sky horizon band gets the same glow, so the far end glows pale teal and the houses melt into the sky behind them. Both fogs thin out and turn paler (mist) toward sunrise, and the moonlit glow fades with the moon (0.25 at dawn, 0 at sunrise).
 
 ### Outline distance fade
 Silhouettes fade from 24 to 55 m. Small detail fades earlier (10 to 22 m): crease lines fade out and the depth threshold rises from 0.02 to 0.08, so pixel sized cobblestone gaps stop flickering while building edges stay. Ground detail fades earlier still (4 to 9 m): where a tap faces up (stone tops and bevels), crease lines fade and the depth threshold rises to 0.06, so cobble joints stop drawing dashes while curb steps and props keep their lines. The outline effect gets world up in view space from the camera every frame.

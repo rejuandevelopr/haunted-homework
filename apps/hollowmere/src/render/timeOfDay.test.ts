@@ -142,4 +142,18 @@ describe('TimeOfDay', () => {
     expect(timeOfDay.value).toBe(NIGHT);
     expect(zenith.equals(paletteColor(nightKey.zenith))).toBe(true);
   });
+
+  it('points the moonlit mist at the moon and fades it out by sunrise', () => {
+    const fogGlow = { hlkFogGlowDirection: { value: new Vector3() }, hlkFogGlowStrength: { value: -1 } };
+    const targets = { ...createTargets(), fogGlow };
+    const timeOfDay = new TimeOfDay(targets);
+    expect(fogGlow.hlkFogGlowStrength.value).toBe(nightKey.moonFogGlow);
+    expect(targets.sky.uniforms.moonFogGlow.value).toBe(nightKey.moonFogGlow);
+    expect(fogGlow.hlkFogGlowDirection.value.angleTo(targets.sky.uniforms.moonDirection.value)).toBeCloseTo(0);
+    expect(nightKey.moonFogGlow).toBe(DEFAULT_SKY_SETTINGS.moonFogGlow);
+
+    timeOfDay.set(SUNRISE);
+    expect(fogGlow.hlkFogGlowStrength.value).toBe(0);
+    expect(targets.sky.uniforms.moonFogGlow.value).toBe(0);
+  });
 });

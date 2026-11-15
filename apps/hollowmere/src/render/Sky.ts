@@ -12,10 +12,12 @@ void main() {
 `;
 
 /**
- * Painted sky: a horizon band and the zenith, a big moon with a soft halo, a sun
- * with a two ring glow for the sunrise, and two octave value noise clouds stepped
- * into hard bands (toon look), drifting over time. Band edges get about one pixel
- * of antialiasing, nothing more. `TimeOfDay` drives the colors and both discs.
+ * Painted sky: a soft blend from the horizon band to the zenith, a big moon with
+ * flat crater patches and a soft two part halo, a sun with a two ring glow for the
+ * sunrise, and two octave value noise clouds in two soft, partly see through mist
+ * bands, lit toward the halo color near the moon and drifting over time. The disc
+ * and crater edges stay hard (about one pixel of antialiasing) for the toon look.
+ * `TimeOfDay` drives the colors and both discs.
  */
 const fragmentShader = /* glsl */ `
 uniform vec3 zenithColor;
@@ -23,6 +25,7 @@ uniform vec3 horizonColor;
 uniform vec3 cloudLowColor;
 uniform vec3 cloudHighColor;
 uniform vec3 moonColor;
+uniform vec3 craterColor;
 uniform vec3 haloColor;
 uniform vec3 sunColor;
 uniform vec3 sunGlowColor;
@@ -30,6 +33,10 @@ uniform vec3 moonDirection;
 uniform float moonRadius;
 uniform float haloRadius;
 uniform float haloStrength;
+uniform float craterStrength;
+uniform float cloudMoonGlow;
+uniform float moonFogGlow;
+uniform float moonFogGlowPower;
 uniform float moonVisibility;
 uniform vec3 sunDirection;
 uniform float sunRadius;
@@ -38,7 +45,10 @@ uniform float sunGlowStrength;
 uniform float sunVisibility;
 uniform float discBrightness;
 uniform float horizonHeight;
+uniform float horizonSoftness;
 uniform vec2 cloudThresholds;
+uniform float cloudSoftness;
+uniform vec2 cloudOpacity;
 uniform float cloudScale;
 uniform vec2 cloudDrift;
 uniform float time;
@@ -74,11 +84,43 @@ float skyBand(float value, float threshold) {
   return smoothstep(threshold - w, threshold + w, value);
 }
 
+// A soft step of half width 'softness' (never sharper than one pixel).
+float skySoftBand(float value, float threshold, float softness) {
+  float w = max(softness, max(fwidth(value), 1e-4));
+  return smoothstep(threshold - w, threshold + w, value);
+}
+
+// One flat crater patch: 1 inside the circle at 'center' with radius 'radius', hard edge.
+float skyCrater(vec2 p, vec2 center, float radius) {
+  return 1.0 - skyBand(length(p - center), radius);
+}
+
+// Crater patches on the disc, in disc units (the rim is at length 1). Upper left
+// maria and a few small craters, like the moon in street.jpg.
+float skyCraters(vec2 p) {
+  // Two irregular maria, each a cluster of overlapping circles.
+  float c = skyCrater(p, vec2(-0.38, 0.22), 0.26);
+  c = max(c, skyCrater(p, vec2(-0.14, 0.42), 0.18));
+  c = max(c, skyCrater(p, vec2(-0.52, -0.06), 0.15));
+  c = max(c, skyCrater(p, vec2(0.3, -0.12), 0.2));
+  c = max(c, skyCrater(p, vec2(0.12, -0.36), 0.14));
+  // A few small round craters.
+  c = max(c, skyCrater(p, vec2(0.42, 0.42), 0.09));
+  c = max(c, skyCrater(p, vec2(-0.2, -0.56), 0.08));
+  c = max(c, skyCrater(p, vec2(0.66, 0.08), 0.06));
+  return c;
+}
+
 void main() {
   vec3 dir = normalize(vDirection);
   float up = dir.y;
 
-  vec3 color = mix(horizonColor, zenithColor, skyBand(up, horizonHeight));
+  float zenithWeight = skySoftBand(up, horizonHeight, horizonSoftness);
+  // Moonlit mist: the horizon band under the moon leans toward the halo color, the
+  // same glow the fog gets (toonMaterials.ts), so far houses melt into the sky.
+  float mistGlow = moonFogGlow * pow(max(dot(dir, moonDirection), 0.0), moonFogGlowPower);
+  vec3 horizon = mix(horizonColor, haloColor, mistGlow);
+  vec3 color = mix(horizon, zenithColor, zenithWeight);
   // Discs never show below the horizon line.
   float aboveHorizon = skyBand(up, 0.0);
 
@@ -88,10 +130,19 @@ void main() {
   color = mix(color, sunGlowColor, glow * sunGlowStrength * sunVisibility);
 
   float moonAngle = acos(clamp(dot(dir, moonDirection), -1.0, 1.0));
-  float halo = haloStrength * moonVisibility * (1.0 - smoothstep(moonRadius, haloRadius, moonAngle));
+  // Soft halo: a bright glow hugging the disc plus a wide, faint falloff.
+  float haloNear = 1.0 - smoothstep(moonRadius, moonRadius * 2.0, moonAngle);
+  float haloFar = 1.0 - smoothstep(moonRadius, haloRadius, moonAngle);
+  float haloShape = 0.55 * haloNear + 0.45 * haloFar * haloFar;
+  float halo = haloStrength * moonVisibility * haloShape;
   color = mix(color, haloColor, halo);
   float moonDisc = moonVisibility * aboveHorizon * (1.0 - skyBand(moonAngle, moonRadius));
-  color = mix(color, moonColor * discBrightness, moonDisc);
+  // Disc coordinates: project onto the plane facing the moon, 1 at the rim.
+  vec3 moonRight = normalize(cross(moonDirection, vec3(0.0, 1.0, 0.0)));
+  vec3 moonUp = cross(moonRight, moonDirection);
+  vec2 moonUv = vec2(dot(dir, moonRight), dot(dir, moonUp)) / sin(moonRadius);
+  vec3 moonFace = mix(moonColor * discBrightness, craterColor, craterStrength * skyCraters(moonUv));
+  color = mix(color, moonFace, moonDisc);
 
   float sunDisc = sunVisibility * aboveHorizon * (1.0 - skyBand(sunAngle, sunRadius));
   color = mix(color, sunColor * discBrightness, sunDisc);
@@ -99,10 +150,17 @@ void main() {
   // Flat cloud layer above the street: clouds bunch up toward the horizon.
   vec2 cloudUv = dir.xz / (max(up, 0.0) + 0.12) * cloudScale;
   float density = skyFbm(cloudUv, cloudDrift * time) * smoothstep(0.0, 0.25, up);
-  // Thin clouds pass behind the moon and sun, thick clouds in front of them.
+  // Near the moon the cloud tops catch its light and lean toward the halo color.
+  float moonLit = cloudMoonGlow * moonVisibility * haloShape;
+  vec3 lowColor = mix(cloudLowColor, haloColor, moonLit * 0.5);
+  vec3 highColor = mix(cloudHighColor, haloColor, moonLit);
+  // Soft, partly see through mist banks. Thin clouds pass behind the moon and sun,
+  // thick clouds drift in front of them.
   float disc = max(moonDisc, sunDisc);
-  color = mix(color, cloudLowColor, skyBand(density, cloudThresholds.x) * (1.0 - disc));
-  color = mix(color, cloudHighColor, skyBand(density, cloudThresholds.y));
+  float thin = skySoftBand(density, cloudThresholds.x, cloudSoftness) * cloudOpacity.x;
+  float thick = skySoftBand(density, cloudThresholds.y, cloudSoftness) * cloudOpacity.y;
+  color = mix(color, lowColor, thin * (1.0 - disc));
+  color = mix(color, highColor, thick);
 
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>

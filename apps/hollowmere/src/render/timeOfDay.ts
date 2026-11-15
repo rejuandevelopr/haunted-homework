@@ -41,6 +41,8 @@ export interface TimeOfDayKey {
   keyFromSun: number;
   moonElevationDeg: number;
   moonVisibility: number;
+  /** Moonlit mist toward the moon, in the sky horizon and the fog (skySettings.ts moonFogGlow), 0 to 1. */
+  moonFogGlow: number;
   sunElevationDeg: number;
   sunVisibility: number;
 }
@@ -59,9 +61,10 @@ const NIGHT_KEY: TimeOfDayKey = {
   cloudLow: 'dusk-teal',
   cloudHigh: 'stone-blue',
   fog: 'dusk-teal',
-  // Distance fog alone: about 70 % faded at the street end, 40 m away: 1 - exp(-(40 * 0.0275)^2).
-  fogDensity: 0.0275,
-  // Plus the mist layer: at street level the far end is about 90 % fog, while roofs
+  // Distance fog alone: about 84 % faded at the street end, 40 m away: 1 - exp(-(40 * 0.034)^2),
+  // so the far houses read as flat teal silhouettes. Still light up close: 16 % at 12 m.
+  fogDensity: 0.034,
+  // Plus the mist layer: at street level the far end is about 95 % fog, while roofs
   // 9 m up barely gain any, so they keep their silhouettes (fogFactorAt).
   heightFogDensity: 0.03,
   // Dim moon and ambient, so the street reads dark navy and the lantern pools carry the light.
@@ -73,6 +76,7 @@ const NIGHT_KEY: TimeOfDayKey = {
   keyFromSun: 0,
   moonElevationDeg: DEFAULT_SKY_SETTINGS.moonElevationDeg,
   moonVisibility: 1,
+  moonFogGlow: DEFAULT_SKY_SETTINGS.moonFogGlow,
   sunElevationDeg: DEFAULT_SKY_SETTINGS.sunElevationDeg,
   sunVisibility: 0,
 };
@@ -95,6 +99,8 @@ const DAWN_KEY: TimeOfDayKey = {
   keyFromSun: 0.35,
   moonElevationDeg: 20,
   moonVisibility: 0.6,
+  // The fog is stone-blue now and the sun glow takes over the street end.
+  moonFogGlow: 0.25,
   sunElevationDeg: -3,
   sunVisibility: 1,
 };
@@ -117,6 +123,7 @@ const SUNRISE_KEY: TimeOfDayKey = {
   keyFromSun: 1,
   moonElevationDeg: 14,
   moonVisibility: 0,
+  moonFogGlow: 0,
   sunElevationDeg: 8,
   sunVisibility: 1,
 };
@@ -138,7 +145,7 @@ export function clampTimeOfDay(value: number): number {
 const COLOR_SLOTS = ['zenith', 'horizon', 'cloudLow', 'cloudHigh', 'fog', 'hemisphereSky', 'hemisphereGround', 'keyColor'] as const;
 /** Slots painted on screen (sky and fog). Light only tokens are not allowed there. */
 const PAINTED_SLOTS = ['zenith', 'horizon', 'cloudLow', 'cloudHigh', 'fog'] as const;
-const UNIT_SLOTS = ['keyFromSun', 'moonVisibility', 'sunVisibility'] as const;
+const UNIT_SLOTS = ['keyFromSun', 'moonVisibility', 'moonFogGlow', 'sunVisibility'] as const;
 const NON_NEGATIVE_SLOTS = ['fogDensity', 'heightFogDensity', 'hemisphereIntensity', 'keyIntensity'] as const;
 
 /** Throws if the keys are out of order or hold values the renderer cannot use. */
@@ -184,6 +191,7 @@ export interface TimeOfDayState {
   keyDirection: Vector3;
   moonDirection: Vector3;
   moonVisibility: number;
+  moonFogGlow: number;
   sunDirection: Vector3;
   sunVisibility: number;
 }
@@ -205,6 +213,7 @@ export function createTimeOfDayState(): TimeOfDayState {
     keyDirection: new Vector3(),
     moonDirection: new Vector3(),
     moonVisibility: 0,
+    moonFogGlow: 0,
     sunDirection: new Vector3(),
     sunVisibility: 0,
   };
@@ -264,6 +273,7 @@ export class TimeOfDayCurve {
     mixColor(out.keyColor, a.keyColor, b.keyColor, f);
     out.keyIntensity = lerp(a.keyIntensity, b.keyIntensity, f);
     out.moonVisibility = lerp(a.moonVisibility, b.moonVisibility, f);
+    out.moonFogGlow = lerp(a.moonFogGlow, b.moonFogGlow, f);
     out.sunVisibility = lerp(a.sunVisibility, b.sunVisibility, f);
     skyDirection(lerp(a.moonElevationDeg, b.moonElevationDeg, f), this.moonAzimuthDeg, out.moonDirection);
     skyDirection(lerp(a.sunElevationDeg, b.sunElevationDeg, f), this.sunAzimuthDeg, out.sunDirection);
@@ -284,6 +294,8 @@ export interface TimeOfDayTargets {
   shadowArea: Box3;
   /** Height fog density uniform (toonMaterials.ts HEIGHT_FOG_UNIFORMS.hlkHeightFogDensity). Optional. */
   heightFogDensity?: { value: number };
+  /** Moonlit mist uniforms (toonMaterials.ts FOG_GLOW_UNIFORMS). Optional. */
+  fogGlow?: { hlkFogGlowDirection: { value: Vector3 }; hlkFogGlowStrength: { value: number } };
 }
 
 export interface TimeOfDayOptions {
@@ -337,12 +349,18 @@ export class TimeOfDay {
     u.cloudHighColor.value.copy(s.cloudHigh);
     u.moonDirection.value.copy(s.moonDirection);
     u.moonVisibility.value = s.moonVisibility;
+    u.moonFogGlow.value = s.moonFogGlow;
     u.sunDirection.value.copy(s.sunDirection);
     u.sunVisibility.value = s.sunVisibility;
 
     fog.color.copy(s.fogColor);
     fog.density = s.fogDensity;
     if (this.targets.heightFogDensity) this.targets.heightFogDensity.value = s.heightFogDensity;
+    const { fogGlow } = this.targets;
+    if (fogGlow) {
+      fogGlow.hlkFogGlowDirection.value.copy(s.moonDirection);
+      fogGlow.hlkFogGlowStrength.value = s.moonFogGlow;
+    }
 
     hemisphere.color.copy(s.hemisphereSky);
     hemisphere.groundColor.copy(s.hemisphereGround);

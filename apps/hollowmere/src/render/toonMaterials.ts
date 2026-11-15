@@ -21,6 +21,7 @@ import {
 } from './atlasRemap';
 import { LIGHT_POOL_PARS_GLSL, LIGHT_POOL_UNIFORMS } from './lightPools';
 import { nearestToken, paletteColor, type PaletteToken } from './palette';
+import { DEFAULT_SKY_SETTINGS, MOON_FOG_GLOW_POWER, skyDirection } from './skySettings';
 
 /**
  * Brightness of the three ramp steps: shadow, mid, light (0 to 255, linear light).
@@ -121,8 +122,25 @@ export const HEIGHT_FOG_UNIFORMS = {
   hlkHeightFogFalloff: { value: 2.5 },
 };
 
+/**
+ * Moonlit mist (design.md, Fog): looking toward the moon, the fog color leans
+ * toward `FOG_GLOW_TOKEN`, so the street end glows pale teal under the moon while
+ * the fog everywhere else stays dusk-teal. Same falloff as the sky horizon
+ * (skySettings.ts MOON_FOG_GLOW_POWER). `TimeOfDay` sets the direction and strength.
+ */
+export const FOG_GLOW_TOKEN: PaletteToken = 'mist';
+
+export const FOG_GLOW_UNIFORMS = {
+  hlkFogGlowColor: { value: paletteColor(FOG_GLOW_TOKEN) },
+  /** Unit vector toward the moon. */
+  hlkFogGlowDirection: { value: skyDirection(DEFAULT_SKY_SETTINGS.moonElevationDeg, DEFAULT_SKY_SETTINGS.moonAzimuthDeg) },
+  /** 0 = plain fog color, 1 = full glow color straight at the moon. */
+  hlkFogGlowStrength: { value: DEFAULT_SKY_SETTINGS.moonFogGlow },
+  hlkFogGlowPower: { value: MOON_FOG_GLOW_POWER },
+};
+
 const FOG_PARS_VERTEX_GLSL =
-  '#include <fog_pars_vertex>\nvarying float vHlkWorldY;\n#ifdef HLK_LIGHT_POOLS\nvarying vec2 vHlkWorldXZ;\n#endif';
+  '#include <fog_pars_vertex>\nvarying float vHlkWorldY;\nvarying vec3 vHlkWorldPos;\n#ifdef HLK_LIGHT_POOLS\nvarying vec2 vHlkWorldXZ;\n#endif';
 const FOG_VERTEX_GLSL = /* glsl */ `#include <fog_vertex>
 {
   vec4 hlkWorld = vec4( transformed, 1.0 );
@@ -131,15 +149,21 @@ const FOG_VERTEX_GLSL = /* glsl */ `#include <fog_vertex>
   #endif
   hlkWorld = modelMatrix * hlkWorld;
   vHlkWorldY = hlkWorld.y;
+  vHlkWorldPos = hlkWorld.xyz;
   #ifdef HLK_LIGHT_POOLS
   vHlkWorldXZ = hlkWorld.xz;
   #endif
 }`;
 const FOG_PARS_FRAGMENT_GLSL = /* glsl */ `#include <fog_pars_fragment>
 varying float vHlkWorldY;
+varying vec3 vHlkWorldPos;
 uniform float hlkHeightFogDensity;
 uniform float hlkHeightFogBase;
-uniform float hlkHeightFogFalloff;`;
+uniform float hlkHeightFogFalloff;
+uniform vec3 hlkFogGlowColor;
+uniform vec3 hlkFogGlowDirection;
+uniform float hlkFogGlowStrength;
+uniform float hlkFogGlowPower;`;
 
 /** three's fog_fragment plus the height layer. Both fogs combine like two filters in a row. */
 export const HEIGHT_FOG_FRAGMENT_GLSL = /* glsl */ `
@@ -152,7 +176,9 @@ export const HEIGHT_FOG_FRAGMENT_GLSL = /* glsl */ `
   float hlkHeight = exp( - max( vHlkWorldY - hlkHeightFogBase, 0.0 ) / hlkHeightFogFalloff );
   float hlkHeightFog = 1.0 - exp( - hlkHeightFogDensity * hlkHeight * vFogDepth );
   fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - hlkHeightFog );
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+  vec3 hlkViewDir = normalize( vHlkWorldPos - cameraPosition );
+  float hlkFogGlow = hlkFogGlowStrength * pow( max( dot( hlkViewDir, hlkFogGlowDirection ), 0.0 ), hlkFogGlowPower );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, hlkFogGlowColor, hlkFogGlow ), fogFactor );
 #endif`;
 
 /** CPU copy of the combined fog factor (distance FogExp2 plus height fog), for tests and tuning. */
@@ -169,7 +195,7 @@ export function fogFactorAt(
 }
 
 /** Bumped whenever the shader patch changes, so three never reuses an old program. */
-export const TOON_PROGRAM_CACHE_KEY = 'hlk-toon-hard-hemi-shadow-band-remap-height-fog-light-pools';
+export const TOON_PROGRAM_CACHE_KEY = 'hlk-toon-hard-hemi-shadow-band-remap-height-fog-moon-glow-light-pools';
 
 /** The parts of three's shader object the patch touches. */
 export interface ToonShader {
@@ -207,6 +233,10 @@ export function patchToonShader(shader: ToonShader, remap: AtlasRemapUniforms | 
   shader.uniforms['hlkHeightFogDensity'] = HEIGHT_FOG_UNIFORMS.hlkHeightFogDensity;
   shader.uniforms['hlkHeightFogBase'] = HEIGHT_FOG_UNIFORMS.hlkHeightFogBase;
   shader.uniforms['hlkHeightFogFalloff'] = HEIGHT_FOG_UNIFORMS.hlkHeightFogFalloff;
+  shader.uniforms['hlkFogGlowColor'] = FOG_GLOW_UNIFORMS.hlkFogGlowColor;
+  shader.uniforms['hlkFogGlowDirection'] = FOG_GLOW_UNIFORMS.hlkFogGlowDirection;
+  shader.uniforms['hlkFogGlowStrength'] = FOG_GLOW_UNIFORMS.hlkFogGlowStrength;
+  shader.uniforms['hlkFogGlowPower'] = FOG_GLOW_UNIFORMS.hlkFogGlowPower;
   shader.uniforms['hlkPools'] = LIGHT_POOL_UNIFORMS.hlkPools;
   shader.uniforms['hlkPoolCount'] = LIGHT_POOL_UNIFORMS.hlkPoolCount;
   shader.uniforms['hlkPoolColor'] = LIGHT_POOL_UNIFORMS.hlkPoolColor;

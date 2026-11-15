@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { BackSide, Color, Group, PerspectiveCamera, SRGBColorSpace, Vector3 } from 'three';
 import { paletteColor } from './palette';
 import { SKY_RENDER_ORDER, Sky } from './Sky';
-import { DEFAULT_SKY_SETTINGS, createSkyUniforms, skyDirection, type SkySettings } from './skySettings';
+import {
+  DEFAULT_SKY_SETTINGS,
+  MOON_FOG_GLOW_POWER,
+  createSkyUniforms,
+  skyDirection,
+  type SkySettings,
+} from './skySettings';
 
 const COLOR_UNIFORMS = [
   'zenithColor',
@@ -10,6 +16,7 @@ const COLOR_UNIFORMS = [
   'cloudLowColor',
   'cloudHighColor',
   'moonColor',
+  'craterColor',
   'haloColor',
   'sunColor',
   'sunGlowColor',
@@ -49,6 +56,7 @@ describe('createSkyUniforms', () => {
     expect(uniforms.cloudLowColor.value.equals(paletteColor(colors.cloudLow))).toBe(true);
     expect(uniforms.cloudHighColor.value.equals(paletteColor(colors.cloudHigh))).toBe(true);
     expect(uniforms.moonColor.value.equals(paletteColor(colors.moon))).toBe(true);
+    expect(uniforms.craterColor.value.equals(paletteColor(colors.crater))).toBe(true);
     expect(uniforms.haloColor.value.equals(paletteColor(colors.halo))).toBe(true);
     expect(uniforms.sunColor.value.equals(paletteColor(colors.sun))).toBe(true);
     expect(uniforms.sunGlowColor.value.equals(paletteColor(colors.sunGlow))).toBe(true);
@@ -96,6 +104,25 @@ describe('createSkyUniforms', () => {
     expect(() => createSkyUniforms(withSettings({ sunVisibility: 2 }))).toThrow(/sunVisibility/);
     expect(() => createSkyUniforms(withSettings({ discBrightness: 0 }))).toThrow(/disc brightness/);
     expect(() => createSkyUniforms(withSettings({ farFraction: 1 }))).toThrow(/far fraction/);
+    expect(() => createSkyUniforms(withSettings({ craterStrength: -0.1 }))).toThrow(/craterStrength/);
+    expect(() => createSkyUniforms(withSettings({ moonFogGlow: 1.5 }))).toThrow(/moonFogGlow/);
+    expect(() => createSkyUniforms(withSettings({ cloudOpacity: [0.5, 1.2] }))).toThrow(/cloud opacity/);
+    expect(() => createSkyUniforms(withSettings({ cloudSoftness: 0.5 }))).toThrow(/cloud softness/);
+    expect(() => createSkyUniforms(withSettings({ horizonSoftness: -1 }))).toThrow(/horizon softness/);
+  });
+
+  it('paints a cratered moon with a soft halo, soft see through clouds and moonlit mist', () => {
+    const s = DEFAULT_SKY_SETTINGS;
+    // Craters are painted without the disc brightness, so they read darker than the disc.
+    expect(s.craterStrength).toBeGreaterThan(0);
+    expect(s.discBrightness).toBeGreaterThan(1);
+    expect(s.haloStrength).toBeGreaterThan(0.5);
+    // Soft edges on clouds and the horizon, and clouds never fully opaque.
+    expect(s.cloudSoftness).toBeGreaterThan(0.05);
+    expect(s.horizonSoftness).toBeGreaterThan(0.05);
+    for (const opacity of s.cloudOpacity) expect(opacity).toBeLessThan(1);
+    expect(s.moonFogGlow).toBeGreaterThan(0);
+    expect(uniforms.moonFogGlowPower.value).toBe(MOON_FOG_GLOW_POWER);
   });
 });
 

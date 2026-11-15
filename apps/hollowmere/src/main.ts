@@ -22,7 +22,7 @@ import { paletteColor } from './render/palette';
 import { Renderer } from './render/Renderer';
 import { Sky } from './render/Sky';
 import { NIGHT, TIME_OF_DAY_SCRUB_RATE, TimeOfDay } from './render/timeOfDay';
-import { HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
+import { FOG_GLOW_UNIFORMS, HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
 import { Debug } from './ui/Debug';
 import { Hud } from './ui/Hud';
 
@@ -115,7 +115,15 @@ overlay.add(embers);
 const shadowArea = level.bounds.clone();
 
 const timeOfDay = new TimeOfDay(
-  { sky, fog, hemisphere, keyLight, shadowArea, heightFogDensity: HEIGHT_FOG_UNIFORMS.hlkHeightFogDensity },
+  {
+    sky,
+    fog,
+    hemisphere,
+    keyLight,
+    shadowArea,
+    heightFogDensity: HEIGHT_FOG_UNIFORMS.hlkHeightFogDensity,
+    fogGlow: FOG_GLOW_UNIFORMS,
+  },
   NIGHT,
 );
 
