@@ -95,3 +95,17 @@
   - [ ] 12.7 Remove the stone cross in the foreground
     - The stone cross at the right foreground is not in `street.jpg`. Remove it from the street layout, or move it out of the first-person view.
     - _Requirements: 4_
+
+  - [ ] 12.8 Skeleton stays bone colored under lantern light
+    - The skeleton's bones keep the `bone` color when it stands in a lantern pool. Currently the lantern light tints them orange.
+    - Warm `candle` and `pumpkin` light shows only as a thin rim on the edges facing the lantern.
+    - _Requirements: 2, 5_
+
+  - [ ] 12.9 Lantern flames inside the glass
+    - Each lantern's flame sprite sits inside the lantern glass. Currently the flames float above the lantern roof.
+    - _Requirements: 3_
+
+  - [ ] 12.10 Less orange wash on the left walls
+    - Reduce the flat orange wash on the left building walls, so the walls stay cool blue (`stone-blue`, `night-navy`) and the warm light reads as distinct pools around each lantern.
+    - Check together with 12.1 (tan wash on the left walls) and 12.6 (wall-bracket lanterns).
+    - _Requirements: 2, 3_
