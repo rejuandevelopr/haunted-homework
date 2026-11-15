@@ -59,7 +59,7 @@ export const DEFAULT_LIGHT_POOLS: Readonly<LightPoolSettings> = {
   innerStrength: 3.6,
   outerStrength: 1.6,
   innerShare: 0.5,
-  // A street lantern at 2.45 m throws a pool about 2.9 m across its outer ring.
+  // A wall lantern's flame at about 2.15 m throws a pool about 2.6 m in outer radius.
   radiusPerHeight: 1.2,
   minRadius: 1.1,
   maxRadius: 3.2,

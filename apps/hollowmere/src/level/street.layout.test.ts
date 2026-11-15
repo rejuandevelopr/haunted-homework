@@ -7,6 +7,7 @@ import { getKitEntry, type KitKey } from './kitRegistry';
 import { facadeDetails } from './facadeDetails';
 import { entryFootprint, entryMatrix, findEmptyFloor, groupByKit, parseLayout, type PlacedEntry } from './layout';
 import { layoutBounds, lightAnchors } from './SceneBuilder';
+import { WALL_LANTERN_KIT, bracketWall } from './wallLanterns';
 import {
   CURB_TOP,
   FACADE_KITS,
@@ -44,19 +45,26 @@ describe('street layout', () => {
     expect(findEmptyFloor(entries, floor, { size: 4 })).toBeNull();
   });
 
-  it('keeps the floor rule without counting the lamp post arms', () => {
-    const withoutPosts = entries.filter((e) => e.kit !== 'lamp_post');
-    expect(findEmptyFloor(withoutPosts, floor, { size: 4 })).toBeNull();
+  it('hangs its lanterns on the house walls: no lamp posts stand in the street', () => {
+    expect(ofKits('lamp_post')).toHaveLength(0);
+    const lanterns = ofKits(WALL_LANTERN_KIT);
+    expect(lanterns.length).toBeGreaterThanOrEqual(4);
+    for (const lantern of lanterns) {
+      const found = bracketWall(lantern, entries);
+      expect(found, `lantern at z ${lantern.pos[2]}`).not.toBeNull();
+      expect(found!.wall.pos[1]).toBeLessThan(0.5);
+      // Above the sidewalk, outside the curb.
+      expect(Math.abs(lantern.pos[0])).toBeGreaterThan(STREET.curb);
+    }
   });
 
-  it('puts a lamp post every 8 to 12 m and a light pool within 6 m of every step', () => {
-    const posts = ofKits('lamp_post')
-      .map((e) => e.pos[2])
-      .sort((a, b) => b - a);
-    for (let i = 1; i < posts.length; i += 1) {
-      const gap = posts[i - 1]! - posts[i]!;
+  it('puts a wall lantern every 8 to 12 m, alternating sides, and a light pool within 6 m of every step', () => {
+    const lanterns = [...ofKits(WALL_LANTERN_KIT)].sort((a, b) => b.pos[2] - a.pos[2]);
+    for (let i = 1; i < lanterns.length; i += 1) {
+      const gap = lanterns[i - 1]!.pos[2] - lanterns[i]!.pos[2];
       expect(gap).toBeGreaterThanOrEqual(8);
       expect(gap).toBeLessThanOrEqual(12);
+      expect(Math.sign(lanterns[i]!.pos[0])).toBe(-Math.sign(lanterns[i - 1]!.pos[0]));
     }
     const pools = lightAnchors(entries).map((p) => p.z);
     for (let z = STREET.endZ; z <= STREET.startZ; z += 0.5) {
@@ -113,16 +121,15 @@ describe('street layout', () => {
     const pumpkins = ofKits('pumpkin', 'pumpkin_jack', 'pumpkin_small');
     const doors = ofKits('wall_timber_door').filter((e) => e.pos[1] === 0 && inStreet(e.pos[2]));
     expect(doors.length).toBeGreaterThan(8);
-    const posts = ofKits('lamp_post');
     for (const door of doors) {
       const sameSide = (e: PlacedEntry): boolean => Math.sign(e.pos[0]) === Math.sign(door.pos[0]);
       const near = pumpkins.filter((p) => Math.abs(p.pos[2] - door.pos[2]) < 1.8 && sameSide(p));
       expect(near.some((p) => p.kit === 'pumpkin_jack'), `door at z ${door.pos[2]}`).toBe(true);
-      // A lamp post beside the steps leaves room for the jack o' lantern only.
-      const postBeside = posts.some((p) => sameSide(p) && Math.abs(p.pos[2] - door.pos[2]) < 2);
-      if (!postBeside) expect(near.length, `door at z ${door.pos[2]}`).toBeGreaterThanOrEqual(2);
+      // The wall lanterns hang overhead, so every door has room for both pumpkins.
+      expect(near.length, `door at z ${door.pos[2]}`).toBeGreaterThanOrEqual(2);
     }
   });
+
 
   it('has fences and a few graves near the start', () => {
     const nearStart = (e: PlacedEntry): boolean => e.pos[2] >= STREET.startZ - 8;

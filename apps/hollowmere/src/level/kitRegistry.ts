@@ -109,7 +109,10 @@ export const KIT_REGISTRY = {
   // Lanterns and candles
   lantern_wall: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/lantern.glb', category: 'light', remap: 'lantern' },
   lantern: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/lantern_standing.glb', category: 'light', remap: 'lantern' },
-  lantern_hanging: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/lantern_hanging.glb', category: 'light', remap: 'lantern' },
+  // KayKit hanging lantern on an iron wall bracket: the bracket is built in code from
+  // every entry of this kit and reaches back along the entry's model -X to the wall
+  // (level/wallLanterns.ts).
+  lantern_bracket: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/lantern_hanging.glb', category: 'light', remap: 'lantern' },
   lamp_post: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/post_lantern.glb', category: 'light', remap: 'lantern' },
   candle_cluster: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/candle_triple.glb', category: 'light', remap: 'candle' },
 

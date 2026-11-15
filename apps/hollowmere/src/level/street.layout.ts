@@ -2,7 +2,8 @@ import type { CobbleStreet } from './cobbles';
 import { doorstepDressing } from './doorstepDressing';
 import { KIT_BOUNDS } from './kitBounds';
 import type { KitKey } from './kitRegistry';
-import { parseLayout, type LayoutBounds, type LayoutEntry, type Vec3 } from './layout';
+import { parseLayout, type LayoutBounds, type LayoutEntry, type PlacedEntry, type Vec3 } from './layout';
+import { wallLanternAt } from './wallLanterns';
 
 /**
  * Hollowmere Lane look test street (docs/concept/street.jpg).
@@ -438,19 +439,24 @@ function graveyardEntries(): LayoutEntry[] {
 }
 
 // ---------------------------------------------------------------------------
-// Street props: lanterns every 10 m, curb clutter (doorstep pumpkins: see DOORSTEP_PUMPKINS)
+// Street props: wall lanterns every 8 to 10 m (see WALL_LANTERNS), curb clutter
+// (doorstep pumpkins: see DOORSTEP_PUMPKINS)
 // ---------------------------------------------------------------------------
 
-/** Distance from the road edge to a lamp post's pole center, in meters. */
-const LAMP_POST_FROM_CURB = 0.6;
-
-/** Lamp posts alternate sides every 10 m. The arm (model +Z) reaches over the street. */
-const LAMP_POSTS: readonly [Side, number][] = [
-  [1, 17],
-  [-1, 7],
-  [1, -3],
-  [-1, -13],
-  [1, -23],
+/**
+ * Wall bracket lanterns (wallLanterns.ts), alternating sides 8 to 11 m apart, so a
+ * light pool falls every 8 to 12 m (art-style.md); the graveyard candles light the
+ * start. Each hangs 1 m beside a ground floor door, on the plaster between the
+ * doorway and the house's corner post, at the height of the door's head: [side, z].
+ * The first one hangs 4.5 m ahead of the spawn, so it frames the right of the view
+ * like in docs/concept/street.jpg. The last one glows in the fog past the street end.
+ */
+const WALL_LANTERNS: readonly [Side, number][] = [
+  [1, 13.5],
+  [-1, 3.5],
+  [1, -6.5],
+  [-1, -14.5],
+  [1, -25.5],
 ];
 
 /**
@@ -511,17 +517,10 @@ function halfWidthX(kit: KitKey, scale: number, rotY: number): number {
 export const CURB_CLUTTER_INNER = 1.85;
 
 function streetProps(): LayoutEntry[] {
-  const out: LayoutEntry[] = [];
-  for (const [side, z] of LAMP_POSTS) {
-    // Model +Z is the arm. Ry(-90 degrees) points it to -X (from the right side to the center).
-    // On the sidewalk, clear of the curb stones (the pole is 0.22 m in radius).
-    out.push(entry('lamp_post', side * (STREET.curb + LAMP_POST_FROM_CURB), SIDEWALK_TOP, z, -side * (Math.PI / 2)));
-  }
-  out.push(...curbClutter(1), ...curbClutter(-1));
-  return out;
+  return [...curbClutter(1), ...curbClutter(-1)];
 }
 
-/** Everything but the doorstep pumpkins, which are derived from its doors. */
+/** Everything but the wall lanterns and the doorstep pumpkins, which are derived from its walls and doors. */
 const BASE_LAYOUT: readonly LayoutEntry[] = [
   ...groundEntries(),
   ...RIGHT_HOUSES.flatMap(houseEntries),
@@ -531,15 +530,22 @@ const BASE_LAYOUT: readonly LayoutEntry[] = [
   ...streetProps(),
 ];
 
+const placed = (e: PlacedEntry): LayoutEntry => entry(e.kit, e.pos[0], e.pos[1], e.pos[2], e.rotY, e.scale);
+
+const BASE_PLACED = parseLayout(BASE_LAYOUT, STREET_LAYOUT_BOUNDS);
+
+/** The wall lanterns, hung on the ground floor walls at `WALL_LANTERNS`. Their brackets are built from them (wallLanterns.ts). */
+const LANTERNS: readonly LayoutEntry[] = WALL_LANTERNS.map(([side, z]) => placed(wallLanternAt(BASE_PLACED, side, z)));
+
 /**
  * Doorstep pumpkins (doorstepDressing.ts): a glowing jack o' lantern beside every
  * street door's steps, a plain pumpkin on the other side. The jack o' lanterns turn
  * half way toward the spawn, so their carved faces read down the street.
  */
-const DOORSTEP_PUMPKINS: readonly LayoutEntry[] = doorstepDressing(parseLayout(BASE_LAYOUT, STREET_LAYOUT_BOUNDS), {
-  groundY,
-  faceToward: [SPAWN[0], SPAWN[2]],
-}).map((placed) => entry(placed.kit, placed.pos[0], placed.pos[1], placed.pos[2], placed.rotY, placed.scale));
+const DOORSTEP_PUMPKINS: readonly LayoutEntry[] = doorstepDressing(
+  [...BASE_PLACED, ...parseLayout(LANTERNS, STREET_LAYOUT_BOUNDS)],
+  { groundY, faceToward: [SPAWN[0], SPAWN[2]] },
+).map(placed);
 
 /** The street, as plain layout entries. Validate with `parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS)`. */
-export const STREET_LAYOUT: readonly LayoutEntry[] = [...BASE_LAYOUT, ...DOORSTEP_PUMPKINS];
+export const STREET_LAYOUT: readonly LayoutEntry[] = [...BASE_LAYOUT, ...LANTERNS, ...DOORSTEP_PUMPKINS];

@@ -31,6 +31,7 @@ import { FACADE_DETAIL_TOKENS, LIGHT_POOL_FACADE_DETAILS, facadeDetails, type Fa
 import { KIT_BOUNDS } from './kitBounds';
 import { getKitEntry, type KitKey } from './kitRegistry';
 import { entryMatrix, groupByKit, type PlacedEntry, type Vec3 } from './layout';
+import { BRACKET_TOKEN, WALL_LANTERN_FLAME_Y, WALL_LANTERN_LIGHT, wallBrackets } from './wallLanterns';
 import { WINDOW_GLOW, createWindowGlowTexture, windowCandles, windowPaneMatrices, type SillCandle } from './windows';
 
 /**
@@ -40,7 +41,8 @@ import { WINDOW_GLOW, createWindowGlowTexture, windowCandles, windowPaneMatrices
 export const LIGHT_ANCHORS: Partial<Readonly<Record<KitKey, Vec3>>> = {
   lamp_post: [0, 2.45, 1.1],
   lantern: [0, 0.5, 0],
-  lantern_hanging: [0, -0.75, 0],
+  // Inside the glass, so the point light, the pool and the embers start at the flame.
+  lantern_bracket: [0, WALL_LANTERN_FLAME_Y, 0],
   lantern_wall: [0, 1.35, 0],
   candle_cluster: [0, 0.7, 0],
 };
@@ -186,6 +188,26 @@ export function buildFacadeDetails(entries: readonly PlacedEntry[]): InstancedMe
 }
 
 /**
+ * Iron wall brackets of the wall lanterns (wallLanterns.ts): every plate, arm, brace
+ * and knob in one instanced unit box mesh, in `BRACKET_TOKEN`. Empty when the layout
+ * has no wall lantern.
+ */
+export function buildWallBrackets(entries: readonly PlacedEntry[]): InstancedMesh[] {
+  const parts = wallBrackets(entries);
+  if (parts.length === 0) return [];
+  const material = getToonMaterial(new MeshStandardMaterial({ color: paletteHex(BRACKET_TOKEN) }));
+  const mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), material, parts.length);
+  mesh.name = 'wall-bracket';
+  parts.forEach((part, index) => mesh.setMatrixAt(index, part.matrix));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingBox();
+  mesh.computeBoundingSphere();
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return [mesh];
+}
+
+/**
  * Cobblestones, curb stones and the dark gap floor under them (cobbles.ts): one
  * instanced mesh per stone kind with a material per face group, plus the gap floor.
  * All are ground materials lit by the lantern pools. Flat on the ground, so they
@@ -237,6 +259,8 @@ export interface BuiltLevel {
   readonly bounds: Box3;
   /** World positions of the flames of every light entry, in layout order. */
   readonly lightAnchors: readonly Vector3[];
+  /** World positions of the point lights of every light entry, in layout order (`pointLightPositions`). */
+  readonly pointLights: readonly Vector3[];
   /** Small ground pools of the glowing props (jack o' lanterns), in layout order. */
   readonly glowPools: readonly GlowPool[];
   /** Number of instanced meshes, one draw call each per scene pass. */
@@ -268,6 +292,36 @@ export function lightAnchors(entries: readonly PlacedEntry[]): Vector3[] {
     const offset = LIGHT_ANCHORS[entry.kit];
     if (!offset) continue;
     anchors.push(new Vector3(offset[0], offset[1], offset[2]).applyMatrix4(entryMatrix(entry, _matrix)));
+  }
+  return anchors;
+}
+
+/**
+ * Where a light entry's point light sits from its flame, in meters: `out` level along
+ * the entry's model +X (away from the wall), `down` lower. Kits without an entry
+ * light from the flame.
+ */
+export const POINT_LIGHT_OFFSETS: Partial<Readonly<Record<KitKey, { readonly out: number; readonly down: number }>>> = {
+  lantern_bracket: WALL_LANTERN_LIGHT,
+};
+
+/**
+ * World positions of every light entry's point light (render/lanternLights.ts), in
+ * the same order as `lightAnchors`: the flame, moved out from the wall for wall
+ * lanterns (`POINT_LIGHT_OFFSETS`).
+ */
+export function pointLightPositions(entries: readonly PlacedEntry[]): Vector3[] {
+  const anchors = lightAnchors(entries);
+  let i = 0;
+  for (const entry of entries) {
+    if (!LIGHT_ANCHORS[entry.kit]) continue;
+    const offset = POINT_LIGHT_OFFSETS[entry.kit];
+    if (offset) {
+      anchors[i]!.x += Math.cos(entry.rotY) * offset.out;
+      anchors[i]!.y -= offset.down;
+      anchors[i]!.z -= Math.sin(entry.rotY) * offset.out;
+    }
+    i += 1;
   }
   return anchors;
 }
@@ -330,9 +384,22 @@ export async function buildLevel(
     }
   });
   const stones = options.cobbles ? buildStreetStones(options.cobbles) : [];
-  for (const mesh of [...buildWindowPanes(entries), ...buildWindowCandles(entries), ...buildFacadeDetails(entries), ...stones]) {
+  for (const mesh of [
+    ...buildWindowPanes(entries),
+    ...buildWindowCandles(entries),
+    ...buildFacadeDetails(entries),
+    ...buildWallBrackets(entries),
+    ...stones,
+  ]) {
     root.add(mesh);
     meshCount += 1;
   }
-  return { root, bounds: layoutBounds(entries), lightAnchors: lightAnchors(entries), glowPools: glowPools(entries), meshCount };
+  return {
+    root,
+    bounds: layoutBounds(entries),
+    lightAnchors: lightAnchors(entries),
+    pointLights: pointLightPositions(entries),
+    glowPools: glowPools(entries),
+    meshCount,
+  };
 }

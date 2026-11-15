@@ -42,7 +42,7 @@ export interface EnemyPreviewOptions {
 
 /**
  * The look test skeleton: in the middle of the street, 10 m in front of the spawn,
- * inside the warm pool of the lamp post at z 7, turned a little to show its
+ * between the wall lanterns at z 13.5 and z 3.5, turned a little to show its
  * silhouette in three quarter view.
  */
 export const SKELETON_PREVIEW: EnemyPreviewOptions = {

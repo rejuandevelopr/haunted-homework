@@ -28,7 +28,7 @@ export const KIT_BOUNDS: Readonly<Record<KitKey, KitBounds>> = {
   cobble_curb: { min: [-0.5, 0, -0.5], max: [0.5, 0.05, 0.5] },
   lantern_wall: { min: [-0.108, 0, -0.112], max: [0.108, 1.556, 0.112] },
   lantern: { min: [-0.32, 0, -0.32], max: [0.32, 0.925, 0.32] },
-  lantern_hanging: { min: [-0.32, -1.309, -0.32], max: [0.32, 0.1, 0.32] },
+  lantern_bracket: { min: [-0.32, -1.309, -0.32], max: [0.32, 0.1, 0.32] },
   lamp_post: { min: [-0.32, 0, -0.216], max: [0.32, 3.3, 1.35] },
   candle_cluster: { min: [-0.15, 0, -0.144], max: [0.301, 0.786, 0.207] },
   pumpkin: { min: [-0.501, -0.003, -0.501], max: [0.501, 0.697, 0.501] },
