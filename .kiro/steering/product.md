@@ -2,10 +2,16 @@
 inclusion: always
 ---
 
-# Product: Haunted Lesson Kit + Hollowmere + The Séance Tutor
+# Product: Haunted Homework (Hollowmere + The Séance Tutor)
+
+## Naming
+- **Haunted Homework** is the product name (formerly "Haunted Lesson Kit"). It covers the kit, the Lesson Studio and both games.
+- **Hollowmere** is the cursed town and the name of the 3D game set in it. Hollowmere Lane is its level. Hollowmere is not the product name.
+- **The Séance Tutor** keeps its name.
+- Folders, package names (`@hlk/kit`) and file paths keep their original names. Only user facing text and docs use the new product name.
 
 ## One line
-An open source skeleton for building spooky learning games, proven by two very different apps built on it: Hollowmere (a cel shaded 3D FPS where you shoot the ghost holding the right answer) and The Séance Tutor (a 2D Ouija board tutor).
+Haunted Homework is an open source skeleton for building spooky learning games, proven by two very different apps built on it: Hollowmere (a cel shaded 3D FPS where you shoot the ghost holding the right answer) and The Séance Tutor (a 2D Ouija board tutor).
 
 ## Hackathon context
 - Kiroween 2026, category: **Skeleton Crew**

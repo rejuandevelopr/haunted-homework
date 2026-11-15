@@ -2,7 +2,7 @@
 inclusion: manual
 ---
 
-# Build Plan (Nov 14 to Dec 4, about 5 hours per day)
+# Build Plan: Haunted Homework (Nov 14 to Dec 4, about 5 hours per day)
 
 Submission deadline: Dec 4, 2026, 2:00 PM PT (Dec 5, 4:00 AM Bangladesh time). Aim to submit on Dec 3.
 

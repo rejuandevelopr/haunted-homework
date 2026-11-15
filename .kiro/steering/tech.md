@@ -2,7 +2,9 @@
 inclusion: always
 ---
 
-# Tech Stack and Code Rules
+# Tech Stack and Code Rules: Haunted Homework
+
+The product is called Haunted Homework. Folders, package names (`@hlk/kit`, `hollowmere-game`) and file paths keep their original names.
 
 ## Monorepo (npm workspaces)
 ```

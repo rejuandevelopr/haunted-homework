@@ -1,6 +1,6 @@
 # Kiro build diary
 
-Build diary for the Kiroween 2026 write-up (category: Skeleton Crew). Project: Haunted Lesson Kit, with Hollowmere (3D FPS) and The Séance Tutor (2D Ouija tutor) built on it.
+Build diary for the Kiroween 2026 write-up (category: Skeleton Crew). Project: Haunted Homework (called Haunted Lesson Kit until Nov 16, 2026), with Hollowmere (3D FPS) and The Séance Tutor (2D Ouija tutor) built on it. Entries written before the rename keep the old name where they quote it.
 
 How to read it: entries are in commit order. The first batch (up to Nov 14) was backfilled on Nov 14, 2026 from `git log`, `.kiro/specs/*/tasks.md`, `tasks.meta.json` and the code. Write new entries as you go, newest last.
 
@@ -115,6 +115,12 @@ Conventions:
   - The page logged one console error, a 404 for `/favicon.ico`. The Definition of done says no console errors, so a pumpkin `favicon.svg` was added next to `apps/hollowmere/index.html` and linked from it. A first attempt put it in `apps/hollowmere/public/`, where Vite ignored it, because `vite.config.ts` sets `publicDir` to the shared `/assets` folder. The console still looked clean, but only because the browser quietly ignored the HTML fallback served for `/favicon.svg`. The fix was found by fetching the icon URL in the browser and checking its content type (now `image/svg+xml`). Lesson: a clean console does not prove the file is served.
   - The spec for task 6 describes doorstep pumpkins and a lamp every 10 m, but the screenshot showed small unlit pumpkins and gallows lamps. A passing layout test does not prove the look, which is the reason for a screenshot review.
   - Playwright MCP wrote its logs and snapshots to `.playwright-mcp/` in the repo root. That folder is now in `.gitignore`.
+- **Credits:** not recorded.
+
+### 2026-11-16 · Rename: Haunted Lesson Kit becomes Haunted Homework
+- **Built:** The product name changed from "Haunted Lesson Kit" to "Haunted Homework". Hollowmere stays as the town and the 3D game. The Séance Tutor is unchanged. Updated `product.md` (new Naming section, title and one line), `game-design.md`, `art-style.md`, `tech.md` and `plan.md` (headings and intro lines), and the page title in `apps/hollowmere/index.html` (now "Haunted Homework: Hollowmere"). The Title screen spec in `game-design.md` now says logo "HAUNTED HOMEWORK" and subtitle "Tonight in Hollowmere: Fractions". The `title.jpg` row in `art-style.md` has the same tag text and a note that the concept image still shows the old logo. There was no README, so a short one was created with the new name.
+- **Kiro feature:** Steering. All four `inclusion: always` files carry the name, so later specs and sessions pick it up without extra prompting. The Naming section in `product.md` records what changed and what did not.
+- **Problems and fixes:** By request, folders, package names and file paths were not renamed. That leaves the old name in places that are not user facing: the root `package.json` name (`haunted-lesson-kit`), `@hlk/kit` and the `hlk` shader uniform prefix. Those can change later in a separate commit if wanted. The `dist/` build of Hollowmere still has the old page title until the next build. The "Hollowmere Studio © 2026" footer in the studio concept images is listed as placeholder text in `art-style.md`, so it was left alone. The working tree held many untracked asset files, so only the files for this change were staged.
 - **Credits:** not recorded.
 
 ## Write-up notes

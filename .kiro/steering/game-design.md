@@ -2,9 +2,9 @@
 inclusion: always
 ---
 
-# Game Design Document
+# Game Design Document: Haunted Homework
 
-How every part of the product works, screen by screen. Specs must follow this document. If a spec needs to change something here, ask first.
+How every part of the product works, screen by screen. The product is called Haunted Homework. Hollowmere is the town and the name of the 3D game. Specs must follow this document. If a spec needs to change something here, ask first.
 
 ## 1. The big picture
 
@@ -51,7 +51,7 @@ The front door. Also the landing page judges see first.
 You are the night watch of Hollowmere, a cursed town where ghosts feed on wrong answers. Each correct answer frees a ghost and relights the town.
 
 ### Screens
-1. **Title**: haunted street fly through, logo, "Play", "Settings", pack title shown ("Tonight's lesson: Fractions").
+1. **Title**: haunted street fly through, logo "HAUNTED HOMEWORK", subtitle "Tonight in Hollowmere: Fractions" (the pack title fills the part after the colon), "Play", "Settings".
 2. **Onboarding** (skippable, 30 seconds, playable): narrator teaches move, aim, shoot the ghost with the right answer.
 3. **Level** (one level, four zones, about 8 to 10 minutes total).
 4. **Pause / settings**: mouse sensitivity, volume, subtitles, "relaxed mode" (no timer, no damage), high contrast answer signs.

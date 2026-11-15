@@ -2,7 +2,7 @@
 inclusion: always
 ---
 
-# Art Style Rules
+# Art Style Rules: Haunted Homework
 
 Every visual task must follow these rules. If a request conflicts with them, ask before breaking one.
 
@@ -36,7 +36,7 @@ Every image in `docs/concept/` and the screen or spec it targets. They are 1920 
 |---|---|---|
 | `street.jpg` | Environment: Hollowmere Lane look test (`.kiro/specs/look-test`), all street zones | Houses, cobbles, light pools, moon, fog (see What to match above) |
 | `gameplay.jpg` | Core loop and HUD: Zone 2 Market Street, HUD spec | Ghosts with lantern signs, question parchment, candle health, streak meter, blaster |
-| `title.jpg` | Hollowmere Title screen | Logo, "Tonight's lesson" parchment tag, Play and Settings as wooden plank buttons, street behind |
+| `title.jpg` | Hollowmere Title screen | Logo, "Tonight in Hollowmere" parchment tag, Play and Settings as wooden plank buttons, street behind. The logo text is "HAUNTED HOMEWORK" (the image shows the old name) |
 | `zone1-graveyard.jpg` | Zone 1 Graveyard Gate (tutorial) | Iron gate and fence, bare trees, Mortimer's radio and subtitle bar, a question with 4 wisps |
 | `zone3-crypt.jpg` | Zone 3 The Crypt | Candle row (`order`), stone keypad altar (`numeric`), chained spirit pairs (`match`) |
 | `zone4-boss.jpg` | Zone 4 Bell Tower boss, The Pumpkin Warden | Boss health bar at top center, step scroll in the boss's hand, bells, moonlit arches |
