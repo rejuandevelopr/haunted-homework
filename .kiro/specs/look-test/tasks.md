@@ -36,7 +36,7 @@
   - Moon light with shadows, nearest lantern point lights, emissive lanterns, fog, ember particles.
   - _Requirements: 3_
 
-- [ ] 8. Player controller
+- [x] 8. Player controller
   - Pointer lock, WASD, capsule collision with BVH, street bounds.
   - _Requirements: 1_
 
