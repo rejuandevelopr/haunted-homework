@@ -138,6 +138,14 @@ describe('street layout', () => {
     expect(ofKits('fence_gate').length).toBeGreaterThanOrEqual(1);
   });
 
+  it('keeps stone crosses out of the street in front of the spawn (docs/concept/street.jpg)', () => {
+    // On the cobbles, from the spawn to 8 m ahead, right of the center line.
+    const ahead = ofKits('grave_cross').filter(
+      (e) => e.pos[0] > 0 && Math.abs(e.pos[0]) < STREET.curb && e.pos[2] < SPAWN[2] && e.pos[2] > SPAWN[2] - 8,
+    );
+    expect(ahead).toHaveLength(0);
+  });
+
   it('frames the moon at the far end: no building blocks it from the street', () => {
     const blockers = entries
       .filter((e) => getKitEntry(e.kit).category === 'building')

@@ -481,6 +481,16 @@ const GRAVEYARD_CURB_KITS: readonly [KitKey, number][] = [
   ['grave_cross', 1.3],
   ['pumpkin_small', 0.6],
 ];
+/**
+ * The right side has no stone cross: its slot falls 4 m ahead of the spawn, in the
+ * first lantern's pool, where docs/concept/street.jpg shows only pumpkins. A plain
+ * pumpkin of about the same footprint fills the curb there instead.
+ */
+const RIGHT_GRAVEYARD_CURB_KITS: readonly [KitKey, number][] = [
+  ['grave_round', 1.5],
+  ['pumpkin', 0.55],
+  ['pumpkin_small', 0.6],
+];
 /** Clutter starting at or above this z uses the graveyard kits. */
 const GRAVEYARD_CURB_FROM_Z = 12;
 
@@ -489,7 +499,7 @@ function curbClutter(side: Side): LayoutEntry[] {
   const random = rng(side > 0 ? 4242 : 2424);
   let i = side > 0 ? 0 : 3;
   for (let z = STREET.startZ - 0.9 - (side > 0 ? CURB_CLUTTER_PITCH / 2 : 0); z > STREET.endZ; z -= CURB_CLUTTER_PITCH, i += 1) {
-    const kits = z >= GRAVEYARD_CURB_FROM_Z ? GRAVEYARD_CURB_KITS : CURB_KITS;
+    const kits = z < GRAVEYARD_CURB_FROM_Z ? CURB_KITS : side > 0 ? RIGHT_GRAVEYARD_CURB_KITS : GRAVEYARD_CURB_KITS;
     const [kit, scale] = kits[i % kits.length]!;
     // Long pieces lie along the curb (the fence runs along model x, the coffin along
     // model z); round ones get any turn. Every piece stays clear of the curb stones.
