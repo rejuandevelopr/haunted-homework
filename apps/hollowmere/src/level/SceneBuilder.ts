@@ -1,11 +1,13 @@
 import {
   Box3,
   BoxGeometry,
+  CylinderGeometry,
   Group,
   InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
   PlaneGeometry,
+  SphereGeometry,
   Vector3,
   type Mesh,
   type Object3D,
@@ -29,6 +31,7 @@ import { FACADE_DETAIL_TOKENS, LIGHT_POOL_FACADE_DETAILS, facadeDetails, type Fa
 import { KIT_BOUNDS } from './kitBounds';
 import { getKitEntry, type KitKey } from './kitRegistry';
 import { entryMatrix, groupByKit, type PlacedEntry, type Vec3 } from './layout';
+import { WINDOW_GLOW, createWindowGlowTexture, windowCandles, windowPaneMatrices, type SillCandle } from './windows';
 
 /**
  * Where the flame sits inside each light model (model space, scale 1). A light pool
@@ -64,81 +67,41 @@ export function glowPools(entries: readonly PlacedEntry[]): GlowPool[] {
   return pools;
 }
 
-/**
- * Window openings that can hold a candlelit pane (model space, scale 1). The pane
- * sits just behind the facade (+X is the street side) and a little larger than the
- * opening, so the frame overlaps its edges.
- */
-export interface WindowOpening {
-  readonly center: Vec3;
-  readonly halfY: number;
-  readonly halfZ: number;
-  /** -1 if the module's street side is its -X face (the layout turns it around), so the pane faces -X. */
-  readonly facing?: 1 | -1;
-}
-
-export const WINDOW_OPENINGS: Partial<Readonly<Record<KitKey, WindowOpening>>> = {
-  wall_wood_shutters: { center: [0.435, 0.5, 0], halfY: 0.21, halfZ: 0.16 },
-  // This module closes its opening with a back panel at x 0.475, so the pane sits just in front of it.
-  wall_wood_window: { center: [0.485, 0.5, 0], halfY: 0.21, halfZ: 0.09 },
-  // Paned window: the pane sits behind the window bars (x 0.44 to 0.46), inside the reveal.
-  wall_timber_window: { center: [0.43, 0.5, 0], halfY: 0.305, halfZ: 0.205 },
-  // Shutters and glass are on the module's -X face: just in front of the glass (x 0.39).
-  // Window bars in front of it come from facadeDetails.ts.
-  wall_timber_shutters: { center: [0.386, 0.5, 0], halfY: 0.2, halfZ: 0.23, facing: -1 },
-};
-
-/** Share of windows with a candle behind them. The rest stay dark. */
-export const LIT_WINDOW_SHARE = 0.45;
-/** Emissive strength of a lit pane in `candle`: glows, with a soft bloom. */
-export const WINDOW_GLOW = 1.6;
-
-/** Deterministic 0..1 hash of a position, so the same windows are lit on every load. */
-function positionHash(pos: Vec3): number {
-  const s = Math.sin(pos[0] * 12.9898 + pos[1] * 78.233 + pos[2] * 37.719) * 43758.5453;
-  return s - Math.floor(s);
-}
-
-/** True for the window entries that get a candlelit pane. */
-export function isWindowLit(entry: PlacedEntry): boolean {
-  return WINDOW_OPENINGS[entry.kit] !== undefined && positionHash(entry.pos) < LIT_WINDOW_SHARE;
-}
-
-/** World matrices of the lit (or the dark) panes: a unit plane facing +X, scaled to the opening. */
-export function windowPaneMatrices(entries: readonly PlacedEntry[], lit: boolean): Matrix4[] {
-  const out: Matrix4[] = [];
-  const local = new Matrix4();
-  const turn = new Matrix4().makeRotationY(Math.PI);
-  for (const entry of entries) {
-    const opening = WINDOW_OPENINGS[entry.kit];
-    if (!opening || isWindowLit(entry) !== lit) continue;
-    local.makeScale(1, opening.halfY * 2, opening.halfZ * 2);
-    if (opening.facing === -1) local.premultiply(turn);
-    local.setPosition(...opening.center);
-    out.push(new Matrix4().multiplyMatrices(entryMatrix(entry, _matrix), local));
-  }
-  return out;
-}
+/** Glow of a sill candle's flame, in `candle`: blooms like a lantern flame. */
+export const CANDLE_FLAME_GLOW = 3;
+/** Glow of a sill candle's wax, in `candle`: lit from its own flame, under the bloom threshold. */
+export const CANDLE_WAX_GLOW = 0.2;
 
 /**
- * Window panes: candlelit ones glow in `candle`, the rest are dark glass in
- * `ink-night`, so the sky never shows through the facade's openings. One
- * instanced mesh each (empty sets are skipped).
+ * Window panes (windows.ts): candlelit ones are dark glass with banded `candle` and
+ * `pumpkin` glow rising from the sill candle, the rest are dark glass in `ink-night`,
+ * so the sky never shows through the facade's openings. Lit panes come in two meshes,
+ * one per side the candle stands on, so the glow always rises from it. One instanced
+ * mesh each (empty sets are skipped).
  */
 export function buildWindowPanes(entries: readonly PlacedEntry[]): InstancedMesh[] {
-  // Faces +X after the turn, so the facade's outer side sees it.
+  // Faces +X after the turn, so the facade's outer side sees it. u runs across the
+  // opening, v up from the sill, as windowGlowAt expects.
   const geometry = new PlaneGeometry(1, 1).rotateY(Math.PI / 2);
+  const litPane = (glowSide: -1 | 1) => ({
+    name: `window-glow:${glowSide > 0 ? 'right' : 'left'}`,
+    lit: true,
+    glowSide,
+    source: new MeshStandardMaterial({
+      color: paletteHex('ink-night'),
+      emissive: paletteHex('candle'),
+      emissiveIntensity: WINDOW_GLOW,
+      emissiveMap: createWindowGlowTexture(glowSide),
+    }),
+  });
   const variants = [
-    {
-      name: 'window-glow',
-      lit: true,
-      source: new MeshStandardMaterial({ color: paletteHex('ink-night'), emissive: paletteHex('candle'), emissiveIntensity: WINDOW_GLOW }),
-    },
-    { name: 'window-dark', lit: false, source: new MeshStandardMaterial({ color: paletteHex('ink-night') }) },
+    litPane(-1),
+    litPane(1),
+    { name: 'window-dark', lit: false, glowSide: undefined, source: new MeshStandardMaterial({ color: paletteHex('ink-night') }) },
   ];
   const meshes: InstancedMesh[] = [];
-  for (const { name, lit, source } of variants) {
-    const matrices = windowPaneMatrices(entries, lit);
+  for (const { name, lit, glowSide, source } of variants) {
+    const matrices = windowPaneMatrices(entries, lit, glowSide);
     if (matrices.length === 0) continue;
     const mesh = new InstancedMesh(geometry, getToonMaterial(source), matrices.length);
     mesh.name = name;
@@ -151,6 +114,45 @@ export function buildWindowPanes(entries: readonly PlacedEntry[]): InstancedMesh
     meshes.push(mesh);
   }
   return meshes;
+}
+
+/**
+ * Sill candles of the lit windows (windows.ts): one instanced mesh for the wax (mist,
+ * warmed a little by its flame) and one for the flames (emissive `candle`, blooms).
+ * No point lights and no pools, so the walls get no warm wash. Too small to matter
+ * in the moon shadow map, and they stay lit by their own flame, so no shadows.
+ * Empty when no window is lit.
+ */
+export function buildWindowCandles(entries: readonly PlacedEntry[]): InstancedMesh[] {
+  const candles = windowCandles(entries);
+  if (candles.length === 0) return [];
+  const parts = [
+    {
+      name: 'window-candle:wax',
+      geometry: new CylinderGeometry(1, 1, 1, 8),
+      // Wax is mist, not bone: bone is for characters and UI (art-style.md), and the
+      // KayKit candles' wax is remapped to mist too (atlasRemap.ts `candle`).
+      source: new MeshStandardMaterial({ color: paletteHex('mist'), emissive: paletteHex('candle'), emissiveIntensity: CANDLE_WAX_GLOW }),
+      matrix: (candle: SillCandle) => candle.wax,
+    },
+    {
+      name: 'window-candle:flame',
+      geometry: new SphereGeometry(0.5, 6, 4),
+      source: new MeshStandardMaterial({ color: paletteHex('candle'), emissive: paletteHex('candle'), emissiveIntensity: CANDLE_FLAME_GLOW }),
+      matrix: (candle: SillCandle) => candle.flame,
+    },
+  ];
+  return parts.map(({ name, geometry, source, matrix }) => {
+    const mesh = new InstancedMesh(geometry, getToonMaterial(source), candles.length);
+    mesh.name = name;
+    candles.forEach((candle, index) => mesh.setMatrixAt(index, matrix(candle)));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingBox();
+    mesh.computeBoundingSphere();
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    return mesh;
+  });
 }
 
 /**
@@ -328,7 +330,7 @@ export async function buildLevel(
     }
   });
   const stones = options.cobbles ? buildStreetStones(options.cobbles) : [];
-  for (const mesh of [...buildWindowPanes(entries), ...buildFacadeDetails(entries), ...stones]) {
+  for (const mesh of [...buildWindowPanes(entries), ...buildWindowCandles(entries), ...buildFacadeDetails(entries), ...stones]) {
     root.add(mesh);
     meshCount += 1;
   }

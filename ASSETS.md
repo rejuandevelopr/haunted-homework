@@ -30,6 +30,7 @@ Packs are unzipped into `asset-packs/` (not committed) and converted with `npm r
 | Sky, fog, VFX | Code (shaders) | planned | No external files |
 | Cobblestones and curb stones | Code (apps/hollowmere/src/level/cobbles.ts) | in game | Seeded low poly stone blocks (stone-blue top, mist bevel, night-navy sides) on an ink-night gap floor, two instanced meshes. No external files |
 | Lantern light pools on the street | Code (toon shader, apps/hollowmere/src/render/lightPools.ts) | in game | Two band pumpkin pools under every lantern on the ground materials, plus smaller, softer glow pools round every jack o' lantern on the sidewalk, curbs, cobbles and doorsteps. No external files |
+| Window candles and pane glow | Code (apps/hollowmere/src/level/windows.ts) | in game | A candle on the sill of every lit window (mist wax, emissive candle flame, two instanced meshes) and a generated emissive map of hard pumpkin glow bands rising from the candle (128 px, two mirrored variants). No point lights. No external files |
 | Favicon | Hand written SVG (apps/hollowmere/favicon.svg, linked from index.html) | in game | Pumpkin in palette colors (night-navy, pumpkin, candle, slime, ink) |
 
 ## Concept art (reference only, not shipped in the game)

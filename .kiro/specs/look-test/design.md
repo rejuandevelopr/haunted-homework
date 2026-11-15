@@ -61,7 +61,9 @@ Silhouettes fade from 24 to 55 m. Small detail fades earlier (10 to 22 m): creas
 - Hemisphere light: dusk-teal sky, stone-blue ground at night.
 
 ### Windows and embers
-- Window modules get a pane behind their opening. About 45 percent (picked by position, the same on every load) glow in candle; the rest are dark ink-night glass, so the sky never shows through.
+- Window modules get a pane behind their opening (`level/windows.ts`). About 45 percent (picked by position, the same on every load) are candlelit; the rest are dark ink-night glass, so the sky never shows through.
+- Window candles: every lit window with a sill gets a candle derived from its entry (like the doorstep pumpkins), so any layout gets them. It stands upright on the sill, in front of the glass and bars, 40 percent of the half width off the middle (side picked by position) so the middle bar never hides it. Mist wax (bone is for characters), warmed a little by its flame (emissive 0.2), and a small emissive candle flame on the wick (glow 3, blooms). Two instanced meshes for all candles, no shadows, no point lights and no pools, so the walls get no extra warm wash.
+- Lit panes are dark glass with an emissive map of hard pumpkin bands rising from the candle (three bands plus a faint rest, generated in code), all under the bloom threshold, so the window bars read dark against the glow and the flame is the only part that blooms. Two lit pane meshes, one per candle side, so the glow always centers on its candle.
 - Embers (`render/Embers.ts`): one Points draw, 22 per lantern, animated on the GPU (rise, drift, fade). They render after the normal pass, so they get no ink lines, and they bloom.
 
 ### Layout format
