@@ -70,7 +70,7 @@ export class Renderer {
     });
 
     const normalPass = new NormalPass(scene, camera);
-    this.effects = createPostEffects(normalPass.texture, options.post ?? DEFAULT_POST_SETTINGS);
+    this.effects = createPostEffects(normalPass.texture, options.post ?? DEFAULT_POST_SETTINGS, camera);
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(normalPass);
     if (options.overlay) {

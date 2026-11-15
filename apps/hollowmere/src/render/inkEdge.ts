@@ -44,14 +44,27 @@ export function normalEdgeMeasure({ c, l, r, d, u }: InkTaps): number {
   return Math.max(1 - dot(c.n, l.n), 1 - dot(c.n, r.n), 1 - dot(c.n, d.n), 1 - dot(c.n, u.n));
 }
 
-/** Ink coverage from 0 (no line) to 1 (full line), the same as the shader's `edge`. */
-export function inkEdgeStrength(taps: InkTaps, settings: OutlineSettings): number {
+/** 0 to 1: how much the taps sit on the ground (any tap facing up past `groundNormalMin`). */
+export function groundWeight({ c, l, r, d, u }: InkTaps, up: Vec3, groundNormalMin: number): number {
+  const upMax = Math.max(dot(c.n, up), dot(l.n, up), dot(r.n, up), dot(d.n, up), dot(u.n, up));
+  return smoothstep(groundNormalMin - 0.05, groundNormalMin, upMax);
+}
+
+/**
+ * Ink coverage from 0 (no line) to 1 (full line), the same as the shader's `edge`.
+ * `up` is world up in view space (the shader's `viewUp`).
+ */
+export function inkEdgeStrength(taps: InkTaps, settings: OutlineSettings, up: Vec3 = [0, 1, 0]): number {
   const nearest = Math.min(taps.c.z, taps.l.z, taps.r.z, taps.d.z, taps.u.z);
   const far = smoothstep(settings.detailFadeStart, settings.detailFadeEnd, nearest);
-  const depthT = settings.depthThreshold * (1 - far) + settings.depthThresholdFar * far;
+  const groundFar =
+    smoothstep(settings.groundFadeStart, settings.groundFadeEnd, nearest) * groundWeight(taps, up, settings.groundNormalMin);
+  const detailT = settings.depthThreshold * (1 - far) + settings.depthThresholdFar * far;
+  const groundT = Math.max(detailT, settings.groundDepthThreshold);
+  const depthT = detailT * (1 - groundFar) + groundT * groundFar;
   const edge = Math.max(
     smoothstep(depthT, depthT * 2, depthEdgeMeasure(taps)),
-    smoothstep(settings.normalThreshold, settings.normalThreshold * 1.5, normalEdgeMeasure(taps)) * (1 - far),
+    smoothstep(settings.normalThreshold, settings.normalThreshold * 1.5, normalEdgeMeasure(taps)) * (1 - far) * (1 - groundFar),
   );
   return edge * (1 - smoothstep(settings.fadeStart, settings.fadeEnd, nearest));
 }

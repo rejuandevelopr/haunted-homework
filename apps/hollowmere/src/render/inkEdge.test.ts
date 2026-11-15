@@ -125,6 +125,24 @@ describe('ink edge thresholds', () => {
     expect(inkEdgeStrength(step(facing(5, bend(-45)), facing(5, bend(45))), settings)).toBeGreaterThan(0.99);
   });
 
+  it('fades cobble lines on the ground earlier than wall creases, so mid distance stones do not scribble', () => {
+    const z = settings.groundFadeEnd + 1;
+    const up: Vec3 = [0, 1, 0];
+    const stoneTop = (d: number): InkTap => ({ z: d, n: up });
+    const stoneSide = (d: number): InkTap => ({ z: d, n: [0, 0, 1] });
+    // A cobble's top meeting its side: no line past the ground fade.
+    expect(inkEdgeStrength(step(stoneTop(z), stoneSide(z)), settings, up)).toBe(0);
+    // A joint channel: the next row's stone 0.37 m behind the tops beside it.
+    expect(inkEdgeStrength(step(stoneTop(z), stoneTop(z + 0.37)), settings, up)).toBe(0);
+    // The same crease on a wall (no tap facing up) keeps its line at that distance.
+    expect(inkEdgeStrength(step(facing(z, bend(-45)), facing(z, bend(45))), settings, up)).toBeGreaterThan(0.99);
+    // A curb step (about 10 %) and a pumpkin against the street keep their lines.
+    expect(inkEdgeStrength(step(stoneTop(z), stoneTop(z * 1.11)), settings, up)).toBeGreaterThan(0.5);
+    expect(inkEdgeStrength(step(facing(z), stoneTop(z * 1.4)), settings, up)).toBeGreaterThan(0.99);
+    // Close up every stone keeps its full outline.
+    expect(inkEdgeStrength(step(stoneTop(2), stoneSide(2)), settings, up)).toBeGreaterThan(0.99);
+  });
+
   it('fades lines out with distance', () => {
     const far = step(facing(settings.fadeEnd + 1, bend(-45)), facing(settings.fadeEnd + 1, bend(45)));
     expect(inkEdgeStrength(far, settings)).toBe(0);

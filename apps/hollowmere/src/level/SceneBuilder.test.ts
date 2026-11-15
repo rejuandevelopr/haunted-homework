@@ -4,7 +4,9 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { AssetLoader, type ModelLoader } from '../core/AssetLoader';
 import { isToonMaterial } from '../render/toonMaterials';
 import { entryMatrix, parseLayout, type LayoutBounds } from './layout';
-import { LIGHT_ANCHORS, buildLevel, layoutBounds } from './SceneBuilder';
+import { streetStones } from './cobbles';
+import { LIGHT_ANCHORS, buildLevel, buildStreetStones, layoutBounds } from './SceneBuilder';
+import { STREET_COBBLES } from './street.layout';
 
 const bounds: LayoutBounds = { min: [-20, -1, -20], max: [20, 20, 20] };
 
@@ -62,6 +64,31 @@ describe('buildLevel', () => {
       const expected = entryMatrix(entry).multiply(new Matrix4().makeTranslation(0.5, 0, 0));
       expect(actual.elements.map((v) => +v.toFixed(6))).toEqual(expected.elements.map((v) => +v.toFixed(6)));
     });
+  });
+
+  it('adds the cobbled road as instanced stones with ground toon materials, a few draw calls in all', async () => {
+    const level = await buildLevel(layout, new AssetLoader({ loader: fakeLoader(), baseUrl: '/' }), { cobbles: STREET_COBBLES });
+    expect(level.meshCount).toBe(8 + 3);
+    const stones = buildStreetStones(STREET_COBBLES);
+    expect(stones.map((m) => m.name)).toEqual(['street:cobble', 'street:curb', 'street:gap-floor']);
+    const all = streetStones(STREET_COBBLES);
+    expect(stones[0]!.count).toBe(all.filter((s) => s.kind === 'cobble').length);
+    expect(stones[1]!.count).toBe(all.filter((s) => s.kind === 'curb').length);
+    for (const mesh of stones) {
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) {
+        expect(isToonMaterial(material)).toBe(true);
+        expect(material.defines?.['HLK_LIGHT_POOLS']).toBe('');
+      }
+      expect(mesh.castShadow).toBe(false);
+      expect(mesh.receiveShadow).toBe(true);
+    }
+    // One material per face group: stone-blue tops, mist rims, dark sides.
+    expect((stones[0]!.material as MeshStandardMaterial[]).map((m) => m.name)).toEqual([
+      'toon:stone-blue:pools',
+      'toon:mist:pools',
+      'toon:night-navy:pools',
+    ]);
   });
 
   it('reports light anchors for light kits and bounds around every entry', async () => {

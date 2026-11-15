@@ -13,6 +13,17 @@ import {
 import type { AssetLoader } from '../core/AssetLoader';
 import { paletteHex } from '../render/palette';
 import { getToonMaterial, toonify } from '../render/toonMaterials';
+import {
+  GAP_FLOOR_TOKEN,
+  STONE_FACE_TOKENS,
+  STONE_FACES,
+  gapFloorMatrix,
+  nominalStoneSize,
+  stoneBlockGeometry,
+  stoneMatrix,
+  streetStones,
+  type CobbleStreet,
+} from './cobbles';
 import { FACADE_DETAIL_TOKENS, facadeDetails, type FacadeDetailKind } from './facadeDetails';
 import { KIT_BOUNDS } from './kitBounds';
 import { getKitEntry, type KitKey } from './kitRegistry';
@@ -148,6 +159,51 @@ export function buildFacadeDetails(entries: readonly PlacedEntry[]): InstancedMe
   return meshes;
 }
 
+/**
+ * Cobblestones, curb stones and the dark gap floor under them (cobbles.ts): one
+ * instanced mesh per stone kind with a material per face group, plus the gap floor.
+ * All are ground materials lit by the lantern pools. Flat on the ground, so they
+ * only receive shadows.
+ */
+export function buildStreetStones(street: CobbleStreet): InstancedMesh[] {
+  const stones = streetStones(street);
+  const meshes: InstancedMesh[] = [];
+  const matrix = new Matrix4();
+  for (const kind of ['cobble', 'curb'] as const) {
+    const ofKind = stones.filter((stone) => stone.kind === kind);
+    if (ofKind.length === 0) continue;
+    const faceMaterials = STONE_FACES.map((face) =>
+      getToonMaterial(new MeshStandardMaterial({ color: paletteHex(STONE_FACE_TOKENS[kind][face]) }), null, { lightPools: true }),
+    );
+    const nominal = nominalStoneSize(kind, street);
+    const mesh = new InstancedMesh(stoneBlockGeometry(nominal), faceMaterials, ofKind.length);
+    mesh.name = `street:${kind}`;
+    ofKind.forEach((stone, index) => mesh.setMatrixAt(index, stoneMatrix(stone, nominal, matrix)));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingBox();
+    mesh.computeBoundingSphere();
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    meshes.push(mesh);
+  }
+  const floorMaterial = getToonMaterial(new MeshStandardMaterial({ color: paletteHex(GAP_FLOOR_TOKEN) }), null, { lightPools: true });
+  const floor = new InstancedMesh(new BoxGeometry(1, 1, 1), floorMaterial, 1);
+  floor.name = 'street:gap-floor';
+  floor.setMatrixAt(0, gapFloorMatrix(street, matrix));
+  floor.instanceMatrix.needsUpdate = true;
+  floor.computeBoundingBox();
+  floor.computeBoundingSphere();
+  floor.castShadow = false;
+  floor.receiveShadow = true;
+  meshes.push(floor);
+  return meshes;
+}
+
+export interface BuildLevelOptions {
+  /** Cobbled road to build in code (cobbles.ts). Default none. */
+  readonly cobbles?: CobbleStreet;
+}
+
 export interface BuiltLevel {
   /** Every instanced mesh of the layout. */
   readonly root: Group;
@@ -198,8 +254,8 @@ function isMesh(object: Object3D): object is Mesh {
  * often the layout repeats it. Materials are converted to the shared toon material.
  */
 export function instanceKit(kit: KitKey, model: Object3D, entries: readonly PlacedEntry[]): InstancedMesh[] {
-  const { category, remap, meshRemap } = getKitEntry(kit);
-  toonify(model, { ...(remap ? { remap } : {}), ...(meshRemap ? { meshRemap } : {}) });
+  const { category, remap, meshRemap, lightPools } = getKitEntry(kit);
+  toonify(model, { ...(remap ? { remap } : {}), ...(meshRemap ? { meshRemap } : {}), lightPools: lightPools ?? false });
   model.updateMatrixWorld(true);
   const toModel = new Matrix4().copy(model.matrixWorld).invert();
   const meshes: InstancedMesh[] = [];
@@ -229,7 +285,11 @@ export function instanceKit(kit: KitKey, model: Object3D, entries: readonly Plac
 }
 
 /** Loads every kit the layout uses (in parallel) and builds the instanced scene. */
-export async function buildLevel(entries: readonly PlacedEntry[], assets: AssetLoader): Promise<BuiltLevel> {
+export async function buildLevel(
+  entries: readonly PlacedEntry[],
+  assets: AssetLoader,
+  options: BuildLevelOptions = {},
+): Promise<BuiltLevel> {
   const groups = [...groupByKit(entries)];
   const models = await Promise.all(groups.map(([kit]) => assets.load(kit)));
   const root = new Group();
@@ -241,7 +301,8 @@ export async function buildLevel(entries: readonly PlacedEntry[], assets: AssetL
       meshCount += 1;
     }
   });
-  for (const mesh of [...buildWindowPanes(entries), ...buildFacadeDetails(entries)]) {
+  const stones = options.cobbles ? buildStreetStones(options.cobbles) : [];
+  for (const mesh of [...buildWindowPanes(entries), ...buildFacadeDetails(entries), ...stones]) {
     root.add(mesh);
     meshCount += 1;
   }

@@ -1,5 +1,5 @@
 import { BloomEffect, ToneMappingEffect, VignetteEffect, type Effect } from 'postprocessing';
-import type { Texture } from 'three';
+import type { Camera, Texture } from 'three';
 import { InkOutlineEffect } from './InkOutlineEffect';
 import { PaletteGradeEffect } from './PaletteGradeEffect';
 import { DEFAULT_POST_SETTINGS, POST_EFFECT_ORDER, type PostSettings } from './postSettings';
@@ -13,9 +13,13 @@ export interface PostEffects {
 }
 
 /** Builds the post effects. Needs no WebGL context, so it is unit testable. */
-export function createPostEffects(normalBuffer: Texture, settings: PostSettings = DEFAULT_POST_SETTINGS): PostEffects {
+export function createPostEffects(
+  normalBuffer: Texture,
+  settings: PostSettings = DEFAULT_POST_SETTINGS,
+  camera: Camera | null = null,
+): PostEffects {
   return {
-    outline: new InkOutlineEffect(normalBuffer, settings.outline),
+    outline: new InkOutlineEffect(normalBuffer, settings.outline, camera),
     bloom: new BloomEffect({
       mipmapBlur: true,
       luminanceThreshold: settings.bloom.luminanceThreshold,

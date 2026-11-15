@@ -1,5 +1,5 @@
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing';
-import { Uniform, Vector2, type Color, type Texture } from 'three';
+import { Uniform, Vector2, Vector3, type Camera, type Color, type Texture } from 'three';
 import { paletteColor } from './palette';
 import { DEFAULT_POST_SETTINGS, outlineThicknessPx, type OutlineSettings } from './postSettings';
 
@@ -25,6 +25,10 @@ uniform float normalThreshold;
 uniform vec2 fadeRange;
 uniform vec2 detailFadeRange;
 uniform float depthThresholdFar;
+uniform vec3 viewUp;
+uniform vec2 groundFadeRange;
+uniform float groundNormalMin;
+uniform float groundDepthThreshold;
 
 float inkViewDistance(const in float d) {
   return max(-getViewZ(d), 1e-4);
@@ -50,9 +54,17 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float depthEdge = max(lapX, lapY) / wc;
 
   vec3 nc = inkNormal(uv);
-  float creaseX = max(1.0 - dot(nc, inkNormal(uv - dx)), 1.0 - dot(nc, inkNormal(uv + dx)));
-  float creaseY = max(1.0 - dot(nc, inkNormal(uv - dy)), 1.0 - dot(nc, inkNormal(uv + dy)));
+  vec3 nl = inkNormal(uv - dx);
+  vec3 nr = inkNormal(uv + dx);
+  vec3 nd = inkNormal(uv - dy);
+  vec3 nu = inkNormal(uv + dy);
+  float creaseX = max(1.0 - dot(nc, nl), 1.0 - dot(nc, nr));
+  float creaseY = max(1.0 - dot(nc, nd), 1.0 - dot(nc, nu));
   float normalEdge = max(creaseX, creaseY);
+
+  // Ground creases (any tap facing up: stone tops, bevels) fade earlier than walls.
+  float upMax = max(max(dot(nc, viewUp), max(dot(nl, viewUp), dot(nr, viewUp))), max(dot(nd, viewUp), dot(nu, viewUp)));
+  float inkGround = smoothstep(groundNormalMin - 0.05, groundNormalMin, upMax);
 
   // Fade by the nearest tap so the near side of a silhouette against the sky keeps its line.
   float nearest = min(zc, min(min(zl, zr), min(zd, zu)));
@@ -60,12 +72,14 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   // Detail fade: far away, crease lines fade out and only large depth steps keep a
   // line, so pixel sized cobblestone gaps do not flicker while silhouettes stay.
   float inkFar = smoothstep(detailFadeRange.x, detailFadeRange.y, nearest);
-  float depthT = mix(depthThreshold, depthThresholdFar, inkFar);
+  float groundFar = smoothstep(groundFadeRange.x, groundFadeRange.y, nearest) * inkGround;
+  float detailT = mix(depthThreshold, depthThresholdFar, inkFar);
+  float depthT = mix(detailT, max(detailT, groundDepthThreshold), groundFar);
 
   // Soft thresholds keep the line edges from stair stepping.
   float edge = max(
     smoothstep(depthT, depthT * 2.0, depthEdge),
-    smoothstep(normalThreshold, normalThreshold * 1.5, normalEdge) * (1.0 - inkFar)
+    smoothstep(normalThreshold, normalThreshold * 1.5, normalEdge) * (1.0 - inkFar) * (1.0 - groundFar)
   );
   edge *= 1.0 - smoothstep(fadeRange.x, fadeRange.y, nearest);
 
@@ -75,14 +89,19 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 
 export class InkOutlineEffect extends Effect {
   private readonly radiusUniform: Uniform<number>;
+  private readonly viewUpUniform: Uniform<Vector3>;
   private readonly referencePx: number;
   private readonly referenceHeight: number;
+  private camera: Camera | null;
 
   /**
    * @param normalBuffer View space normals packed to RGB, for example `NormalPass.texture`.
+   * @param camera The scene camera. Its view matrix turns world up into view space
+   *   for the ground crease fade. Without one, world up is taken as view up.
    */
-  constructor(normalBuffer: Texture, settings: OutlineSettings = DEFAULT_POST_SETTINGS.outline) {
+  constructor(normalBuffer: Texture, settings: OutlineSettings = DEFAULT_POST_SETTINGS.outline, camera: Camera | null = null) {
     const radiusUniform = new Uniform(outlineThicknessPx(settings.referenceHeight, settings.thicknessPx, settings.referenceHeight) / 2);
+    const viewUpUniform = new Uniform(new Vector3(0, 1, 0));
     super('InkOutlineEffect', fragmentShader, {
       attributes: EffectAttribute.DEPTH,
       blendFunction: BlendFunction.NORMAL,
@@ -95,11 +114,32 @@ export class InkOutlineEffect extends Effect {
         ['fadeRange', new Uniform(new Vector2(settings.fadeStart, settings.fadeEnd))],
         ['detailFadeRange', new Uniform(new Vector2(settings.detailFadeStart, settings.detailFadeEnd))],
         ['depthThresholdFar', new Uniform(settings.depthThresholdFar)],
+        ['viewUp', viewUpUniform],
+        ['groundFadeRange', new Uniform(new Vector2(settings.groundFadeStart, settings.groundFadeEnd))],
+        ['groundNormalMin', new Uniform(settings.groundNormalMin)],
+        ['groundDepthThreshold', new Uniform(settings.groundDepthThreshold)],
       ]),
     });
     this.radiusUniform = radiusUniform;
+    this.viewUpUniform = viewUpUniform;
     this.referencePx = settings.thicknessPx;
     this.referenceHeight = settings.referenceHeight;
+    this.camera = camera;
+  }
+
+  /** Set by an EffectPass when its camera changes. */
+  override set mainCamera(camera: Camera) {
+    this.camera = camera;
+  }
+
+  /** World up in view space, as used by the ground crease fade. */
+  get viewUp(): Vector3 {
+    return this.viewUpUniform.value;
+  }
+
+  /** Called by the EffectPass every frame, after the scene pass updated the view matrix. Allocation free. */
+  override update(): void {
+    if (this.camera) this.viewUpUniform.value.set(0, 1, 0).transformDirection(this.camera.matrixWorldInverse);
   }
 
   /** Current line width in drawing buffer pixels. */

@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { Box3, Ray, Vector3 } from 'three';
 import { DEFAULT_SKY_SETTINGS, skyDirection } from '../render/skySettings';
+import { CURB_STONE, streetStones } from './cobbles';
+import { COLLIDER_BOUNDS } from './colliders';
 import { getKitEntry, type KitKey } from './kitRegistry';
 import { facadeDetails } from './facadeDetails';
 import { entryFootprint, entryMatrix, findEmptyFloor, groupByKit, parseLayout, type PlacedEntry } from './layout';
 import { layoutBounds, lightAnchors } from './SceneBuilder';
 import {
+  CURB_TOP,
   FACADE_KITS,
   MODULE,
+  SIDEWALK_TOP,
   SPAWN,
   STREET,
+  STREET_COBBLES,
   STREET_LAYOUT,
   STREET_LAYOUT_BOUNDS,
   STREET_LENGTH,
   streetFaceX,
+  walkHeight,
 } from './street.layout';
 
 const entries = parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS);
@@ -152,7 +158,40 @@ describe('street layout', () => {
 
   it('repeats a small set of kits, so instancing keeps the draw calls low', () => {
     const groups = groupByKit(entries);
-    expect(entries.length).toBeGreaterThan(1000);
+    // Plus over a thousand cobbles and curb stones built in code, in two instanced meshes.
+    expect(entries.length + streetStones(STREET_COBBLES).length).toBeGreaterThan(1500);
     expect(groups.size).toBeLessThanOrEqual(26);
+  });
+
+  it('keeps props, lamp posts and doorsteps off the curb stones', () => {
+    const inner = STREET.curb - CURB_STONE.gap;
+    const outer = STREET.curb + CURB_STONE.width;
+    const onCurb = (minX: number, maxX: number): boolean => (maxX > inner && minX < outer) || (minX < -inner && maxX > -outer);
+    const corner = new Vector3();
+    for (const e of entries) {
+      const { category } = getKitEntry(e.kit);
+      if (category === 'ground' || category === 'building') continue;
+      if (e.pos[2] > STREET_COBBLES.fromZ + 1 || e.pos[2] < STREET_COBBLES.toZ - 1) continue;
+      let fp = entryFootprint(e);
+      // Only the lamp post's pole stands on the ground; its arm passes high over the curb.
+      const pole = COLLIDER_BOUNDS[e.kit];
+      if (pole) {
+        const xs = [0, 1, 2, 3].map((i) => corner.set(i & 1 ? pole.max[0] : pole.min[0], 0, i & 2 ? pole.max[2] : pole.min[2]).applyMatrix4(entryMatrix(e)).x);
+        fp = { ...fp, minX: Math.min(...xs), maxX: Math.max(...xs) };
+      }
+      if (fp.minY > CURB_TOP || fp.maxZ < STREET_COBBLES.toZ || fp.minZ > STREET_COBBLES.fromZ) continue;
+      expect(onCurb(fp.minX, fp.maxX), `${e.kit} at ${e.pos.join(', ')}`).toBe(false);
+    }
+    for (const step of facadeDetails(entries).filter((d) => d.kind === 'doorstep')) {
+      const box = new Box3(new Vector3(-0.5, -0.5, -0.5), new Vector3(0.5, 0.5, 0.5)).applyMatrix4(step.matrix);
+      expect(onCurb(box.min.x, box.max.x)).toBe(false);
+    }
+  });
+
+  it('raises the sidewalk above the cobbles and the curb above the sidewalk', () => {
+    expect(walkHeight(0)).toBe(STREET_COBBLES.topY);
+    expect(SIDEWALK_TOP).toBeGreaterThan(0.1);
+    expect(CURB_TOP).toBeGreaterThan(SIDEWALK_TOP);
+    expect(walkHeight(STREET.curb + 0.5)).toBe(SIDEWALK_TOP);
   });
 });

@@ -6,9 +6,17 @@ import { PlayerInput } from './entities/PlayerInput';
 import { buildColliders } from './level/colliders';
 import { parseLayout } from './level/layout';
 import { buildLevel } from './level/SceneBuilder';
-import { SPAWN, STREET_LAYOUT, STREET_LAYOUT_BOUNDS, STREET_WALK_BOUNDS, walkHeight } from './level/street.layout';
+import {
+  SPAWN,
+  STREET_COBBLES,
+  STREET_LAYOUT,
+  STREET_LAYOUT_BOUNDS,
+  STREET_WALK_BOUNDS,
+  walkHeight,
+} from './level/street.layout';
 import { Embers } from './render/Embers';
 import { LanternLights } from './render/lanternLights';
+import { setLightPools } from './render/lightPools';
 import { createKeyLight } from './render/lighting';
 import { paletteColor } from './render/palette';
 import { Renderer } from './render/Renderer';
@@ -67,8 +75,13 @@ scene.add(hemisphere, keyLight, keyLight.target);
 // Every layout passes the parser before it reaches the scene builder.
 const layout = parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS);
 const assets = new AssetLoader();
-const [level, skeleton] = await Promise.all([buildLevel(layout, assets), EnemyPreview.load(assets)]);
+const [level, skeleton] = await Promise.all([
+  buildLevel(layout, assets, { cobbles: STREET_COBBLES }),
+  EnemyPreview.load(assets),
+]);
 scene.add(level.root);
+// A flat warm pool on the street stones under every lantern, near or far.
+setLightPools(level.lightAnchors);
 
 // One KayKit skeleton idling in the street, to judge how characters sit in the world.
 scene.add(skeleton);

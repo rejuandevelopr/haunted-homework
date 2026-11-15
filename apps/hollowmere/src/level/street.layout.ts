@@ -1,3 +1,4 @@
+import type { CobbleStreet } from './cobbles';
 import { KIT_BOUNDS } from './kitBounds';
 import type { KitKey } from './kitRegistry';
 import type { LayoutBounds, LayoutEntry, Vec3 } from './layout';
@@ -25,7 +26,7 @@ export const STREET = {
   endZ: -20,
   /** Distance from the street center line to the ground floor facades. */
   halfWidth: 4.5,
-  /** Distance from the center line to the curb (start of the raised sidewalk). */
+  /** Distance from the center line to the curb: the street face of the curb stones, where the raised sidewalk starts. */
   curb: 3,
 } as const;
 
@@ -304,24 +305,38 @@ function endHouse(): LayoutEntry[] {
 // Ground: cobblestones, sidewalks, graveyard ground
 // ---------------------------------------------------------------------------
 
-/** Cobble grid spacing and stone size: small gaps between stones get their own ink line. */
-const STONE_PITCH = 0.62;
-const STONE_SCALE = 0.56;
 /** Base slab size. Two slabs span the road between the curbs. */
 const BASE_SCALE = STREET.curb;
 /** Slab thickness: the model is 0.025 m thick per unit of scale. */
 const SLAB = 0.025 * BASE_SCALE;
 /**
- * The road base sits this far below the cobblestones (which are only 1.4 cm thick),
- * so the gaps between stones are real depth steps and get an ink line even close up.
+ * The road base sits this far below the cobble tops: the chunky stones (cobbles.ts)
+ * stand 10 cm proud of it, so every gap is a real dark groove.
  */
-const STONE_RELIEF = 0.05;
-/** The sidewalk is two slabs on top of the sunken base, so the curb is this high. */
-export const SIDEWALK_TOP = 2 * SLAB - STONE_RELIEF;
+const STONE_RELIEF = 0.1;
+/** Slabs stacked on the sunken base past the curb. Three put the sidewalk 12.5 cm over the cobbles. */
+const SIDEWALK_SLABS = 3;
+export const SIDEWALK_TOP = SIDEWALK_SLABS * SLAB - STONE_RELIEF;
+/** Curb stones stand a little proud of the sidewalk, so they read as their own row of stones. */
+export const CURB_TOP = SIDEWALK_TOP + 0.03;
 
 /** z range covered by cobblestones. Elsewhere the road shows its sunken base. */
 const STONES_FROM_Z = 21;
 const STONES_TO_Z = -26;
+
+/**
+ * The cobbled road between the curbs, built in code (cobbles.ts) and passed to the
+ * scene builder next to the layout: chunky stones with a curb along each side.
+ */
+export const STREET_COBBLES: CobbleStreet = {
+  roadHalfWidth: STREET.curb,
+  fromZ: STONES_FROM_Z,
+  toZ: STONES_TO_Z,
+  baseY: -STONE_RELIEF,
+  topY: 0,
+  curbTopY: CURB_TOP,
+  seed: 1031,
+};
 
 /** Ground height: cobbles at 0, the bare road base a little lower, the sidewalk past the curb raised. */
 function groundY(x: number, z: number): number {
@@ -329,37 +344,20 @@ function groundY(x: number, z: number): number {
   return z <= STONES_FROM_Z && z >= STONES_TO_Z ? 0 : -STONE_RELIEF;
 }
 
+/**
+ * Base slabs under everything, top at the sunken road base. Past the curb they are
+ * stacked to form the sidewalk. The cobblestones and curb stones on top come from
+ * `STREET_COBBLES`.
+ */
 function groundEntries(): LayoutEntry[] {
   const out: LayoutEntry[] = [];
-  const random = rng(1031);
-
-  // Base slabs under everything, top at y = 0. Past the curb they are raised by one
-  // slab to form the sidewalk, so their street facing edge is the curb.
   for (let z = 30 - BASE_SCALE / 2; z > -38; z -= BASE_SCALE) {
     for (let x = -BASE_SCALE * 2.5; x <= BASE_SCALE * 2.5; x += BASE_SCALE) {
       const base = -SLAB - STONE_RELIEF;
       out.push(entry('cobble_road', x, base, z, 0, BASE_SCALE));
       if (Math.abs(x) > STREET.curb) {
-        out.push(entry('cobble_road', x, base + SLAB, z, 0, BASE_SCALE));
-        out.push(entry('cobble_road', x, base + 2 * SLAB, z, 0, BASE_SCALE));
+        for (let slab = 1; slab <= SIDEWALK_SLABS; slab += 1) out.push(entry('cobble_road', x, base + slab * SLAB, z, 0, BASE_SCALE));
       }
-    }
-  }
-
-  // Loose cobblestones on the road, rows offset like a running bond, each a little
-  // tilted and turned so the ink pass outlines every stone.
-  const columns = Math.floor((STREET.curb * 2) / STONE_PITCH);
-  const startX = -((columns - 1) * STONE_PITCH) / 2;
-  let row = 0;
-  for (let z = STONES_FROM_Z; z > STONES_TO_Z; z -= STONE_PITCH, row += 1) {
-    const offset = row % 2 === 0 ? 0 : STONE_PITCH / 2;
-    for (let c = 0; c < columns - (row % 2); c += 1) {
-      const jitterX = (random() - 0.5) * 0.06;
-      const jitterZ = (random() - 0.5) * 0.06;
-      const turn = (random() - 0.5) * 0.12;
-      const tilt = (random() - 0.5) * 0.08;
-      const size = STONE_SCALE * (0.92 + random() * 0.12);
-      out.push(entry('cobble_road', startX + offset + c * STONE_PITCH + jitterX, 0, z + jitterZ, turn, size, tilt));
     }
   }
   return out;
@@ -442,6 +440,9 @@ function graveyardEntries(): LayoutEntry[] {
 // Street props: lanterns every 10 m, doorstep pumpkins, curb clutter
 // ---------------------------------------------------------------------------
 
+/** Distance from the road edge to a lamp post's pole center, in meters. */
+const LAMP_POST_FROM_CURB = 0.6;
+
 /** Lamp posts alternate sides every 10 m. The arm (model +Z) reaches over the street. */
 const LAMP_POSTS: readonly [Side, number][] = [
   [1, 17],
@@ -465,7 +466,8 @@ function doorDressing(houses: readonly House[]): LayoutEntry[] {
     const flip = random() > 0.5 ? 1 : -1;
     out.push(prop('pumpkin_jack', x, zDoor + flip * 0.95, facingStreet(house.side) + Math.PI / 2 + (random() - 0.5) * 0.6, 0.42));
     out.push(prop('pumpkin', x + house.side * 0.05, zDoor - flip * 1.0, random() * 6, 0.5));
-    if (random() > 0.4) out.push(prop('pumpkin_small', x - house.side * 0.45, zDoor - flip * 1.35, random() * 6, 0.5));
+    // The small one sits toward the street, but stays on the sidewalk, clear of the curb stones.
+    if (random() > 0.4) out.push(prop('pumpkin_small', x - house.side * 0.35, zDoor - flip * 1.35, random() * 6, 0.5));
   }
   return out;
 }
@@ -484,7 +486,7 @@ const CURB_KITS: readonly [KitKey, number][] = [
   ['fence_broken', 1.3],
   ['pumpkin_small', 0.6],
   ['pumpkin_jack', 0.42],
-  ['coffin', 1.8],
+  ['coffin', 1.6],
   ['pumpkin', 0.5],
 ];
 const GRAVEYARD_CURB_KITS: readonly [KitKey, number][] = [
@@ -502,9 +504,14 @@ function curbClutter(side: Side): LayoutEntry[] {
   for (let z = STREET.startZ - 0.9 - (side > 0 ? CURB_CLUTTER_PITCH / 2 : 0); z > STREET.endZ; z -= CURB_CLUTTER_PITCH, i += 1) {
     const kits = z >= GRAVEYARD_CURB_FROM_Z ? GRAVEYARD_CURB_KITS : CURB_KITS;
     const [kit, scale] = kits[i % kits.length]!;
-    // Long pieces lie along the curb; round ones get any turn.
-    const along = kit === 'coffin' || kit === 'fence_broken';
-    const rotY = along ? Math.PI / 2 + (random() - 0.5) * 0.4 : random() * Math.PI * 2;
+    // Long pieces lie along the curb (the fence runs along model x, the coffin along
+    // model z); round ones get any turn. Every piece stays clear of the curb stones.
+    const rotY =
+      kit === 'fence_broken'
+        ? Math.PI / 2 + (random() - 0.5) * 0.4
+        : kit === 'coffin'
+          ? (random() - 0.5) * 0.16
+          : random() * Math.PI * 2;
     const x = side * (CURB_CLUTTER_INNER + halfWidthX(kit, scale, rotY));
     out.push(prop(kit, x, z + (random() - 0.5) * 0.6, rotY, scale));
   }
@@ -526,7 +533,8 @@ function streetProps(): LayoutEntry[] {
   const out: LayoutEntry[] = [];
   for (const [side, z] of LAMP_POSTS) {
     // Model +Z is the arm. Ry(-90 degrees) points it to -X (from the right side to the center).
-    out.push(entry('lamp_post', side * (STREET.curb + 0.5), SIDEWALK_TOP, z, -side * (Math.PI / 2)));
+    // On the sidewalk, clear of the curb stones (the pole is 0.22 m in radius).
+    out.push(entry('lamp_post', side * (STREET.curb + LAMP_POST_FROM_CURB), SIDEWALK_TOP, z, -side * (Math.PI / 2)));
   }
   out.push(...doorDressing(RIGHT_HOUSES), ...doorDressing(LEFT_HOUSES));
   out.push(...curbClutter(1), ...curbClutter(-1));

@@ -26,6 +26,8 @@ export interface KitEntry {
   readonly remap?: AtlasRemapKey;
   /** Per mesh name overrides of `remap`, for parts that share atlas colors with the rest of the kit. */
   readonly meshRemap?: Readonly<Record<string, AtlasRemapKey>>;
+  /** Ground kit lit by the flat lantern pools instead of the point lights (render/lightPools.ts). */
+  readonly lightPools?: boolean;
 }
 
 export const KIT_REGISTRY = {
@@ -90,8 +92,19 @@ export const KIT_REGISTRY = {
   stairs_wood: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/stairs-wood.glb', category: 'building', remap: 'timber' },
 
   // Kenney Fantasy Town Kit: cobblestone street
-  cobble_road: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/road.glb', category: 'ground', remap: 'stone' },
-  cobble_curb: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/road-curb.glb', category: 'ground', remap: 'stone' },
+  // (the cobblestones and curb stones themselves are built in code: level/cobbles.ts)
+  cobble_road: {
+    path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/road.glb',
+    category: 'ground',
+    remap: 'stone',
+    lightPools: true,
+  },
+  cobble_curb: {
+    path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/road-curb.glb',
+    category: 'ground',
+    remap: 'stone',
+    lightPools: true,
+  },
 
   // Lanterns and candles
   lantern_wall: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/lantern.glb', category: 'light', remap: 'lantern' },

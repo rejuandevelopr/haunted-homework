@@ -19,6 +19,7 @@ import {
   type AtlasRemapKey,
   type AtlasRemapUniforms,
 } from './atlasRemap';
+import { LIGHT_POOL_PARS_GLSL, LIGHT_POOL_UNIFORMS } from './lightPools';
 import { nearestToken, paletteColor, type PaletteToken } from './palette';
 
 /**
@@ -87,11 +88,20 @@ float hlkShadowBand = 1.0 - smoothstep( ${TOON_SHADOW_EDGE[0].toFixed(2)}, ${TOO
 vec3 hlkUnshadowed = totalEmissiveRadiance + hlkPointLight;
 outgoingLight -= hlkUnshadowed;
 outgoingLight = mix( outgoingLight, hlkShadowTint, hlkShadowStrength * hlkShadowBand );
+#ifdef HLK_LIGHT_POOLS
+// Ground: the flat lantern pools (lightPools.ts) replace the point lights.
+outgoingLight += totalEmissiveRadiance + hlkLightPool( diffuseColor.rgb );
+#else
 outgoingLight += hlkUnshadowed;
+#endif
 #include <opaque_fragment>`;
 
 const FRAGMENT_PARS_GLSL =
-  'uniform vec3 hlkShadowTint;\nuniform float hlkShadowStrength;\n' + ATLAS_REMAP_PARS_GLSL + '\nvoid main() {';
+  'uniform vec3 hlkShadowTint;\nuniform float hlkShadowStrength;\n' +
+  ATLAS_REMAP_PARS_GLSL +
+  '\n' +
+  LIGHT_POOL_PARS_GLSL +
+  '\nvoid main() {';
 
 const MAP_REMAP_GLSL = 'vec3 hlkGlow = vec3( 0.0 );\n#include <map_fragment>\n' + ATLAS_REMAP_GLSL;
 const EMISSIVE_GLOW_GLSL = '#include <emissivemap_fragment>\ntotalEmissiveRadiance += hlkGlow;';
@@ -111,7 +121,8 @@ export const HEIGHT_FOG_UNIFORMS = {
   hlkHeightFogFalloff: { value: 2.5 },
 };
 
-const FOG_PARS_VERTEX_GLSL = '#include <fog_pars_vertex>\nvarying float vHlkWorldY;';
+const FOG_PARS_VERTEX_GLSL =
+  '#include <fog_pars_vertex>\nvarying float vHlkWorldY;\n#ifdef HLK_LIGHT_POOLS\nvarying vec2 vHlkWorldXZ;\n#endif';
 const FOG_VERTEX_GLSL = /* glsl */ `#include <fog_vertex>
 {
   vec4 hlkWorld = vec4( transformed, 1.0 );
@@ -120,6 +131,9 @@ const FOG_VERTEX_GLSL = /* glsl */ `#include <fog_vertex>
   #endif
   hlkWorld = modelMatrix * hlkWorld;
   vHlkWorldY = hlkWorld.y;
+  #ifdef HLK_LIGHT_POOLS
+  vHlkWorldXZ = hlkWorld.xz;
+  #endif
 }`;
 const FOG_PARS_FRAGMENT_GLSL = /* glsl */ `#include <fog_pars_fragment>
 varying float vHlkWorldY;
@@ -155,7 +169,7 @@ export function fogFactorAt(
 }
 
 /** Bumped whenever the shader patch changes, so three never reuses an old program. */
-export const TOON_PROGRAM_CACHE_KEY = 'hlk-toon-hard-hemi-shadow-band-remap-height-fog';
+export const TOON_PROGRAM_CACHE_KEY = 'hlk-toon-hard-hemi-shadow-band-remap-height-fog-light-pools';
 
 /** The parts of three's shader object the patch touches. */
 export interface ToonShader {
@@ -193,6 +207,11 @@ export function patchToonShader(shader: ToonShader, remap: AtlasRemapUniforms | 
   shader.uniforms['hlkHeightFogDensity'] = HEIGHT_FOG_UNIFORMS.hlkHeightFogDensity;
   shader.uniforms['hlkHeightFogBase'] = HEIGHT_FOG_UNIFORMS.hlkHeightFogBase;
   shader.uniforms['hlkHeightFogFalloff'] = HEIGHT_FOG_UNIFORMS.hlkHeightFogFalloff;
+  shader.uniforms['hlkPools'] = LIGHT_POOL_UNIFORMS.hlkPools;
+  shader.uniforms['hlkPoolCount'] = LIGHT_POOL_UNIFORMS.hlkPoolCount;
+  shader.uniforms['hlkPoolColor'] = LIGHT_POOL_UNIFORMS.hlkPoolColor;
+  shader.uniforms['hlkPoolStrength'] = LIGHT_POOL_UNIFORMS.hlkPoolStrength;
+  shader.uniforms['hlkPoolShape'] = LIGHT_POOL_UNIFORMS.hlkPoolShape;
   if (remap) {
     shader.uniforms['hlkRemapFrom'] = remap.hlkRemapFrom;
     shader.uniforms['hlkRemapTo'] = remap.hlkRemapTo;
@@ -238,6 +257,14 @@ interface SourceMaterialFields {
   side?: Side;
 }
 
+export interface ToonMaterialOptions {
+  /**
+   * Ground material: lit by the flat lantern pools (lightPools.ts) instead of the
+   * point lights. For cobbles, curbs and sidewalk slabs.
+   */
+  lightPools?: boolean;
+}
+
 const cache = new Map<string, MeshToonMaterial>();
 const created = new WeakSet<Material>();
 
@@ -250,8 +277,13 @@ export function isToonMaterial(material: Material): material is MeshToonMaterial
  * Returns the shared toon material that replaces `source`. Sources with the same
  * map, palette colors and blend settings get the same material instance.
  */
-export function getToonMaterial(source: Material, remapKey: AtlasRemapKey | null = null): MeshToonMaterial {
+export function getToonMaterial(
+  source: Material,
+  remapKey: AtlasRemapKey | null = null,
+  options: ToonMaterialOptions = {},
+): MeshToonMaterial {
   if (isToonMaterial(source)) return source;
+  const lightPools = options.lightPools ?? false;
 
   const s = source as Material & SourceMaterialFields;
   const map = s.map ?? null;
@@ -281,13 +313,14 @@ export function getToonMaterial(source: Material, remapKey: AtlasRemapKey | null
     side,
     vertexColors,
     remap ?? '-',
+    lightPools ? 'pools' : '-',
   ].join('|');
 
   const cached = cache.get(key);
   if (cached) return cached;
 
   const material = new MeshToonMaterial({
-    name: `toon:${colorToken ?? map?.name ?? 'map'}${remap ? `:${remap}` : ''}`,
+    name: `toon:${colorToken ?? map?.name ?? 'map'}${remap ? `:${remap}` : ''}${lightPools ? ':pools' : ''}`,
     gradientMap: getToonRamp(),
     map,
     color: colorToken ? paletteColor(colorToken) : new Color(0xffffff), // palette-guard-ignore: identity tint, the atlas map carries the color
@@ -307,6 +340,10 @@ export function getToonMaterial(source: Material, remapKey: AtlasRemapKey | null
   });
   const remapUniforms = remap ? atlasRemapUniforms(remap) : null;
   if (remap) material.defines = { ...material.defines, HLK_ATLAS_REMAP: '' };
+  if (lightPools) {
+    material.defines = { ...material.defines, HLK_LIGHT_POOLS: '' };
+    material.userData['lightPools'] = true;
+  }
   material.onBeforeCompile = (shader) => patchToonShader(shader, remapUniforms);
   material.customProgramCacheKey = () => TOON_PROGRAM_CACHE_KEY;
   if (remap) material.userData['atlasRemap'] = remap;
@@ -325,6 +362,8 @@ export interface ToonifyOptions {
   remap?: AtlasRemapKey;
   /** Per mesh name overrides of `remap`, for kits whose parts share atlas colors (a door in a wall). */
   meshRemap?: Readonly<Record<string, AtlasRemapKey>>;
+  /** Ground kit: lantern pools instead of point lights (see `ToonMaterialOptions`). */
+  lightPools?: boolean;
 }
 
 function isMesh(object: Object3D): object is Mesh {
@@ -340,7 +379,7 @@ export function toonify<T extends Object3D>(root: T, options: ToonifyOptions = {
   const replaced = new Set<Material>();
 
   const convert = (material: Material, remap: AtlasRemapKey | null): MeshToonMaterial => {
-    const toon = getToonMaterial(material, remap);
+    const toon = getToonMaterial(material, remap, { lightPools: options.lightPools ?? false });
     if (toon !== material) replaced.add(material);
     return toon;
   };

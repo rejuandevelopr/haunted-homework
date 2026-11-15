@@ -45,13 +45,17 @@ Inverted sphere, custom ShaderMaterial: 2 octave fbm noise clouds stepped into 3
 `THREE.FogExp2` in dusk-teal at night, density 0.0275 so the street end (40 m) is about 70 percent faded. On top of it the toon shader adds a height fog layer in the same color (density 0.03 per meter at street level, thinning by 37 percent every 2.5 m up), so the far cobbles and doorsteps are about 90 percent mist while roofs keep their silhouettes. Both thin out and turn paler (mist) toward sunrise.
 
 ### Outline distance fade
-Silhouettes fade from 24 to 55 m. Small detail fades earlier (10 to 22 m): crease lines fade out and the depth threshold rises from 0.02 to 0.08, so pixel sized cobblestone gaps stop flickering while building edges stay.
+Silhouettes fade from 24 to 55 m. Small detail fades earlier (10 to 22 m): crease lines fade out and the depth threshold rises from 0.02 to 0.08, so pixel sized cobblestone gaps stop flickering while building edges stay. Ground detail fades earlier still (4 to 9 m): where a tap faces up (stone tops and bevels), crease lines fade and the depth threshold rises to 0.06, so cobble joints stop drawing dashes while curb steps and props keep their lines. The outline effect gets world up in view space from the camera every frame.
+
+### Cobblestones and curbs
+`level/cobbles.ts` builds the road in code from a seed: chunky stone blocks (0.56 to 0.84 m across the street, 0.32 m deep, 10 cm proud of an ink-night gap floor) in a running bond, and a row of long curb stones along each road edge, 3 cm above the sidewalk. Each block has a flat stone-blue top, a 32 degree mist bevel (under the crease angle, so no line inside a stone) and night-navy sides (the outline). One instanced mesh per stone kind, a material per face group.
 
 ### Lighting
 - Key light: one directional light (`render/lighting.ts`). Moon in `moonlight` (#DCE8F5, pale blue-white) at 26 degrees at night, turning into the sun (#FFE3A3) at sunrise. One shadow map 2048. Each time the light moves, the orthographic shadow frustum is fitted to the play area box as seen from the light, and the biases follow the fit: normal bias 2 texels, depth bias 2 cm. Toon materials cast from front faces (`shadowSide = side`), so faces turned away from the light never test against their own depth.
 - Shadow band: the toon shader keeps the light in shadow and instead tints the result 60% toward `night-navy`, thresholding the PCF result into a hard edge. Shadows are never pure black.
 - Warm light only from lanterns and candles, in `candle` or `pumpkin`, so light pools contrast with the cool night. Point lights only for the 3 or 4 nearest lanterns (rest use emissive + bloom) to save performance. `render/lanternLights.ts` keeps a fixed pool of 4 pumpkin point lights (110 cd, 6.5 m range, decay 2) and moves them to the lanterns nearest the camera every frame. A light fades to zero before it hands over to the next lantern, so nothing pops, and the shader light count never changes.
 - Lantern light and emissive glow are kept out of the moon shadow tint, so a pool inside a house's moon shadow stays warm.
+- Ground light pools (`render/lightPools.ts`): ground materials (cobbles, curbs, sidewalk slabs) get a flat two band pumpkin pool under every lantern anchor instead of the point lights, so every lantern has a pool on the stones, near or far, and pools follow the lanterns if they move.
 - Night levels: moon 0.7, hemisphere 0.45, so the street reads dark navy and the pools carry the light.
 - Hemisphere light: dusk-teal sky, stone-blue ground at night.
 

@@ -49,6 +49,28 @@ export interface OutlineSettings {
    * facades against the sky and each other (tens of percent).
    */
   depthThresholdFar: number;
+  /**
+   * View distance in meters where crease lines on the ground (cobblestones, curb tops)
+   * start fading. Ground detail shrinks faster than walls: seen from eye height a
+   * cobble row is foreshortened, so it is under 3 px deep past about 12 m and a 3 px
+   * line would cover it. Walls keep their creases until `detailFadeStart`.
+   */
+  groundFadeStart: number;
+  /** View distance in meters where ground crease lines are gone. */
+  groundFadeEnd: number;
+  /**
+   * Depth threshold on the ground past `groundFadeEnd`. The joints between cobbles
+   * are channels along the view: looking down one, the next row's stone face sits
+   * about 0.37 m behind the stone tops beside it (under 4 % at 10 m), which drew
+   * broken black dashes. A curb step (about 10 %) and a pumpkin against the street
+   * (over 40 %) keep their lines.
+   */
+  groundDepthThreshold: number;
+  /**
+   * A crease counts as ground when one of its taps faces up at least this much
+   * (dot of the normal with world up): stone tops and their bevels, not walls or roofs.
+   */
+  groundNormalMin: number;
 }
 
 export interface BloomSettings {
@@ -108,6 +130,15 @@ export const DEFAULT_POST_SETTINGS: Readonly<PostSettings> = {
     // the base behind it, which measures about 0.03. A facade 5 m in front of the
     // next one measures about 0.17 at 24 m and keeps a full line.
     depthThresholdFar: 0.08,
+    // A 0.37 m cobble row seen from 1.6 m is about 7 px deep at 8 m and 3 px at 12 m.
+    // Past about 5 m the gap between rows hides behind the nearer stone, so only the
+    // joints inside each row kept a line and the rows broke up into dashes. Past the
+    // fade, the mist rims and dark sides of the stones carry the pattern.
+    groundFadeStart: 4,
+    groundFadeEnd: 9,
+    groundDepthThreshold: 0.06,
+    // cos 37 degrees: stone tops and their 32 degree bevels count, walls and roofs do not.
+    groundNormalMin: 0.8,
   },
   bloom: {
     luminanceThreshold: 1,
