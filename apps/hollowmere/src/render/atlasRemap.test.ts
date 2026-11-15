@@ -3,6 +3,8 @@ import { getKitEntry, listKitKeys } from '../level/kitRegistry';
 import {
   ATLAS_REMAP_MAX,
   ATLAS_REMAPS,
+  CHARACTER_REMAP_KEYS,
+  CHARACTER_TOKENS,
   ENVIRONMENT_TOKENS,
   atlasRemapUniforms,
   remapAtlasColor,
@@ -14,12 +16,26 @@ const keys = Object.keys(ATLAS_REMAPS) as AtlasRemapKey[];
 
 describe('atlas remap tables', () => {
   /** **Validates: Requirements 2** (colors only from palette tokens; no pink, brown-red or green surfaces) */
-  it('only map to environment palette tokens', () => {
+  it('only map to environment palette tokens (character tables may add bone and blood-candy)', () => {
     for (const key of keys) {
+      const allowed = CHARACTER_REMAP_KEYS.includes(key) ? CHARACTER_TOKENS : ENVIRONMENT_TOKENS;
       for (const entry of ATLAS_REMAPS[key]) {
-        expect(ENVIRONMENT_TOKENS).toContain(entry.to);
+        expect(allowed, `${key} ${entry.from}`).toContain(entry.to);
       }
     }
+  });
+
+  /** **Validates: Requirements 5** (the skeleton reads against the blue night) */
+  it('turns the skeleton atlas into bone with a blood-candy cloak and dark sockets', () => {
+    // Bone shades sampled by the head, body and limbs.
+    for (const bone of ['#ebd6c0', '#e0bd99', '#d1a06c', '#b78a5e']) expect(remapAtlasColor('skeleton', bone).to).toBe('bone');
+    // Cloak shades.
+    for (const cloak of ['#ab684f', '#b67554', '#a16049', '#864532']) {
+      expect(remapAtlasColor('skeleton', cloak).to).toBe('blood-candy');
+    }
+    // Eye socket shading never turns red.
+    for (const socket of ['#422b2c', '#6c4c3c', '#72513e']) expect(remapAtlasColor('skeleton', socket).to).toBe('ink-night');
+    expect(remapAtlasColor('skeleton', '#544742').to).toBe('night-navy'); // leather straps
   });
 
   it('fit the shader and every source maps to itself', () => {

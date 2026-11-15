@@ -131,9 +131,36 @@ export const ATLAS_REMAPS = {
     { from: '#adbac1', to: 'stone-blue' },
     { from: '#60544a', to: 'night-navy' },
   ],
+  /**
+   * KayKit Skeleton Minion (a character, so bone and blood-candy are allowed): the
+   * painted tan bone gradient becomes flat bone (the toon ramp does the shading),
+   * the brown-red cloak blood-candy, so the skeleton reads against the blue night.
+   * Eye sockets and dark gaps go ink dark, leather straps dark navy, iron stone.
+   */
+  skeleton: [
+    { from: '#f2e7db', to: 'bone' },
+    { from: '#e3bf9e', to: 'bone' },
+    { from: '#d6a97b', to: 'bone' },
+    { from: '#c79765', to: 'bone' },
+    { from: '#bb8c61', to: 'bone' },
+    { from: '#9e7354', to: 'stone-blue' },
+    { from: '#73523f', to: 'ink-night' },
+    { from: '#482f2f', to: 'ink-night' },
+    { from: '#bf7b59', to: 'blood-candy' },
+    { from: '#a9674e', to: 'blood-candy' },
+    { from: '#844632', to: 'blood-candy' },
+    { from: '#6e6055', to: 'night-navy' },
+    { from: '#544742', to: 'night-navy' },
+    { from: '#9fa6a8', to: 'mist' },
+    { from: '#7e8283', to: 'stone-blue' },
+    { from: '#151b1e', to: 'ink-night' },
+  ],
 } as const satisfies Record<string, readonly AtlasRemapEntry[]>;
 
 export type AtlasRemapKey = keyof typeof ATLAS_REMAPS;
+
+/** Tables for characters. They may also use the character tokens (art-style.md: bone and blood-candy). */
+export const CHARACTER_REMAP_KEYS: readonly AtlasRemapKey[] = ['skeleton'];
 
 /** Largest table the shader holds. */
 export const ATLAS_REMAP_MAX = 16;
@@ -149,6 +176,9 @@ export const ENVIRONMENT_TOKENS: readonly PaletteToken[] = [
   'candle',
   'ink',
 ];
+
+/** Palette tokens a character surface may become: the environment tokens plus bone and blood-candy. */
+export const CHARACTER_TOKENS: readonly PaletteToken[] = [...ENVIRONMENT_TOKENS, 'bone', 'blood-candy'];
 
 interface Rgb {
   r: number;

@@ -8,7 +8,7 @@ Status key: planned, downloaded, in game, cut
 
 | Asset | Pack | Author | Source | License | Status | Used for |
 |---|---|---|---|---|---|---|
-| Skeleton characters | KayKit Skeletons 1.1 (FREE) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-skeletons | CC0 | downloaded | Main enemies (Skeleton_Minion, Skeleton_Warrior) and Rig_Medium movement and general clips |
+| Skeleton characters | KayKit Skeletons 1.1 (FREE) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-skeletons | CC0 | in game | Main enemies (Skeleton_Minion, Skeleton_Warrior) and Rig_Medium movement and general clips. Skeleton_Minion with the Idle_A clip from Rig_Medium_General stands in the look test street (apps/hollowmere/src/entities/EnemyPreview.ts) |
 | Character animations | KayKit Character Animations 1.1 | Kay Lousberg | https://kaylousberg.itch.io/kaykit-character-animations | CC0 | downloaded | Not in the kit registry yet. Optimized to assets/models, not committed until a character needs it |
 | Halloween props | KayKit Halloween Bits 1.0 (FREE) | Kay Lousberg | https://kaylousberg.itch.io/halloween-bits | CC0 | downloaded | Pumpkins, grave mound, lanterns, candles |
 | Town buildings and cobblestone | Fantasy Town Kit 2.0 | Kenney | https://kenney.nl/assets/fantasy-town-kit | CC0 | downloaded | Half timbered walls, roofs, overhangs, cobble road and curb, wall lantern |

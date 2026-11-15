@@ -1,5 +1,6 @@
 import { FogExp2, HemisphereLight, PerspectiveCamera, Scene, Timer } from 'three';
 import { AssetLoader } from './core/AssetLoader';
+import { EnemyPreview } from './entities/EnemyPreview';
 import { PlayerController } from './entities/PlayerController';
 import { PlayerInput } from './entities/PlayerInput';
 import { buildColliders } from './level/colliders';
@@ -57,8 +58,12 @@ scene.add(hemisphere, keyLight, keyLight.target);
 
 // Every layout passes the parser before it reaches the scene builder.
 const layout = parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS);
-const level = await buildLevel(layout, new AssetLoader());
+const assets = new AssetLoader();
+const [level, skeleton] = await Promise.all([buildLevel(layout, assets), EnemyPreview.load(assets)]);
 scene.add(level.root);
+
+// One KayKit skeleton idling in the street, to judge how characters sit in the world.
+scene.add(skeleton);
 
 // The player walks the street: one BVH over every solid entry, capsule collision,
 // WASD and mouse look (click the canvas to lock the pointer).
@@ -123,6 +128,7 @@ renderer.webgl.setAnimationLoop((time: number) => {
   timer.update(time);
   const delta = timer.getDelta();
   player?.update(delta);
+  skeleton.update(delta);
   sky.update(timer.getElapsed());
   embers.update(timer.getElapsed());
   lanternLights.update(camera.position);

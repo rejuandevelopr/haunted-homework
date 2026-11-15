@@ -90,7 +90,11 @@ export const KIT_REGISTRY = {
   fence_broken: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/iron-fence-damaged.glb', category: 'prop', remap: 'iron' },
 
   // KayKit Skeletons: enemies plus the shared Rig_Medium animation clips
-  skeleton: { path: 'models/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb', category: 'character' },
+  skeleton: {
+    path: 'models/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb',
+    category: 'character',
+    remap: 'skeleton',
+  },
   skeleton_warrior: {
     path: 'models/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb',
     category: 'character',
