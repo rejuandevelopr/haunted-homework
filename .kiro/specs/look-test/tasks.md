@@ -40,7 +40,7 @@
   - Pointer lock, WASD, capsule collision with BVH, street bounds.
   - _Requirements: 1_
 
-- [ ] 9. Skeleton preview
+- [x] 9. Skeleton preview
   - Load KayKit skeleton, toonify, play idle animation.
   - _Requirements: 5_
 
