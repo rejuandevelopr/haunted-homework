@@ -15,6 +15,7 @@ import { Renderer } from './render/Renderer';
 import { Sky } from './render/Sky';
 import { NIGHT, TIME_OF_DAY_SCRUB_RATE, TimeOfDay } from './render/timeOfDay';
 import { HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
+import { Hud } from './ui/Hud';
 
 const container = document.getElementById('app');
 if (!container) throw new Error('Missing #app container');
@@ -47,6 +48,9 @@ if (import.meta.env.DEV) {
 // Glowing particles, drawn after the normal pass so they never get ink lines.
 const overlay = new Scene();
 const renderer = new Renderer(container, scene, camera, { overlay });
+
+// Static HUD mockup over the canvas. One root element, so screenshot mode can hide it.
+new Hud();
 
 // Fog, ambient and the key light (moon at night, sun at sunrise). Their colors,
 // strengths and the key light direction all come from the time of day.

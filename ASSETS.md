@@ -51,7 +51,8 @@ Packs are unzipped into `asset-packs/` (not committed) and converted with `npm r
 
 | Font | Source | License | Used for |
 |---|---|---|---|
-| Special Elite | Google Fonts | Apache 2.0 | Orders and narrator text |
+| Special Elite | Google Fonts (loaded from fonts.googleapis.com in apps/hollowmere/index.html) | Apache 2.0 | Orders and narrator text. In game: HUD orders box |
+| Barlow Condensed (800) | Google Fonts (loaded from fonts.googleapis.com in apps/hollowmere/index.html) | OFL | Bold condensed sans for HUD numbers and tag labels. In game: HUD |
 | Creepster | Google Fonts | OFL | Big titles only |
 
 ## Pre-existing code

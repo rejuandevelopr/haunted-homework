@@ -1,0 +1,313 @@
+/*
+ * HUD (look test mockup). One root element, #hud, layered over the canvas.
+ * Every color is a palette variable (--hlk-<token>), set on #hud by Hud.ts from
+ * palette.ts. Layout follows docs/concept/gameplay.jpg: orders top left, candle
+ * health bottom left, abilities bottom center, ammo bottom right.
+ */
+
+#hud {
+  --hud-unit: clamp(9px, 1.35vh, 16px);
+  --hud-outline: calc(var(--hud-unit) * 0.3);
+  --hud-font-text: 'Special Elite', 'Courier New', monospace;
+  --hud-font-num: 'Barlow Condensed', 'Arial Narrow', 'Impact', sans-serif;
+
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--hud-font-text);
+  color: var(--hlk-ink);
+}
+
+#hud[hidden] {
+  display: none;
+}
+
+#hud *,
+#hud *::before,
+#hud *::after {
+  box-sizing: border-box;
+}
+
+/* Parchment tag: bone with ink text and an ink outline. */
+#hud .hud-tag {
+  margin: 0;
+  display: inline-block;
+  padding: calc(var(--hud-unit) * 0.3) calc(var(--hud-unit) * 1.1);
+  background: var(--hlk-bone);
+  color: var(--hlk-ink);
+  border: var(--hud-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 0.4);
+  box-shadow: 0 calc(var(--hud-unit) * 0.25) 0 var(--hlk-ink);
+  font-family: var(--hud-font-num);
+  font-weight: 800;
+  font-size: calc(var(--hud-unit) * 2.2);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Round badge with a thick ink outline. */
+#hud .hud-badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--hlk-night-navy);
+  border: calc(var(--hud-unit) * 0.4) solid var(--hlk-ink);
+  border-radius: 50%;
+  box-shadow:
+    0 calc(var(--hud-unit) * 0.3) 0 var(--hlk-ink),
+    inset 0 0 0 calc(var(--hud-unit) * 0.2) var(--hlk-stone-blue);
+}
+
+#hud .hud-icon {
+  display: block;
+  width: 70%;
+  height: 70%;
+  overflow: visible;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Icon paint: palette variables only. */
+#hud .fill-pumpkin { fill: var(--hlk-pumpkin); }
+#hud .fill-candle { fill: var(--hlk-candle); }
+#hud .fill-bone { fill: var(--hlk-bone); }
+#hud .fill-mist { fill: var(--hlk-mist); }
+#hud .fill-blood { fill: var(--hlk-blood-candy); }
+#hud .fill-ink { fill: var(--hlk-ink); }
+#hud .no-fill { fill: none; }
+#hud .ink-stroke { stroke: var(--hlk-ink); stroke-width: 3; }
+
+/* ---------- Orders box, top left ---------- */
+
+#hud .hud-orders {
+  position: absolute;
+  top: calc(var(--hud-unit) * 2.4);
+  left: calc(var(--hud-unit) * 2.4);
+  width: calc(var(--hud-unit) * 30);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--hud-unit) * 0.6);
+}
+
+#hud .hud-orders-title {
+  background: var(--hlk-pumpkin);
+  font-size: calc(var(--hud-unit) * 2.4);
+  transform: rotate(-2deg);
+}
+
+#hud .hud-order-list {
+  width: 100%;
+  margin: 0;
+  padding: calc(var(--hud-unit) * 1.1) calc(var(--hud-unit) * 1.3);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--hud-unit) * 0.8);
+  background: var(--hlk-bone);
+  border: var(--hud-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 0.5);
+  box-shadow: 0 calc(var(--hud-unit) * 0.3) 0 var(--hlk-ink);
+}
+
+#hud .hud-order {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--hud-unit) * 0.9);
+  font-family: var(--hud-font-text);
+  font-size: calc(var(--hud-unit) * 1.45);
+  line-height: 1.25;
+  color: var(--hlk-ink);
+}
+
+#hud .hud-checkbox {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--hud-unit) * 1.7);
+  height: calc(var(--hud-unit) * 1.7);
+  margin-top: calc(var(--hud-unit) * 0.1);
+  border: calc(var(--hud-unit) * 0.22) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 0.3);
+  background: var(--hlk-bone);
+  font-family: var(--hud-font-num);
+  font-weight: 800;
+  font-size: calc(var(--hud-unit) * 1.5);
+  line-height: 1;
+  color: var(--hlk-ink);
+}
+
+#hud .hud-order.is-done .hud-checkbox {
+  background: var(--hlk-slime);
+}
+
+#hud .hud-order.is-done > span:last-child {
+  text-decoration: line-through;
+  text-decoration-thickness: calc(var(--hud-unit) * 0.18);
+}
+
+/* ---------- Candle health, bottom left ---------- */
+
+#hud .hud-health {
+  position: absolute;
+  left: calc(var(--hud-unit) * 2.4);
+  bottom: calc(var(--hud-unit) * 2.4);
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--hud-unit) * 0.8);
+}
+
+#hud .hud-badge-candle {
+  width: calc(var(--hud-unit) * 7.5);
+  height: calc(var(--hud-unit) * 7.5);
+}
+
+#hud .hud-badge-candle .hud-icon {
+  width: 78%;
+  height: 78%;
+}
+
+#hud .hud-health-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--hud-unit) * 0.7);
+  padding-bottom: calc(var(--hud-unit) * 0.4);
+}
+
+#hud .hud-health-label {
+  transform: rotate(-1.5deg);
+}
+
+#hud .hud-bar {
+  position: relative;
+  width: calc(var(--hud-unit) * 24);
+  height: calc(var(--hud-unit) * 2.4);
+  background: var(--hlk-ink-night);
+  border: var(--hud-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 1.2);
+  box-shadow: 0 calc(var(--hud-unit) * 0.25) 0 var(--hlk-ink);
+  overflow: hidden;
+}
+
+#hud .hud-bar-fill {
+  height: 100%;
+  background: var(--hlk-blood-candy);
+  border-right: calc(var(--hud-unit) * 0.2) solid var(--hlk-ink);
+}
+
+/* ---------- Abilities, bottom center ---------- */
+
+#hud .hud-abilities {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--hud-unit) * 2.4);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  gap: calc(var(--hud-unit) * 1.6);
+}
+
+#hud .hud-ability {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+#hud .hud-badge-ability {
+  width: calc(var(--hud-unit) * 6.2);
+  height: calc(var(--hud-unit) * 6.2);
+}
+
+#hud .hud-keycap {
+  position: absolute;
+  right: calc(var(--hud-unit) * -0.5);
+  bottom: calc(var(--hud-unit) * -0.7);
+  min-width: calc(var(--hud-unit) * 2.3);
+  padding: 0 calc(var(--hud-unit) * 0.4);
+  text-align: center;
+  background: var(--hlk-bone);
+  color: var(--hlk-ink);
+  border: calc(var(--hud-unit) * 0.25) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 0.4);
+  font-family: var(--hud-font-num);
+  font-weight: 800;
+  font-size: calc(var(--hud-unit) * 1.7);
+  line-height: 1.3;
+}
+
+/* Recharging: dimmed icon, the keycap stays readable. */
+#hud .hud-ability.is-cooling .hud-icon {
+  opacity: 0.35;
+}
+
+#hud .hud-ability.is-cooling .hud-badge {
+  background: var(--hlk-ink-night);
+}
+
+#hud .hud-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Ammo, bottom right ---------- */
+
+#hud .hud-ammo {
+  position: absolute;
+  right: calc(var(--hud-unit) * 2.4);
+  bottom: calc(var(--hud-unit) * 2.4);
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--hud-unit) * 0.8);
+  flex-direction: row-reverse;
+}
+
+#hud .hud-badge-ammo {
+  width: calc(var(--hud-unit) * 6.6);
+  height: calc(var(--hud-unit) * 6.6);
+}
+
+#hud .hud-ammo-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--hud-unit) * 0.3);
+  padding-bottom: calc(var(--hud-unit) * 0.2);
+}
+
+#hud .hud-ammo-label {
+  font-size: calc(var(--hud-unit) * 1.7);
+  transform: rotate(1.5deg);
+}
+
+#hud .hud-ammo-count {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--hud-unit) * 0.5);
+  font-family: var(--hud-font-num);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--hlk-bone);
+  /* Ink outline around the numbers so they read on any background. */
+  -webkit-text-stroke: calc(var(--hud-unit) * 0.3) var(--hlk-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 calc(var(--hud-unit) * 0.25) 0 var(--hlk-ink);
+}
+
+#hud .hud-ammo-current {
+  font-size: calc(var(--hud-unit) * 5);
+}
+
+#hud .hud-ammo-max {
+  font-size: calc(var(--hud-unit) * 2.6);
+  color: var(--hlk-mist);
+}
