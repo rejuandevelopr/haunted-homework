@@ -104,8 +104,9 @@ if (player) {
 
 // Warm light pools: point lights only at the lanterns nearest the camera; the rest
 // glow through their emissive glass and bloom.
-// Wall lanterns light from a little way out from their flame, so the wall behind
-// gets a soft pool instead of a blown out disc (SceneBuilder `POINT_LIGHT_OFFSETS`).
+// Wall lanterns light from a little way out from their flame (SceneBuilder
+// `POINT_LIGHT_OFFSETS`); walls and props draw that light as two hard pool bands
+// round the lantern (lanternLights.ts `DEFAULT_WALL_POOLS`).
 const lanternLights = new LanternLights(level.pointLights);
 scene.add(lanternLights);
 lanternLights.update(camera.position);

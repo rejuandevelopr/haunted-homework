@@ -22,6 +22,7 @@ import {
   Texture,
   type WebGLRenderer,
 } from 'three';
+import { WALL_POOL_UNIFORMS } from './lanternLights';
 import { SURFACE_TOKENS, paletteColor } from './palette';
 import { DEFAULT_TIME_OF_DAY } from './timeOfDay';
 import {
@@ -207,6 +208,23 @@ describe('getToonMaterial', () => {
       character: true,
     });
     expect(mesh.material.defines?.['HLK_CHARACTER']).toBe('');
+  });
+
+  /** **Validates: Requirements 2, 3** (walls stay cool blue; lantern light reads as hard pools) */
+  it('lights walls and props with hard lantern pool bands instead of the smooth point light', () => {
+    const shader = compileToon(getToonMaterial(new MeshStandardMaterial({ color: 0x4a5a6e })));
+    // The band sum runs inside the point light loop, before the spot lights.
+    const band = shader.fragmentShader.indexOf('hlkWallPool += hlkFade * hlkWallPoolBand( hlkLevel );');
+    expect(band).toBeGreaterThan(shader.fragmentShader.lastIndexOf('getPointLightInfo('));
+    expect(band).toBeLessThan(shader.fragmentShader.lastIndexOf('getSpotLightInfo('));
+    expect(shader.fragmentShader).toContain(
+      'outgoingLight += totalEmissiveRadiance + hlkWallPoolColor * diffuseColor.rgb * min( hlkWallPool, hlkWallPoolStrength.x );',
+    );
+    for (const name of Object.keys(WALL_POOL_UNIFORMS) as (keyof typeof WALL_POOL_UNIFORMS)[]) {
+      expect(shader.uniforms[name]).toBe(WALL_POOL_UNIFORMS[name]);
+    }
+    // Ground and character materials keep their own lantern rules: the band code is compiled out for them.
+    expect(shader.fragmentShader.split('#if !defined( HLK_LIGHT_POOLS ) && !defined( HLK_CHARACTER )').length - 1).toBe(3);
   });
 
   it('adds a height fog layer on top of the distance fog', () => {

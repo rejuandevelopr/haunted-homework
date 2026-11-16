@@ -58,8 +58,9 @@ export const WALL_LANTERN = {
  * `out` meters toward the street and `down` meters lower. At the flame it would sit
  * 0.65 m from the wall and burn a blown out disc into the plaster (light falls off
  * with distance squared) and light the lantern's own frame from inside. Out here the
- * wall is about 1.9 m away, like the old street lamps, so the wall gets a soft pool
- * round the lantern; a little lower, so the jutting story above gets less of it.
+ * wall is about 1.85 m away, like the old street lamps, so the wall gets a round pool
+ * centered on the lantern (drawn as hard bands, render/lanternLights.ts
+ * `DEFAULT_WALL_POOLS`); a little lower, so the jutting story above gets less of it.
  */
 export const WALL_LANTERN_LIGHT = { out: 1.2, down: 0.4 } as const;
 

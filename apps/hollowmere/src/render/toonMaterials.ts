@@ -20,6 +20,7 @@ import {
   type AtlasRemapKey,
   type AtlasRemapUniforms,
 } from './atlasRemap';
+import { WALL_POOL_LIGHT_GLSL, WALL_POOL_PARS_GLSL, WALL_POOL_UNIFORMS } from './lanternLights';
 import { LIGHT_POOL_PARS_GLSL, LIGHT_POOL_UNIFORMS } from './lightPools';
 import { nearestToken, paletteColor, type PaletteToken } from './palette';
 import { DEFAULT_SKY_SETTINGS, MOON_FOG_GLOW_POWER, skyDirection } from './skySettings';
@@ -70,10 +71,11 @@ export const POINT_LIGHT_INFO_LINE = 'getPointLightInfo( pointLight, geometryPos
 const POINT_LIGHT_RIM_GLSL = /* glsl */ `${POINT_LIGHT_INFO_LINE}
 		#ifdef HLK_CHARACTER
 		hlkRimSum += directLight.color * smoothstep( 0.0, 0.25, dot( geometryNormal, directLight.direction ) );
-		#endif`;
+		#endif${WALL_POOL_LIGHT_GLSL}`;
 
 const SHADOW_LIGHTS_CHUNK =
   'float hlkShadow = 1.0;\n#ifdef HLK_CHARACTER\nvec3 hlkRimSum = vec3( 0.0 );\n#endif\n' +
+  '#if !defined( HLK_LIGHT_POOLS ) && !defined( HLK_CHARACTER )\nfloat hlkWallPool = 0.0;\n#endif\n' +
   ShaderChunk.lights_fragment_begin
     .replace(DIRECTIONAL_SHADOW_LINE, () => DIRECTIONAL_SHADOW_CAPTURE)
     .replace(POINT_LIGHT_INFO_LINE, () => POINT_LIGHT_RIM_GLSL)
@@ -153,7 +155,9 @@ float hlkRimLit = max( hlkRimSum.r, max( hlkRimSum.g, hlkRimSum.b ) );
 float hlkRimMask = smoothstep( hlkRimEdge, hlkRimEdge + 0.06, 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ) );
 outgoingLight = mix( outgoingLight, hlkRimColor, hlkRimMask * smoothstep( hlkRimLight.x, hlkRimLight.y, hlkRimLit ) );
 #else
-outgoingLight += hlkUnshadowed;
+// Walls and props: the lantern light as two hard bands round each lantern (lanternLights.ts
+// WALL_POOL_UNIFORMS) instead of its smooth falloff, so facades stay cool blue outside the pool.
+outgoingLight += totalEmissiveRadiance + hlkWallPoolColor * diffuseColor.rgb * min( hlkWallPool, hlkWallPoolStrength.x );
 #endif
 #include <opaque_fragment>`;
 
@@ -163,6 +167,7 @@ const FRAGMENT_PARS_GLSL =
   '\n' +
   LIGHT_POOL_PARS_GLSL +
   CHARACTER_PARS_GLSL +
+  WALL_POOL_PARS_GLSL +
   '\nvoid main() {';
 
 const MAP_REMAP_GLSL = 'vec3 hlkGlow = vec3( 0.0 );\n#include <map_fragment>\n' + ATLAS_REMAP_GLSL;
@@ -257,7 +262,7 @@ export function fogFactorAt(
 
 /** Bumped whenever the shader patch changes, so three never reuses an old program. */
 export const TOON_PROGRAM_CACHE_KEY =
-  'hlk-toon-hard-hemi-shadow-band-remap-height-fog-moon-glow-light-pools-glow-pools-character-rim';
+  'hlk-toon-hard-hemi-shadow-band-remap-height-fog-moon-glow-light-pools-glow-pools-character-rim-wall-pools';
 
 /** The parts of three's shader object the patch touches. */
 export interface ToonShader {
@@ -277,6 +282,8 @@ export interface ToonShader {
  * - Height fog: a ground hugging mist layer on top of the distance fog.
  * - Characters (`HLK_CHARACTER`): lantern light lifts the albedo neutrally and shows
  *   as a thin warm rim on the edges facing the lantern (CHARACTER_LIGHT_UNIFORMS).
+ * - Walls and props (neither flag): lantern light in two hard bands round each lantern
+ *   (lanternLights.ts WALL_POOL_UNIFORMS) instead of its smooth falloff.
  */
 export function patchToonShader(shader: ToonShader, remap: AtlasRemapUniforms | null = null): void {
   // Function replacements, so "$" in three's chunks is never read as a pattern.
@@ -310,6 +317,10 @@ export function patchToonShader(shader: ToonShader, remap: AtlasRemapUniforms | 
   shader.uniforms['hlkRimEdge'] = CHARACTER_LIGHT_UNIFORMS.hlkRimEdge;
   shader.uniforms['hlkRimLight'] = CHARACTER_LIGHT_UNIFORMS.hlkRimLight;
   shader.uniforms['hlkCharacterLift'] = CHARACTER_LIGHT_UNIFORMS.hlkCharacterLift;
+  shader.uniforms['hlkWallPoolColor'] = WALL_POOL_UNIFORMS.hlkWallPoolColor;
+  shader.uniforms['hlkWallPoolLevels'] = WALL_POOL_UNIFORMS.hlkWallPoolLevels;
+  shader.uniforms['hlkWallPoolStrength'] = WALL_POOL_UNIFORMS.hlkWallPoolStrength;
+  shader.uniforms['hlkLanternFull'] = WALL_POOL_UNIFORMS.hlkLanternFull;
   if (remap) {
     shader.uniforms['hlkRemapFrom'] = remap.hlkRemapFrom;
     shader.uniforms['hlkRemapTo'] = remap.hlkRemapTo;
