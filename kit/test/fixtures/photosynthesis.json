@@ -1,0 +1,246 @@
+{
+  "id": "photosynthesis",
+  "title": "Photosynthesis and Habitats",
+  "subject": "science",
+  "gradeBand": "5-6",
+  "topic": "Science vocabulary: photosynthesis, producers and habitats",
+  "sources": [
+    {
+      "title": "Concepts of Biology, Chapter 5: Photosynthesis (OpenStax)",
+      "url": "https://openstax.org/details/books/concepts-biology",
+      "license": "CC BY 4.0"
+    },
+    {
+      "title": "Biology 2e, Chapter 8: Photosynthesis (OpenStax)",
+      "url": "https://openstax.org/details/books/biology-2e",
+      "license": "CC BY 4.0"
+    }
+  ],
+  "questions": [
+    {
+      "id": "ps-01",
+      "type": "multipleChoice",
+      "difficulty": 1,
+      "skillTag": "photosynthesis-vocab",
+      "prompt": "What is photosynthesis?",
+      "options": [
+        "How plants make food from light, water and air",
+        "How animals break down the food they eat",
+        "How plant roots drink water from the soil",
+        "How seeds travel to new places"
+      ],
+      "correctIndex": 0,
+      "explanation": "Photosynthesis is how plants use light energy, water and carbon dioxide to make their own sugar food.",
+      "distractorReasons": {
+        "1": "That is digestion. Plants do not eat food, they make it.",
+        "2": "Roots do take in water, but that is only one ingredient. Making food is photosynthesis.",
+        "3": "Seeds travelling is called seed dispersal. It has nothing to do with making food."
+      }
+    },
+    {
+      "id": "ps-02",
+      "type": "multipleChoice",
+      "difficulty": 1,
+      "skillTag": "photosynthesis-vocab",
+      "prompt": "Which part of most plants is the main place where photosynthesis happens?",
+      "options": ["Roots", "Leaves", "Flowers", "Seeds"],
+      "correctIndex": 1,
+      "explanation": "Leaves are wide and flat, so they catch lots of sunlight. They are the main food factories of a plant.",
+      "distractorReasons": {
+        "0": "Roots sit in dark soil. They soak up water and hold the plant in place.",
+        "2": "Flowers help the plant make seeds. The leaves do most of the food making.",
+        "3": "Seeds can grow into new plants, but they do not make food from sunlight."
+      }
+    },
+    {
+      "id": "ps-03",
+      "type": "multipleChoice",
+      "difficulty": 1,
+      "skillTag": "photosynthesis-vocab",
+      "prompt": "What is the name of the green stuff in leaves that captures sunlight?",
+      "options": ["Chlorophyll", "Carbon dioxide", "Glucose", "Oxygen"],
+      "correctIndex": 0,
+      "explanation": "Chlorophyll is the green substance in leaves. It captures light energy and makes leaves look green.",
+      "distractorReasons": {
+        "1": "Carbon dioxide is a gas from the air. It is an ingredient, not the green substance.",
+        "2": "Glucose is the sugar a plant makes. It is the food, not the light catcher.",
+        "3": "Oxygen is a gas plants give off. It is not the green substance in leaves."
+      }
+    },
+    {
+      "id": "ps-04",
+      "type": "multipleChoice",
+      "difficulty": 2,
+      "skillTag": "photosynthesis-process",
+      "prompt": "Which gas do plants take in from the air to use in photosynthesis?",
+      "options": ["Oxygen", "Carbon dioxide", "Nitrogen"],
+      "correctIndex": 1,
+      "explanation": "Plants take in carbon dioxide through tiny holes in their leaves and use it to build sugar.",
+      "distractorReasons": {
+        "0": "Plants give off oxygen during photosynthesis. They do not take it in as an ingredient.",
+        "2": "Air is mostly nitrogen, but plants do not use it for photosynthesis."
+      }
+    },
+    {
+      "id": "ps-05",
+      "type": "multipleChoice",
+      "difficulty": 2,
+      "skillTag": "photosynthesis-process",
+      "prompt": "Which gas do plants release into the air when they make food?",
+      "options": ["Carbon dioxide", "Oxygen", "Nitrogen"],
+      "correctIndex": 1,
+      "explanation": "Oxygen is released as a by-product of photosynthesis. Animals, including people, breathe it in.",
+      "distractorReasons": {
+        "0": "Carbon dioxide goes into the plant. It is an ingredient, not something it releases here.",
+        "2": "Plants do not make nitrogen. The oxygen they release comes from photosynthesis."
+      }
+    },
+    {
+      "id": "ps-06",
+      "type": "match",
+      "difficulty": 2,
+      "skillTag": "photosynthesis-vocab",
+      "prompt": "Match each word to its job in a plant.",
+      "pairs": [
+        { "left": "Chlorophyll", "right": "Catches sunlight" },
+        { "left": "Stomata", "right": "Tiny holes that let gases in and out" },
+        { "left": "Glucose", "right": "Sugar food the plant makes" },
+        { "left": "Roots", "right": "Soak up water from the soil" }
+      ],
+      "explanation": "Chlorophyll catches light, stomata let air in and out, glucose is the food, and roots take in water."
+    },
+    {
+      "id": "ps-07",
+      "type": "multipleChoice",
+      "difficulty": 3,
+      "skillTag": "photosynthesis-process",
+      "prompt": "Why do plants need sunlight for photosynthesis?",
+      "options": [
+        "It gives the energy to turn water and carbon dioxide into sugar",
+        "It is food that the leaves soak up like a sponge",
+        "It warms the soil so the roots can grow"
+      ],
+      "correctIndex": 0,
+      "explanation": "Sunlight is the energy source. Without it, a plant cannot turn water and carbon dioxide into sugar.",
+      "distractorReasons": {
+        "1": "Plants do not soak up food. They make their own sugar, using the energy of sunlight.",
+        "2": "Warm soil can help roots, but photosynthesis needs light energy in the leaves."
+      }
+    },
+    {
+      "id": "ps-08",
+      "type": "multipleChoice",
+      "difficulty": 4,
+      "skillTag": "photosynthesis-process",
+      "prompt": "A houseplant is kept in a dark closet for two weeks. What will most likely happen?",
+      "options": [
+        "Its leaves turn pale and it struggles to make food",
+        "It makes extra food from the darkness",
+        "It grows faster because it is cool",
+        "Nothing changes at all"
+      ],
+      "correctIndex": 0,
+      "explanation": "With no light, photosynthesis stops. The plant loses its green colour and runs low on sugar.",
+      "distractorReasons": {
+        "1": "Plants cannot make food from darkness. They need light energy for photosynthesis.",
+        "2": "Cool air does not make a plant grow faster. Without light it cannot make enough food.",
+        "3": "Plants depend on light for food, so two weeks in the dark changes them a lot."
+      }
+    },
+    {
+      "id": "ps-09",
+      "type": "multipleChoice",
+      "difficulty": 1,
+      "skillTag": "habitats",
+      "prompt": "What is a habitat?",
+      "options": [
+        "The place where an organism lives and finds what it needs",
+        "The food that an animal eats",
+        "A group of animals of the same kind",
+        "The weather in one place"
+      ],
+      "correctIndex": 0,
+      "explanation": "A habitat is the home of a living thing. It has the food, water and shelter the organism needs.",
+      "distractorReasons": {
+        "1": "That is a diet. A habitat is the place where the animal lives.",
+        "2": "A group of the same kind of animal is a population. A habitat is a place.",
+        "3": "That is climate or weather. A habitat is where living things make their home."
+      }
+    },
+    {
+      "id": "ps-10",
+      "type": "multipleChoice",
+      "difficulty": 2,
+      "skillTag": "habitats",
+      "prompt": "Which animal is best suited to a hot, dry desert habitat?",
+      "options": ["Polar bear", "Camel", "Beaver", "Dolphin"],
+      "correctIndex": 1,
+      "explanation": "Camels can go a long time without water and cope with heat. Their bodies fit the desert habitat.",
+      "distractorReasons": {
+        "0": "Polar bears live in the cold Arctic, where there is ice and snow.",
+        "2": "Beavers need rivers and lakes to build dams. Deserts have very little water.",
+        "3": "Dolphins live in the ocean, which is a water habitat."
+      }
+    },
+    {
+      "id": "ps-11",
+      "type": "multipleChoice",
+      "difficulty": 3,
+      "skillTag": "habitats",
+      "prompt": "A cactus has thick stems that store water. What do we call a body feature like this?",
+      "options": ["An adaptation", "A migration", "A hibernation", "A habitat"],
+      "correctIndex": 0,
+      "explanation": "An adaptation is a feature that helps a living thing survive in its habitat. Water storing stems suit the desert.",
+      "distractorReasons": {
+        "1": "Migration means travelling to another place. A cactus cannot travel.",
+        "2": "Hibernation is a long winter sleep some animals take. A stem is a body feature.",
+        "3": "The desert is the cactus's habitat. The water storing stem is the adaptation."
+      }
+    },
+    {
+      "id": "ps-12",
+      "type": "multipleChoice",
+      "difficulty": 2,
+      "skillTag": "food-chains",
+      "prompt": "In a food chain, what is a producer?",
+      "options": [
+        "An organism that makes its own food, like a plant",
+        "An animal that eats only plants",
+        "An organism that breaks down dead matter",
+        "An animal that hunts other animals"
+      ],
+      "correctIndex": 0,
+      "explanation": "Producers make their own food using photosynthesis. Plants are producers, and other living things depend on them.",
+      "distractorReasons": {
+        "1": "An animal that eats only plants is a herbivore, which is a type of consumer.",
+        "2": "That describes a decomposer, such as a mushroom or some bacteria.",
+        "3": "An animal that hunts is a predator. It is a consumer, because it eats other living things."
+      }
+    },
+    {
+      "id": "ps-13",
+      "type": "multipleChoice",
+      "difficulty": 2,
+      "skillTag": "food-chains",
+      "prompt": "Which of these is a consumer?",
+      "options": ["Oak tree", "Grass", "Deer", "Fern"],
+      "correctIndex": 2,
+      "explanation": "A deer cannot make its own food, so it eats plants. Living things that eat others are consumers.",
+      "distractorReasons": {
+        "0": "An oak tree makes its own food by photosynthesis, so it is a producer.",
+        "1": "Grass makes its own food using sunlight, so it is a producer.",
+        "3": "A fern is a plant that does photosynthesis, so it is a producer."
+      }
+    },
+    {
+      "id": "ps-14",
+      "type": "order",
+      "difficulty": 2,
+      "skillTag": "food-chains",
+      "prompt": "Put this food chain in order, starting with the energy source.",
+      "items": ["Rabbit", "Sun", "Fox", "Grass"],
+      "correctOrder": [1, 3, 0, 2],
+      "explanation": "Energy starts with the Sun. Grass uses it to make food, a rabbit eats the grass, and a fox eats the rabbit."
+    }
+  ]
+}

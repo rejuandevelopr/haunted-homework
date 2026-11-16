@@ -4,5 +4,33 @@
  * Placeholder: later tasks add the schema, validator, engine, report and UI exports.
  */
 
+export {
+  MAX_DIFFICULTY,
+  MAX_OPTIONS,
+  MIN_DIFFICULTY,
+  MIN_OPTIONS,
+  QUESTION_TYPES,
+  SUBJECTS,
+  matchPairSchema,
+  matchSchema,
+  multipleChoiceSchema,
+  numericSchema,
+  orderSchema,
+  questionPackSchema,
+  questionSchema,
+  sourceSchema,
+  toJsonSchema,
+} from './schema/pack';
+export type {
+  MatchQuestion,
+  MultipleChoiceQuestion,
+  NumericQuestion,
+  OrderQuestion,
+  Question,
+  QuestionPack,
+  QuestionType,
+  Source,
+} from './schema/pack';
+
 /** Version of the kit package API. */
 export const KIT_VERSION = '0.0.0';
