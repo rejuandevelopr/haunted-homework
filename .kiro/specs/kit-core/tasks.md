@@ -23,7 +23,7 @@
   - After this task, run both fixtures through `validatePack()` in a test; both must pass.
   - _Requirements: 2_
 
-- [ ] 5. Answer checking
+- [x] 5. Answer checking
   - `checkAnswer` for all four types, distractor feedback.
   - Property test: valid MC question has exactly one correct option.
   - _Requirements: 3_

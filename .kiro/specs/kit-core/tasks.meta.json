@@ -48,6 +48,18 @@
         "chatSessionId": "sess_3d15765c-72cc-4982-8de5-1f2455ab80f8",
         "timestamp": 1794859614943
       }
+    ],
+    "5. Answer checking": [
+      {
+        "executionId": "02f812e8-9e10-4dab-ae4b-87233f595db6",
+        "chatSessionId": "sess_36a44774-709e-4fab-b9cc-36a991ac5b35",
+        "timestamp": 1794860559445
+      },
+      {
+        "executionId": "02f812e8-9e10-4dab-ae4b-87233f595db6",
+        "chatSessionId": "sess_36a44774-709e-4fab-b9cc-36a991ac5b35",
+        "timestamp": 1794860689921
+      }
     ]
   }
 }
