@@ -201,13 +201,13 @@
       "difficulty": 2,
       "skillTag": "compare-fractions",
       "prompt": "Which fraction is greater than 1/2?",
-      "options": ["3/8", "2/5", "4/10", "5/8"],
+      "options": ["3/8", "2/5", "3/10", "5/8"],
       "correctIndex": 3,
       "explanation": "Half of 8 is 4, so 4/8 equals 1/2. Since 5/8 is more than 4/8, 5/8 is greater than 1/2.",
       "distractorReasons": {
         "0": "3/8 is less than 4/8, and 4/8 is the same as 1/2.",
         "1": "Half of 5 is 2.5, and 2 is below that, so 2/5 is less than 1/2.",
-        "2": "4/10 is the same as 2/5. Half of 10 would be 5/10, so 4/10 is less than 1/2."
+        "2": "Half of 10 is 5, so 5/10 equals 1/2. Since 3/10 is less than 5/10, it is less than 1/2."
       }
     },
     {

@@ -32,5 +32,13 @@ export type {
   Source,
 } from './schema/pack';
 
+export { validatePack } from './validate/validatePack';
+export { findUnsafeWords } from './validate/contentFilter';
+export type {
+  ValidationError,
+  ValidationErrorCode,
+  ValidationResult,
+} from './validate/types';
+
 /** Version of the kit package API. */
 export const KIT_VERSION = '0.0.0';
