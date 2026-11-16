@@ -11,6 +11,7 @@ import {
   type Object3D,
   type Side,
   type Texture,
+  Vector2,
 } from 'three';
 import {
   ATLAS_REMAP_GLSL,
@@ -58,11 +59,62 @@ export const SPOT_LIGHTS_START_LINE = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( R
  */
 const POINT_LIGHT_CAPTURE = 'vec3 hlkPointLight = reflectedLight.directDiffuse;\n' + SPOT_LIGHTS_START_LINE;
 
+/** The line in three's point light loop that fills `directLight` for one point light. */
+export const POINT_LIGHT_INFO_LINE = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+
+/**
+ * Character rim, per point light: sums the lantern light reaching the sides that face
+ * it (`directLight.color` already holds intensity and distance falloff). The view
+ * dependent edge mask is applied once, after the lights (CHARACTER_GLSL).
+ */
+const POINT_LIGHT_RIM_GLSL = /* glsl */ `${POINT_LIGHT_INFO_LINE}
+		#ifdef HLK_CHARACTER
+		hlkRimSum += directLight.color * smoothstep( 0.0, 0.25, dot( geometryNormal, directLight.direction ) );
+		#endif`;
+
 const SHADOW_LIGHTS_CHUNK =
-  'float hlkShadow = 1.0;\n' +
+  'float hlkShadow = 1.0;\n#ifdef HLK_CHARACTER\nvec3 hlkRimSum = vec3( 0.0 );\n#endif\n' +
   ShaderChunk.lights_fragment_begin
     .replace(DIRECTIONAL_SHADOW_LINE, () => DIRECTIONAL_SHADOW_CAPTURE)
+    .replace(POINT_LIGHT_INFO_LINE, () => POINT_LIGHT_RIM_GLSL)
     .replace(SPOT_LIGHTS_START_LINE, () => POINT_LIGHT_CAPTURE);
+
+/**
+ * Character lantern rule (art-style.md: bone is for skeletons; warm light only from
+ * lanterns and candles). On characters (skeletons, later enemies and ghosts) the
+ * lantern point lights never tint the albedo: their diffuse light is swapped for a
+ * neutral lift (the albedo itself, scaled by the light's brightness and capped at
+ * `hlkCharacterLift`), so bone stays bone inside a pool. The warm light shows only
+ * as a thin flat rim in `CHARACTER_RIM_TOKEN` on the edges that face a lantern: where
+ * the surface turns away from the camera (1 - N·V past `hlkRimEdge`) and a lantern
+ * reaches it (summed light past `hlkRimLight.x`, full at `.y`).
+ */
+export const CHARACTER_RIM_TOKEN: PaletteToken = 'candle';
+
+export const CHARACTER_LIGHT_UNIFORMS = {
+  hlkRimColor: { value: paletteColor(CHARACTER_RIM_TOKEN) },
+  /** 1 - N·V where the rim starts (60 degrees off the view); full 0.06 later, so it stays a thin hard line. */
+  hlkRimEdge: { value: 0.5 },
+  /** Lantern light (max channel of intensity times falloff) where the rim starts and where it is full. */
+  hlkRimLight: { value: new Vector2(0.4, 1.5) },
+  /**
+   * Most a lantern can brighten a character, as a fraction of its albedo. A little
+   * over the moon's own contribution (0.7 moonlight / pi), so a skeleton in a pool
+   * reads as clean bone even on the side turned from the moon, and stays far under
+   * the bloom threshold (1).
+   */
+  hlkCharacterLift: { value: 0.45 },
+};
+
+/** Luma weights (Rec. 709) for the neutral lift. */
+const CHARACTER_PARS_GLSL = /* glsl */ `
+#ifdef HLK_CHARACTER
+uniform vec3 hlkRimColor;
+uniform float hlkRimEdge;
+uniform vec2 hlkRimLight;
+uniform float hlkCharacterLift;
+float hlkLuma( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
+#endif`;
 
 /**
  * Toon shadow band (art-style.md): cast shadows are never black. A shadowed
@@ -89,9 +141,17 @@ float hlkShadowBand = 1.0 - smoothstep( ${TOON_SHADOW_EDGE[0].toFixed(2)}, ${TOO
 vec3 hlkUnshadowed = totalEmissiveRadiance + hlkPointLight;
 outgoingLight -= hlkUnshadowed;
 outgoingLight = mix( outgoingLight, hlkShadowTint, hlkShadowStrength * hlkShadowBand );
-#ifdef HLK_LIGHT_POOLS
+#if defined( HLK_LIGHT_POOLS )
 // Ground: the flat lantern pools (lightPools.ts) replace the point lights.
 outgoingLight += totalEmissiveRadiance + hlkLightPool( diffuseColor.rgb );
+#elif defined( HLK_CHARACTER )
+// Characters: a neutral lift instead of the warm lantern diffuse, then a thin warm rim
+// on the edges that face a lantern (CHARACTER_LIGHT_UNIFORMS).
+float hlkLift = min( hlkLuma( hlkPointLight ) / max( hlkLuma( diffuseColor.rgb ), 1e-4 ), hlkCharacterLift );
+outgoingLight += totalEmissiveRadiance + diffuseColor.rgb * hlkLift;
+float hlkRimLit = max( hlkRimSum.r, max( hlkRimSum.g, hlkRimSum.b ) );
+float hlkRimMask = smoothstep( hlkRimEdge, hlkRimEdge + 0.06, 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ) );
+outgoingLight = mix( outgoingLight, hlkRimColor, hlkRimMask * smoothstep( hlkRimLight.x, hlkRimLight.y, hlkRimLit ) );
 #else
 outgoingLight += hlkUnshadowed;
 #endif
@@ -102,6 +162,7 @@ const FRAGMENT_PARS_GLSL =
   ATLAS_REMAP_PARS_GLSL +
   '\n' +
   LIGHT_POOL_PARS_GLSL +
+  CHARACTER_PARS_GLSL +
   '\nvoid main() {';
 
 const MAP_REMAP_GLSL = 'vec3 hlkGlow = vec3( 0.0 );\n#include <map_fragment>\n' + ATLAS_REMAP_GLSL;
@@ -195,7 +256,8 @@ export function fogFactorAt(
 }
 
 /** Bumped whenever the shader patch changes, so three never reuses an old program. */
-export const TOON_PROGRAM_CACHE_KEY = 'hlk-toon-hard-hemi-shadow-band-remap-height-fog-moon-glow-light-pools-glow-pools';
+export const TOON_PROGRAM_CACHE_KEY =
+  'hlk-toon-hard-hemi-shadow-band-remap-height-fog-moon-glow-light-pools-glow-pools-character-rim';
 
 /** The parts of three's shader object the patch touches. */
 export interface ToonShader {
@@ -213,6 +275,8 @@ export interface ToonShader {
  *   light (see TOON_SHADOW_TINT). Emissive light is kept out of the tint.
  * - Atlas remap: with `remap`, atlas texels snap to palette tokens (atlasRemap.ts).
  * - Height fog: a ground hugging mist layer on top of the distance fog.
+ * - Characters (`HLK_CHARACTER`): lantern light lifts the albedo neutrally and shows
+ *   as a thin warm rim on the edges facing the lantern (CHARACTER_LIGHT_UNIFORMS).
  */
 export function patchToonShader(shader: ToonShader, remap: AtlasRemapUniforms | null = null): void {
   // Function replacements, so "$" in three's chunks is never read as a pattern.
@@ -242,6 +306,10 @@ export function patchToonShader(shader: ToonShader, remap: AtlasRemapUniforms | 
   shader.uniforms['hlkPoolColor'] = LIGHT_POOL_UNIFORMS.hlkPoolColor;
   shader.uniforms['hlkPoolStrength'] = LIGHT_POOL_UNIFORMS.hlkPoolStrength;
   shader.uniforms['hlkPoolShape'] = LIGHT_POOL_UNIFORMS.hlkPoolShape;
+  shader.uniforms['hlkRimColor'] = CHARACTER_LIGHT_UNIFORMS.hlkRimColor;
+  shader.uniforms['hlkRimEdge'] = CHARACTER_LIGHT_UNIFORMS.hlkRimEdge;
+  shader.uniforms['hlkRimLight'] = CHARACTER_LIGHT_UNIFORMS.hlkRimLight;
+  shader.uniforms['hlkCharacterLift'] = CHARACTER_LIGHT_UNIFORMS.hlkCharacterLift;
   if (remap) {
     shader.uniforms['hlkRemapFrom'] = remap.hlkRemapFrom;
     shader.uniforms['hlkRemapTo'] = remap.hlkRemapTo;
@@ -293,6 +361,11 @@ export interface ToonMaterialOptions {
    * point lights. For cobbles, curbs and sidewalk slabs.
    */
   lightPools?: boolean;
+  /**
+   * Character material (skeletons, enemies, ghosts): lantern light keeps the albedo's
+   * own color and shows only as a thin warm rim (see CHARACTER_LIGHT_UNIFORMS).
+   */
+  character?: boolean;
 }
 
 const cache = new Map<string, MeshToonMaterial>();
@@ -314,6 +387,8 @@ export function getToonMaterial(
 ): MeshToonMaterial {
   if (isToonMaterial(source)) return source;
   const lightPools = options.lightPools ?? false;
+  // Ground pools win: a material is lit either by flat pools or as a character.
+  const character = !lightPools && (options.character ?? false);
 
   const s = source as Material & SourceMaterialFields;
   const map = s.map ?? null;
@@ -344,13 +419,14 @@ export function getToonMaterial(
     vertexColors,
     remap ?? '-',
     lightPools ? 'pools' : '-',
+    character ? 'character' : '-',
   ].join('|');
 
   const cached = cache.get(key);
   if (cached) return cached;
 
   const material = new MeshToonMaterial({
-    name: `toon:${colorToken ?? map?.name ?? 'map'}${remap ? `:${remap}` : ''}${lightPools ? ':pools' : ''}`,
+    name: `toon:${colorToken ?? map?.name ?? 'map'}${remap ? `:${remap}` : ''}${lightPools ? ':pools' : ''}${character ? ':character' : ''}`,
     gradientMap: getToonRamp(),
     map,
     color: colorToken ? paletteColor(colorToken) : new Color(0xffffff), // palette-guard-ignore: identity tint, the atlas map carries the color
@@ -374,6 +450,10 @@ export function getToonMaterial(
     material.defines = { ...material.defines, HLK_LIGHT_POOLS: '' };
     material.userData['lightPools'] = true;
   }
+  if (character) {
+    material.defines = { ...material.defines, HLK_CHARACTER: '' };
+    material.userData['character'] = true;
+  }
   material.onBeforeCompile = (shader) => patchToonShader(shader, remapUniforms);
   material.customProgramCacheKey = () => TOON_PROGRAM_CACHE_KEY;
   if (remap) material.userData['atlasRemap'] = remap;
@@ -394,6 +474,8 @@ export interface ToonifyOptions {
   meshRemap?: Readonly<Record<string, AtlasRemapKey>>;
   /** Ground kit: lantern pools instead of point lights (see `ToonMaterialOptions`). */
   lightPools?: boolean;
+  /** Character model: lantern light shows only as a rim (see `ToonMaterialOptions`). */
+  character?: boolean;
 }
 
 function isMesh(object: Object3D): object is Mesh {
@@ -409,7 +491,10 @@ export function toonify<T extends Object3D>(root: T, options: ToonifyOptions = {
   const replaced = new Set<Material>();
 
   const convert = (material: Material, remap: AtlasRemapKey | null): MeshToonMaterial => {
-    const toon = getToonMaterial(material, remap, { lightPools: options.lightPools ?? false });
+    const toon = getToonMaterial(material, remap, {
+      lightPools: options.lightPools ?? false,
+      character: options.character ?? false,
+    });
     if (toon !== material) replaced.add(material);
     return toon;
   };

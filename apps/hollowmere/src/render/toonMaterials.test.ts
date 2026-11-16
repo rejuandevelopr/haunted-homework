@@ -25,7 +25,10 @@ import {
 import { SURFACE_TOKENS, paletteColor } from './palette';
 import { DEFAULT_TIME_OF_DAY } from './timeOfDay';
 import {
+  CHARACTER_LIGHT_UNIFORMS,
+  CHARACTER_RIM_TOKEN,
   DIRECTIONAL_SHADOW_LINE,
+  POINT_LIGHT_INFO_LINE,
   FOG_GLOW_UNIFORMS,
   HEIGHT_FOG_FRAGMENT_GLSL,
   HEIGHT_FOG_UNIFORMS,
@@ -163,6 +166,47 @@ describe('getToonMaterial', () => {
     expect(capture).toBeLessThan(shader.fragmentShader.lastIndexOf('getSpotLightInfo('));
     expect(shader.fragmentShader).toContain('vec3 hlkUnshadowed = totalEmissiveRadiance + hlkPointLight;');
     expect(shader.fragmentShader).toContain('totalEmissiveRadiance += hlkGlow;');
+  });
+
+  /** **Validates: Requirements 2, 5** (characters keep their palette color under lantern light) */
+  it('lights characters with a neutral lift and a thin warm rim instead of the lantern diffuse', () => {
+    // Fails if a three.js upgrade renames the line, so the rim never silently stops working.
+    expect(ShaderChunk.lights_fragment_begin).toContain(POINT_LIGHT_INFO_LINE);
+
+    const source = new MeshStandardMaterial({ color: 0xede3cf });
+    const character = getToonMaterial(source, null, { character: true });
+    expect(character).not.toBe(getToonMaterial(source));
+    expect(character.defines?.['HLK_CHARACTER']).toBe('');
+    expect(character.userData['character']).toBe(true);
+    expect(character.color.equals(paletteColor('bone'))).toBe(true);
+
+    const shader = compileToon(character);
+    // The rim sum runs inside the point light loop, before the spot lights.
+    const rimSum = shader.fragmentShader.indexOf('hlkRimSum += directLight.color');
+    expect(rimSum).toBeGreaterThan(shader.fragmentShader.lastIndexOf('getPointLightInfo('));
+    expect(rimSum).toBeLessThan(shader.fragmentShader.lastIndexOf('getSpotLightInfo('));
+    // The lift keeps the albedo's own color: the warm point light only sets its strength.
+    expect(shader.fragmentShader).toContain('outgoingLight += totalEmissiveRadiance + diffuseColor.rgb * hlkLift;');
+    expect(shader.fragmentShader).toContain('outgoingLight = mix( outgoingLight, hlkRimColor,');
+    for (const name of Object.keys(CHARACTER_LIGHT_UNIFORMS) as (keyof typeof CHARACTER_LIGHT_UNIFORMS)[]) {
+      expect(shader.uniforms[name]).toBe(CHARACTER_LIGHT_UNIFORMS[name]);
+    }
+    expect(CHARACTER_RIM_TOKEN).toBe('candle');
+    expect((CHARACTER_LIGHT_UNIFORMS.hlkRimColor.value as Color).equals(paletteColor('candle'))).toBe(true);
+    // A lifted bone stays far under the bloom threshold (1), so it never glows.
+    expect(paletteColor('bone').r * CHARACTER_LIGHT_UNIFORMS.hlkCharacterLift.value).toBeLessThan(1);
+    expect(character.customProgramCacheKey()).toBe(TOON_PROGRAM_CACHE_KEY);
+
+    // Ground pools win over the character flag; plain materials get neither.
+    expect(getToonMaterial(source, null, { lightPools: true, character: true }).defines?.['HLK_CHARACTER']).toBeUndefined();
+    expect(getToonMaterial(source).defines?.['HLK_CHARACTER']).toBeUndefined();
+  });
+
+  it('passes the character flag through toonify', () => {
+    const mesh = toonify(new Mesh<BoxGeometry, Material>(geometry, new MeshStandardMaterial({ color: 0xede3cf })), {
+      character: true,
+    });
+    expect(mesh.material.defines?.['HLK_CHARACTER']).toBe('');
   });
 
   it('adds a height fog layer on top of the distance fog', () => {

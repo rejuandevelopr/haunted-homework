@@ -90,6 +90,8 @@ describe('EnemyPreview', () => {
     expect(body.skeleton.bones).toHaveLength(1);
     // The skeleton atlas goes through its palette remap table.
     expect((body.material as MeshToonMaterial).userData['atlasRemap']).toBe('skeleton');
+    // Character materials: lantern light keeps the bones bone colored and draws only a rim.
+    for (const material of materials) expect((material as MeshToonMaterial).userData['character']).toBe(true);
     expect(body.castShadow).toBe(true);
   });
 

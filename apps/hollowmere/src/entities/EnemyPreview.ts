@@ -41,16 +41,18 @@ export interface EnemyPreviewOptions {
 }
 
 /**
- * The look test skeleton: in the middle of the street, 10 m in front of the spawn,
- * between the wall lanterns at z 13.5 and z 3.5, turned a little to show its
- * silhouette in three quarter view.
+ * The look test skeleton: 7 m in front of the spawn, a little right of the middle,
+ * inside the pool of the first wall lantern (right side, z 13.5; its point light is
+ * about 3.5 m away), so the look test shows a character under lantern light (the
+ * character rim rule in toonMaterials.ts). Turned a little toward the lantern and
+ * the spawn, so its silhouette reads in three quarter view against the misty street.
  */
 export const SKELETON_PREVIEW: EnemyPreviewOptions = {
   kit: 'skeleton',
   clips: 'anim_general',
   idleClip: 'Idle_A',
-  pos: [0.4, 0, 8],
-  rotY: -0.3,
+  pos: [0.9, 0, 11],
+  rotY: 0.35,
   // The KayKit rig stands about 2 m tall; 0.85 makes it about player height.
   scale: 0.85,
 };
@@ -97,7 +99,8 @@ export class EnemyPreview extends Group {
     this.name = `enemy:${options.kit}`;
     const { remap, meshRemap } = getKitEntry(options.kit);
     boostGlow(model);
-    toonify(model, { ...(remap ? { remap } : {}), ...(meshRemap ? { meshRemap } : {}) });
+    // Character materials: lantern light never tints the bones, it only draws a warm rim.
+    toonify(model, { character: true, ...(remap ? { remap } : {}), ...(meshRemap ? { meshRemap } : {}) });
     model.traverse((object) => {
       if (!isMesh(object)) return;
       object.castShadow = true;
