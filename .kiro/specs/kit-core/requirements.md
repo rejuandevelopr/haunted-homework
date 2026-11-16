@@ -23,6 +23,7 @@ As a teacher, I want generated questions to be correct and fair.
 - `match` pairs SHALL have unique left and unique right values.
 - Prompts SHALL be at most 220 characters, explanations at most 200.
 - A pack SHALL have at least 8 questions and cover at least 2 difficulty levels.
+- Question ids SHALL be unique within a pack.
 - A content filter SHALL reject packs with unsafe words for children.
 
 ## 3. Answer checking

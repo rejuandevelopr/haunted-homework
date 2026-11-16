@@ -10,14 +10,17 @@
   - Unit tests plus property tests (equivalence, idempotent normalise).
   - _Requirements: 2, 3_
 
-- [ ] 3. Question pack schema
+- [x] 3. Question pack schema
   - zod schemas for pack and the four question types, exported types, JSON schema export.
   - Fixtures: `fractions-grade5.json` (12+ questions), `photosynthesis.json` (10+ questions), with sources.
   - _Requirements: 1_
 
-- [ ] 4. Validator
+- [x] 4. Validator
   - Rule based `validatePack` covering every rule in requirement 2, plus content filter.
   - Unit tests per rule. Property test: never throws on arbitrary JSON.
+  - `distractorReasons` keys are the wrong option's index as a string; check every key points to a wrong option.
+  - `correctOrder[k]` is the index in `items` of the item at position k; check it is a full permutation.
+  - After this task, run both fixtures through `validatePack()` in a test; both must pass.
   - _Requirements: 2_
 
 - [ ] 5. Answer checking

@@ -125,3 +125,7 @@ Conventions:
 
 ## Write-up notes
 
+
+## Nov 17: Validator caught an AI mistake
+
+Kit-core task 4 built validatePack() with 44 unit tests and a fast-check property test (300 runs, never throws on arbitrary JSON). When both fixtures ran through it, it flagged fractions-grade5.json question fr-14: "2/5" and "4/10" were both options, so the question had two correct answers. The fixture was fixed ("4/10" became "3/10"). This is why every pack, human or AI written, must pass validatePack() before a student sees it. Screenshot: docs/evidence/validator-caught-fr14.png
