@@ -1,11 +1,11 @@
 # Tasks: Kit Core
 
-- [ ] 1. Create the `/kit` workspace package
+- [x] 1. Create the `/kit` workspace package
   - package.json (`@hlk/kit`), tsconfig strict, vitest, fast-check, zod.
   - Root package.json with workspaces `kit`, `apps/*`, `api`.
   - _Requirements: 7_
 
-- [ ] 2. Fraction math
+- [x] 2. Fraction math
   - `math/fraction.ts`: parse integers, decimals, fractions, mixed numbers; normalise; equals.
   - Unit tests plus property tests (equivalence, idempotent normalise).
   - _Requirements: 2, 3_

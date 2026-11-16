@@ -1,0 +1,29 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Create the `/kit` workspace package": [
+      {
+        "executionId": "23ee8c86-9252-4925-b085-aaefba2314c3",
+        "chatSessionId": "sess_9ff3470b-f0f3-463d-beb6-4f5d202f2f0d",
+        "timestamp": 1794857967376
+      },
+      {
+        "executionId": "23ee8c86-9252-4925-b085-aaefba2314c3",
+        "chatSessionId": "sess_9ff3470b-f0f3-463d-beb6-4f5d202f2f0d",
+        "timestamp": 1794858066218
+      }
+    ],
+    "2. Fraction math": [
+      {
+        "executionId": "5c57ecd4-83d3-46e3-ada3-a3e03a32fd22",
+        "chatSessionId": "sess_f59e2f73-bd58-48ec-b3df-c26371a87ee5",
+        "timestamp": 1794858342772
+      },
+      {
+        "executionId": "5c57ecd4-83d3-46e3-ada3-a3e03a32fd22",
+        "chatSessionId": "sess_f59e2f73-bd58-48ec-b3df-c26371a87ee5",
+        "timestamp": 1794858484059
+      }
+    ]
+  }
+}
