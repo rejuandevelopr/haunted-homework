@@ -28,24 +28,104 @@ import {
   type CobbleStreet,
 } from './cobbles';
 import { FACADE_DETAIL_TOKENS, LIGHT_POOL_FACADE_DETAILS, facadeDetails, type FacadeDetailKind } from './facadeDetails';
-import { KIT_BOUNDS } from './kitBounds';
+import { KIT_BOUNDS, type KitBounds } from './kitBounds';
 import { getKitEntry, type KitKey } from './kitRegistry';
 import { entryMatrix, groupByKit, type PlacedEntry, type Vec3 } from './layout';
 import { BRACKET_TOKEN, WALL_LANTERN_FLAME_Y, WALL_LANTERN_LIGHT, wallBrackets } from './wallLanterns';
 import { WINDOW_GLOW, createWindowGlowTexture, windowCandles, windowPaneMatrices, type SillCandle } from './windows';
 
 /**
- * Where the flame sits inside each light model (model space, scale 1). A light pool
- * is centered there. Kits without an entry give no light.
+ * Wick tips of the KayKit triple candle (`candle_cluster`), model space at scale 1,
+ * measured from the model's wick colors. The model has no flames of its own.
+ */
+export const CANDLE_CLUSTER_WICKS: readonly Vec3[] = [
+  [-0.007, 0.631, 0],
+  [0.214, 0.786, -0.043],
+  [0.182, 0.571, 0.119],
+];
+
+/**
+ * Flame on a kit candle's wick, model space at scale 1: `gap` over the wick tip, a
+ * squashed sphere `radius` wide and `height` tall. A little bigger than a sill
+ * candle's flame (windows.ts `SILL_CANDLE`): these candles are bigger.
+ */
+export const KIT_CANDLE_FLAME = { gap: 0.01, radius: 0.035, height: 0.13 } as const;
+
+/** Center of the flame on a wick (model space). */
+function wickFlameCenter(wick: Vec3): Vec3 {
+  return [wick[0], wick[1] + KIT_CANDLE_FLAME.gap + KIT_CANDLE_FLAME.height / 2, wick[2]];
+}
+
+/** Box around the wick flames of a candle kit (model space). */
+function wickFlameBounds(wicks: readonly Vec3[]): KitBounds {
+  const { gap, radius, height } = KIT_CANDLE_FLAME;
+  const axis = (a: 0 | 2, sign: -1 | 1) => (sign < 0 ? Math.min : Math.max)(...wicks.map((w) => w[a] + sign * radius));
+  return {
+    min: [axis(0, -1), Math.min(...wicks.map((w) => w[1])) + gap, axis(2, -1)],
+    max: [axis(0, 1), Math.max(...wicks.map((w) => w[1])) + gap + height, axis(2, 1)],
+  };
+}
+
+/** Middle of the wick flames of a candle kit (model space). */
+function wickFlameMiddle(wicks: readonly Vec3[]): Vec3 {
+  const centers = wicks.map(wickFlameCenter);
+  const mean = (a: number) => centers.reduce((sum, c) => sum + c[a]!, 0) / centers.length;
+  return [mean(0), mean(1), mean(2)];
+}
+
+/**
+ * Where each light kit's flame burns (model space, scale 1): the glowing glass of a
+ * lantern (its emissive atlas colors, measured with `scripts/inspect-atlas.mjs
+ * --boxes`) or the box around a candle kit's wick flames. The light anchor of the
+ * kit sits in the middle of it, never on or above the lantern's roof.
+ */
+export const FLAME_BOUNDS: Partial<Readonly<Record<KitKey, KitBounds>>> = {
+  lamp_post: { min: [-0.18, 1.86, 0.82], max: [0.18, 2.2, 1.18] },
+  lantern: { min: [-0.18, 0.16, -0.18], max: [0.18, 0.51, 0.18] },
+  lantern_bracket: { min: [-0.18, -1.14, -0.18], max: [0.18, -0.8, 0.18] },
+  lantern_wall: { min: [-0.1, 1.27, -0.11], max: [0.1, 1.49, 0.11] },
+  candle_cluster: wickFlameBounds(CANDLE_CLUSTER_WICKS),
+};
+
+/**
+ * Where the flame sits inside each light model (model space, scale 1): the middle
+ * of its `FLAME_BOUNDS`, inside the glass, so the point light, the pool and the
+ * embers start at the flame. A light pool is centered there. Kits without an entry
+ * give no light.
  */
 export const LIGHT_ANCHORS: Partial<Readonly<Record<KitKey, Vec3>>> = {
-  lamp_post: [0, 2.45, 1.1],
-  lantern: [0, 0.5, 0],
-  // Inside the glass, so the point light, the pool and the embers start at the flame.
+  lamp_post: [0, 2.03, 1],
+  lantern: [0, 0.335, 0],
   lantern_bracket: [0, WALL_LANTERN_FLAME_Y, 0],
-  lantern_wall: [0, 1.35, 0],
-  candle_cluster: [0, 0.7, 0],
+  lantern_wall: [0, 1.38, 0],
+  candle_cluster: wickFlameMiddle(CANDLE_CLUSTER_WICKS),
 };
+
+/** Wick tips of the candle kits: each gets a flame (`kitCandleFlames`). */
+export const CANDLE_WICKS: Partial<Readonly<Record<KitKey, readonly Vec3[]>>> = {
+  candle_cluster: CANDLE_CLUSTER_WICKS,
+};
+
+/**
+ * World matrices of a unit sphere (radius 0.5, centered) for the flame on every wick
+ * of every candle kit entry (`CANDLE_WICKS`), in layout order.
+ */
+export function kitCandleFlames(entries: readonly PlacedEntry[]): Matrix4[] {
+  const { radius, height } = KIT_CANDLE_FLAME;
+  const out: Matrix4[] = [];
+  const local = new Matrix4();
+  for (const entry of entries) {
+    const wicks = CANDLE_WICKS[entry.kit];
+    if (!wicks) continue;
+    entryMatrix(entry, _matrix);
+    for (const wick of wicks) {
+      const [x, y, z] = wickFlameCenter(wick);
+      local.makeScale(radius * 2, height, radius * 2).setPosition(x, y, z);
+      out.push(new Matrix4().multiplyMatrices(_matrix, local));
+    }
+  }
+  return out;
+}
 
 /**
  * Low glowing props that throw a small ground pool (render/lightPools.ts `GlowPool`)
@@ -119,15 +199,17 @@ export function buildWindowPanes(entries: readonly PlacedEntry[]): InstancedMesh
 }
 
 /**
- * Sill candles of the lit windows (windows.ts): one instanced mesh for the wax (mist,
- * warmed a little by its flame) and one for the flames (emissive `candle`, blooms).
- * No point lights and no pools, so the walls get no warm wash. Too small to matter
- * in the moon shadow map, and they stay lit by their own flame, so no shadows.
- * Empty when no window is lit.
+ * Candles: the sill candles of the lit windows (windows.ts) and the flames on the
+ * wicks of the candle kits (`kitCandleFlames`; the KayKit candles have no flame of
+ * their own). One instanced mesh for the sill candles' wax (mist, warmed a little by
+ * its flame) and one for every flame (emissive `candle`, blooms), so the kit candle
+ * flames cost no extra draw call. Sill candles get no point lights and no pools, so
+ * the walls get no warm wash. Too small to matter in the moon shadow map, and they
+ * stay lit by their own flame, so no shadows. Empty when there is no candle.
  */
-export function buildWindowCandles(entries: readonly PlacedEntry[]): InstancedMesh[] {
+export function buildCandles(entries: readonly PlacedEntry[]): InstancedMesh[] {
   const candles = windowCandles(entries);
-  if (candles.length === 0) return [];
+  const flames = [...candles.map((candle: SillCandle) => candle.flame), ...kitCandleFlames(entries)];
   const parts = [
     {
       name: 'window-candle:wax',
@@ -135,19 +217,19 @@ export function buildWindowCandles(entries: readonly PlacedEntry[]): InstancedMe
       // Wax is mist, not bone: bone is for characters and UI (art-style.md), and the
       // KayKit candles' wax is remapped to mist too (atlasRemap.ts `candle`).
       source: new MeshStandardMaterial({ color: paletteHex('mist'), emissive: paletteHex('candle'), emissiveIntensity: CANDLE_WAX_GLOW }),
-      matrix: (candle: SillCandle) => candle.wax,
+      matrices: candles.map((candle) => candle.wax),
     },
     {
-      name: 'window-candle:flame',
+      name: 'candle-flame',
       geometry: new SphereGeometry(0.5, 6, 4),
       source: new MeshStandardMaterial({ color: paletteHex('candle'), emissive: paletteHex('candle'), emissiveIntensity: CANDLE_FLAME_GLOW }),
-      matrix: (candle: SillCandle) => candle.flame,
+      matrices: flames,
     },
   ];
-  return parts.map(({ name, geometry, source, matrix }) => {
-    const mesh = new InstancedMesh(geometry, getToonMaterial(source), candles.length);
+  return parts.filter(({ matrices }) => matrices.length > 0).map(({ name, geometry, source, matrices }) => {
+    const mesh = new InstancedMesh(geometry, getToonMaterial(source), matrices.length);
     mesh.name = name;
-    candles.forEach((candle, index) => mesh.setMatrixAt(index, matrix(candle)));
+    matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingBox();
     mesh.computeBoundingSphere();
@@ -297,12 +379,21 @@ export function lightAnchors(entries: readonly PlacedEntry[]): Vector3[] {
 }
 
 /**
+ * A candle kit's point light sits this far (m) over its flames, about lantern height:
+ * at the flames it would burn the wax under them out to a white blob that hides the
+ * flames, and from here it still lights the ground, the graves and the fence round
+ * the candles.
+ */
+export const CANDLE_LIGHT_LIFT = 1.6;
+
+/**
  * Where a light entry's point light sits from its flame, in meters: `out` level along
- * the entry's model +X (away from the wall), `down` lower. Kits without an entry
- * light from the flame.
+ * the entry's model +X (away from the wall), `down` lower (negative: higher). Kits
+ * without an entry light from the flame.
  */
 export const POINT_LIGHT_OFFSETS: Partial<Readonly<Record<KitKey, { readonly out: number; readonly down: number }>>> = {
   lantern_bracket: WALL_LANTERN_LIGHT,
+  candle_cluster: { out: 0, down: -CANDLE_LIGHT_LIFT },
 };
 
 /**
@@ -386,7 +477,7 @@ export async function buildLevel(
   const stones = options.cobbles ? buildStreetStones(options.cobbles) : [];
   for (const mesh of [
     ...buildWindowPanes(entries),
-    ...buildWindowCandles(entries),
+    ...buildCandles(entries),
     ...buildFacadeDetails(entries),
     ...buildWallBrackets(entries),
     ...stones,

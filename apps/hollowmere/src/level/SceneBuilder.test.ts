@@ -1,12 +1,29 @@
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { AssetLoader, type ModelLoader } from '../core/AssetLoader';
 import { isToonMaterial } from '../render/toonMaterials';
+import { KIT_BOUNDS } from './kitBounds';
+import type { KitKey } from './kitRegistry';
 import { entryMatrix, parseLayout, type LayoutBounds } from './layout';
 import { streetStones } from './cobbles';
-import { LIGHT_ANCHORS, buildLevel, buildStreetStones, layoutBounds } from './SceneBuilder';
-import { STREET_COBBLES } from './street.layout';
+import {
+  CANDLE_LIGHT_LIFT,
+  CANDLE_WICKS,
+  FLAME_BOUNDS,
+  KIT_CANDLE_FLAME,
+  LIGHT_ANCHORS,
+  buildCandles,
+  buildLevel,
+  buildStreetStones,
+  kitCandleFlames,
+  layoutBounds,
+  lightAnchors,
+  pointLightPositions,
+} from './SceneBuilder';
+import { STREET_COBBLES, STREET_LAYOUT, STREET_LAYOUT_BOUNDS } from './street.layout';
+import { windowCandles } from './windows';
 
 const bounds: LayoutBounds = { min: [-20, -1, -20], max: [20, 20, 20] };
 
@@ -104,5 +121,107 @@ describe('buildLevel', () => {
     for (const entry of layout.filter((e) => e.kit !== 'wall_wood')) {
       expect(level.bounds.containsPoint(new Vector3(...entry.pos))).toBe(true);
     }
+  });
+});
+
+describe('light anchors and flames', () => {
+  const lightKits = Object.keys(LIGHT_ANCHORS) as KitKey[];
+
+  it('puts every light anchor in the middle of its flame, inside the lantern glass', () => {
+    for (const kit of lightKits) {
+      const anchor = LIGHT_ANCHORS[kit]!;
+      const flame = FLAME_BOUNDS[kit];
+      expect(flame, kit).toBeDefined();
+      for (let a = 0; a < 3; a += 1) {
+        expect(anchor[a], `${kit} axis ${a}`).toBeGreaterThanOrEqual(flame!.min[a]!);
+        expect(anchor[a], `${kit} axis ${a}`).toBeLessThanOrEqual(flame!.max[a]!);
+      }
+      // The middle half of the flame's height: never up at the lantern's roof.
+      const quarter = (flame!.max[1] - flame!.min[1]) / 4;
+      expect(anchor[1], kit).toBeGreaterThanOrEqual(flame!.min[1] + quarter);
+      expect(anchor[1], kit).toBeLessThanOrEqual(flame!.max[1] - quarter);
+      // Lantern glass lies inside the lantern model, under its roof (candle flames rise over the wax).
+      if (!CANDLE_WICKS[kit]) {
+        const model = KIT_BOUNDS[kit];
+        for (let a = 0; a < 3; a += 1) {
+          expect(flame!.min[a], `${kit} axis ${a}`).toBeGreaterThanOrEqual(model.min[a]!);
+          expect(flame!.max[a], `${kit} axis ${a}`).toBeLessThan(model.max[a]!);
+        }
+      }
+    }
+  });
+
+  it('lights every street lantern and candle from inside its flame bounds', () => {
+    const entries = parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS).filter((e) => LIGHT_ANCHORS[e.kit]);
+    expect(entries.map((e) => e.kit)).toContain('candle_cluster');
+    const anchors = lightAnchors(entries);
+    const local = new Vector3();
+    entries.forEach((entry, i) => {
+      local.copy(anchors[i]!).applyMatrix4(entryMatrix(entry).invert());
+      const { min, max } = FLAME_BOUNDS[entry.kit]!;
+      for (let a = 0; a < 3; a += 1) {
+        expect(local.getComponent(a)).toBeGreaterThanOrEqual(min[a]! - 1e-6);
+        expect(local.getComponent(a)).toBeLessThanOrEqual(max[a]! + 1e-6);
+      }
+    });
+  });
+
+  it('puts a flame on every wick of a candle kit, upright, inside its flame bounds', () => {
+    const wicks = CANDLE_WICKS.candle_cluster!;
+    fc.assert(
+      fc.property(
+        fc.tuple(fc.double({ min: -10, max: 10, noNaN: true }), fc.double({ min: 0, max: 2, noNaN: true }), fc.double({ min: -10, max: 10, noNaN: true })),
+        fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }),
+        fc.double({ min: 0.3, max: 2, noNaN: true }),
+        (pos, rotY, scale) => {
+          const [entry] = parseLayout([{ kit: 'candle_cluster', pos, rotY, scale }], bounds);
+          const flames = kitCandleFlames([entry!]);
+          expect(flames).toHaveLength(wicks.length);
+          const toModel = entryMatrix(entry!).invert();
+          const { min, max } = FLAME_BOUNDS.candle_cluster!;
+          flames.forEach((flame, i) => {
+            const center = new Vector3().setFromMatrixPosition(flame).applyMatrix4(toModel);
+            const wick = wicks[i]!;
+            expect(center.x).toBeCloseTo(wick[0], 6);
+            expect(center.z).toBeCloseTo(wick[2], 6);
+            // Its bottom sits just over the wick tip.
+            expect(center.y - KIT_CANDLE_FLAME.height / 2).toBeCloseTo(wick[1] + KIT_CANDLE_FLAME.gap, 6);
+            for (let a = 0; a < 3; a += 1) {
+              expect(center.getComponent(a)).toBeGreaterThanOrEqual(min[a]! - 1e-6);
+              expect(center.getComponent(a)).toBeLessThanOrEqual(max[a]! + 1e-6);
+            }
+            // Upright: its up axis is world up, flame height times the entry scale.
+            const up = new Vector3().setFromMatrixColumn(flame, 1);
+            expect(up.x).toBeCloseTo(0, 6);
+            expect(up.z).toBeCloseTo(0, 6);
+            expect(up.y).toBeCloseTo(KIT_CANDLE_FLAME.height * scale, 6);
+          });
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('adds the kit candle flames to the one candle flame mesh and lifts the candle light over them', () => {
+    const entries = parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS);
+    const clusters = entries.filter((e) => e.kit === 'candle_cluster');
+    const meshes = buildCandles(entries);
+    expect(meshes.map((m) => m.name)).toEqual(['window-candle:wax', 'candle-flame']);
+    expect(meshes[1]!.count).toBe(windowCandles(entries).length + clusters.length * CANDLE_WICKS.candle_cluster!.length);
+    for (const mesh of meshes) expect(isToonMaterial(mesh.material as MeshStandardMaterial)).toBe(true);
+
+    const [flame] = lightAnchors(clusters);
+    const [light] = pointLightPositions(clusters);
+    expect(light!.x).toBeCloseTo(flame!.x, 6);
+    expect(light!.z).toBeCloseTo(flame!.z, 6);
+    expect(light!.y - flame!.y).toBeCloseTo(CANDLE_LIGHT_LIFT, 6);
+  });
+
+  it('builds only the flames when there are candle kits but no lit windows', () => {
+    const entries = parseLayout([{ kit: 'candle_cluster', pos: [0, 0, 0], rotY: 0 }], bounds);
+    const meshes = buildCandles(entries);
+    expect(meshes.map((m) => m.name)).toEqual(['candle-flame']);
+    expect(meshes[0]!.count).toBe(CANDLE_WICKS.candle_cluster!.length);
+    expect(buildCandles([])).toEqual([]);
   });
 });
