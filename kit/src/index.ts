@@ -40,5 +40,8 @@ export type {
   ValidationResult,
 } from './validate/types';
 
+export { checkAnswer } from './engine/checkAnswer';
+export type { AnswerResponse, AnswerResult, MatchResponse } from './engine/checkAnswer';
+
 /** Version of the kit package API. */
 export const KIT_VERSION = '0.0.0';
