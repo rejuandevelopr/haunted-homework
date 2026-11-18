@@ -58,5 +58,9 @@ export { pointsForAnswer, pointsForCorrect } from './engine/scoring';
 export { nextRandom, randomInt, seedToState } from './engine/rng';
 export type { RandomResult } from './engine/rng';
 
+export { buildReport, skillStatus, MASTERED_MIN_ATTEMPTS, WEAKEST_COUNT } from './report/buildReport';
+export type { LearningReport, SkillReport, SkillStatus, WeakSkill } from './report/buildReport';
+export { reportToJson, reportToText } from './report/summary';
+
 /** Version of the kit package API. */
 export const KIT_VERSION = '0.0.0';
