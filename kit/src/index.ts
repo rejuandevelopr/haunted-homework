@@ -62,5 +62,8 @@ export { buildReport, skillStatus, MASTERED_MIN_ATTEMPTS, WEAKEST_COUNT } from '
 export type { LearningReport, SkillReport, SkillStatus, WeakSkill } from './report/buildReport';
 export { reportToJson, reportToText } from './report/summary';
 
+// Candle health label for the HUD. The full UI export block arrives with task 9.
+export { healthLabel, MAX_WAX } from './ui/tokens';
+
 /** Version of the kit package API. */
 export const KIT_VERSION = '0.0.0';

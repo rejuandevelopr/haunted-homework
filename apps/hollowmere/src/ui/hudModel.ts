@@ -1,33 +1,12 @@
-/** Full candle: 100 wax (game-design.md, Health: the Candle). */
-export const MAX_WAX = 100;
+import { healthLabel, MAX_WAX } from '@hlk/kit';
 
-/**
- * Funny state labels for the candle health bar, from healthy to nearly out.
- * `minWax` is the lowest wax value (inclusive) that shows the label.
- * Sorted from the highest threshold to the lowest; the last entry covers 0.
- */
-export const HEALTH_LABELS: readonly { readonly minWax: number; readonly label: string }[] = [
-  { minWax: 76, label: 'FRESHLY BURIED' },
-  { minWax: 51, label: 'MOSTLY BONES' },
-  { minWax: 26, label: 'RATHER CRUNCHY' },
-  { minWax: 1, label: 'ONE FOOT IN THE GRAVE' },
-  { minWax: 0, label: 'JUST A WAX PUDDLE' },
-];
+// The candle label and full wax value live in the kit (apps never copy game logic).
+export { healthLabel, MAX_WAX };
 
 /** Clamps wax to 0..MAX_WAX. Non finite values count as 0. */
 export function clampWax(wax: number): number {
   if (!Number.isFinite(wax)) return 0;
   return Math.min(MAX_WAX, Math.max(0, wax));
-}
-
-/** The funny label for a wax value. Out of range values are clamped first. */
-export function healthLabel(wax: number): string {
-  const value = clampWax(wax);
-  for (const entry of HEALTH_LABELS) {
-    if (value >= entry.minWax) return entry.label;
-  }
-  // Unreachable: the last entry starts at 0. Kept for the type checker.
-  return HEALTH_LABELS[HEALTH_LABELS.length - 1]?.label ?? '';
 }
 
 /** Health bar fill as a percentage, 0 to 100, rounded to a whole number. */

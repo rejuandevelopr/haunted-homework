@@ -1,37 +1,29 @@
-import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { escapeHtml, renderHudMarkup } from './hudMarkup';
-import { clampWax, HEALTH_LABELS, healthLabel, MAX_WAX, MOCK_HUD_STATE, waxPercent } from './hudModel';
+import { clampWax, healthLabel, MAX_WAX, MOCK_HUD_STATE, waxPercent } from './hudModel';
 
-describe('healthLabel', () => {
-  it('picks the funny label for each wax band', () => {
-    expect(healthLabel(100)).toBe('FRESHLY BURIED');
-    expect(healthLabel(76)).toBe('FRESHLY BURIED');
-    expect(healthLabel(75)).toBe('MOSTLY BONES');
-    expect(healthLabel(51)).toBe('MOSTLY BONES');
-    expect(healthLabel(50)).toBe('RATHER CRUNCHY');
-    expect(healthLabel(26)).toBe('RATHER CRUNCHY');
-    expect(healthLabel(25)).toBe('ONE FOOT IN THE GRAVE');
-    expect(healthLabel(1)).toBe('ONE FOOT IN THE GRAVE');
-    expect(healthLabel(0)).toBe('JUST A WAX PUDDLE');
+describe('HUD health label (kit labels)', () => {
+  it('shows the kit label for the wax in the state, at each kit threshold', () => {
+    const cases: readonly (readonly [number, string])[] = [
+      [100, 'BURNING BRIGHT'],
+      [80, 'BURNING BRIGHT'],
+      [79, 'STEADY FLAME'],
+      [50, 'STEADY FLAME'],
+      [49, 'FLICKERING'],
+      [20, 'FLICKERING'],
+      [19, 'ONE LAST SPARK'],
+      [0, 'ONE LAST SPARK'],
+    ];
+    for (const [wax, label] of cases) {
+      expect(healthLabel(wax)).toBe(label);
+      expect(renderHudMarkup({ ...MOCK_HUD_STATE, wax })).toContain(`>${label}<`);
+    }
   });
 
-  it('clamps out of range and non finite wax', () => {
-    expect(healthLabel(500)).toBe('FRESHLY BURIED');
-    expect(healthLabel(-5)).toBe('JUST A WAX PUDDLE');
-    expect(healthLabel(Number.NaN)).toBe('JUST A WAX PUDDLE');
-  });
-
-  it('always returns one of the known labels and never gets healthier as wax drops', () => {
-    const labels = HEALTH_LABELS.map((entry) => entry.label);
-    fc.assert(
-      fc.property(fc.double({ min: -50, max: 150, noNaN: true }), fc.double({ min: 0, max: 50, noNaN: true }), (wax, drop) => {
-        const before = labels.indexOf(healthLabel(wax));
-        const after = labels.indexOf(healthLabel(wax - drop));
-        expect(before).toBeGreaterThanOrEqual(0);
-        expect(after).toBeGreaterThanOrEqual(before);
-      }),
-    );
+  it('shows a label for out of range and non finite wax', () => {
+    expect(renderHudMarkup({ ...MOCK_HUD_STATE, wax: 500 })).toContain('>BURNING BRIGHT<');
+    expect(renderHudMarkup({ ...MOCK_HUD_STATE, wax: -5 })).toContain('>ONE LAST SPARK<');
+    expect(renderHudMarkup({ ...MOCK_HUD_STATE, wax: Number.NaN })).toContain('>ONE LAST SPARK<');
   });
 });
 
@@ -62,7 +54,7 @@ describe('renderHudMarkup', () => {
   it('shows the mock orders, funny health label, abilities and ammo', () => {
     expect(html).toContain('ORDERS');
     expect(html).toContain('Relight the street lamps');
-    expect(html).toContain('MOSTLY BONES');
+    expect(html).toContain('STEADY FLAME');
     expect(html).toContain('width:65%');
     for (const ability of MOCK_HUD_STATE.abilities) expect(html).toContain(`>${ability.key}<`);
     expect(html).toContain('hud-ammo-current">18<');

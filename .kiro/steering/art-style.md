@@ -25,7 +25,7 @@ What to match:
 - **Distance fog**: the far end of the street fades into teal mist, so far buildings read as flat silhouettes.
 - **Small glowing green ghosts**: cute slime green wisps with simple faces, floating at chest height, each holding a small lantern sign with an answer.
 - **Parchment question scroll**: a curled parchment scroll at the top center with the question in dark ink.
-- **Candle health bar**: a melting candle and heart badge at the bottom left, a red bar, and a funny state label on a parchment tag ("MOSTLY BONES").
+- **Candle health bar**: a melting candle and heart badge at the bottom left, a red bar, and a funny state label on a parchment tag ("STEADY FLAME").
 - **Flame streak meter**: a flame badge with a small ghost at the bottom center, a parchment "STREAK" label and an orange fill bar.
 - **Brass lantern blaster**: the first person weapon, bottom right. Brass and riveted wood with glowing orange glass chambers, held in a cartoon hand.
 
@@ -120,7 +120,7 @@ These colors are for the sky dome and lights only, never for surfaces:
 - Fonts: "Special Elite" for orders and narrator text, a bold condensed sans for numbers, "Creepster" only for big titles.
 - Badge style circular icons with thick ink outlines, like the reference health badge.
 - Labels sit on small parchment tags in bone with ink text, like the reference.
-- Health bar has funny state labels (for example "FRESHLY BURIED", "MOSTLY BONES", "ONE FOOT IN THE GRAVE").
+- Health bar has funny state labels (for example "BURNING BRIGHT", "STEADY FLAME", "FLICKERING", "ONE LAST SPARK").
 - Layout (matches game-design.md and the gameplay reference): orders box top left, question parchment top center, candle health bottom left, flame streak meter bottom center, score bottom right.
 
 ## Composition rules

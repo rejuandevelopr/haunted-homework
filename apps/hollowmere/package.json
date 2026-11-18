@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@hlk/kit": "*",
     "postprocessing": "^6.39.6",
     "three": "^0.187.0",
     "three-mesh-bvh": "^0.9.18"
