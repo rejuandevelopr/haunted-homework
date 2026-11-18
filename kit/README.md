@@ -4,6 +4,54 @@ The Haunted Homework kit: a small TypeScript library for building spooky learnin
 
 The kit has no DOM and no Three.js dependency. The only runtime dependency is `zod`.
 
+**Use it:** the kit is not published to npm yet. Use it as an npm workspace of this repo, or copy the `kit` folder into your project.
+
+## Write a pack
+
+A pack is a JSON file. This one shows the shape with two questions:
+
+```json
+{
+  "id": "my-first-pack",
+  "title": "Fractions",
+  "subject": "math",
+  "gradeBand": "5-6",
+  "topic": "Equivalent fractions and fractions of a number",
+  "sources": [
+    { "title": "Prealgebra 2e (OpenStax)", "url": "https://openstax.org/details/books/prealgebra-2e", "license": "CC BY 4.0" }
+  ],
+  "questions": [
+    {
+      "id": "q-01",
+      "type": "multipleChoice",
+      "difficulty": 1,
+      "skillTag": "equivalent-fractions",
+      "prompt": "Which fraction is equivalent to 1/2?",
+      "options": ["1/4", "2/4", "2/3", "1/3"],
+      "correctIndex": 1,
+      "explanation": "Multiply the top and bottom of 1/2 by 2 and you get 2/4. It is the same amount, cut into more pieces.",
+      "distractorReasons": {
+        "0": "1/4 only changed the bottom number. The top has to change the same way.",
+        "2": "2/3 comes from adding 1 to both numbers. Multiply instead of adding.",
+        "3": "Thirds are smaller pieces than halves, so 1/3 is less than 1/2."
+      }
+    },
+    {
+      "id": "q-02",
+      "type": "numeric",
+      "difficulty": 2,
+      "skillTag": "fraction-of-a-number",
+      "prompt": "What is 3/4 of 20?",
+      "answer": 15,
+      "tolerance": 0,
+      "explanation": "Divide 20 by 4 to get 5, then multiply by 3. That gives 15."
+    }
+  ]
+}
+```
+
+These two questions show the format only. `validatePack` rejects a pack this short: a real pack needs at least 8 questions, spread over at least 2 difficulty levels. For a full example, see [`test/fixtures/fractions-grade5.json`](test/fixtures/fractions-grade5.json).
+
 ## Build your own game
 
 ```ts
@@ -51,6 +99,8 @@ console.log(reportToText(buildReport(session)));
 ## Rules the kit enforces
 
 - A multiple choice question has exactly one correct option, and no two options are equal after normalisation.
+- A pack has at least 8 questions, covering at least 2 difficulty levels.
+- A prompt is at most 220 characters and an explanation is at most 200.
 - Two wrong answers in a row lower the difficulty by 1 (minimum 1). Three right answers in a row raise it by 1 (maximum 5).
 - A question is not repeated until all questions were asked, except missed questions, which come back once.
 - A right answer scores 100 points, or 150 from the third right answer in a row. Scores never go down.
