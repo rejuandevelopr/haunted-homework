@@ -1,9 +1,23 @@
 /**
- * Haunted Homework kit public API.
+ * `@hlk/kit`: the Haunted Homework kit.
  *
- * Placeholder: later tasks add the schema, validator, engine, report and UI exports.
+ * This file is the public API and nothing else. Apps import from `@hlk/kit`
+ * only. Internal pieces (validation rules, the list of unsafe words, small
+ * helpers such as `clampDifficulty` and `addPoints`) are not exported.
+ *
+ * - **Schema**: `questionPackSchema`, the question types and `toJsonSchema`.
+ * - **Validation**: `validatePack`, the gate every pack passes before an app loads it.
+ * - **Engine**: `checkAnswer`, `createSession` and `next`, difficulty, scoring and the seeded generator.
+ * - **Fractions**: `parseFraction`, `normalise` and `fractionEquals` for numeric answers.
+ * - **Report**: `buildReport`, `reportToJson` and `reportToText`.
+ * - **UI**: palette tokens, fonts, answer markers, `healthLabel` and the narrator lines.
+ *
+ * The kit has no DOM and no Three.js dependency.
+ *
+ * @packageDocumentation
  */
 
+// Schema
 export {
   MAX_DIFFICULTY,
   MAX_OPTIONS,
@@ -32,18 +46,21 @@ export type {
   Source,
 } from './schema/pack';
 
+// Validation
 export { validatePack } from './validate/validatePack';
 export { findUnsafeWords } from './validate/contentFilter';
-export type {
-  ValidationError,
-  ValidationErrorCode,
-  ValidationResult,
-} from './validate/types';
+export type { ValidationError, ValidationErrorCode, ValidationResult } from './validate/types';
 
+// Fractions
+export { fractionEquals, fractionToNumber, fractionToString, makeFraction, normalise, parseFraction } from './math/fraction';
+export type { Fraction } from './math/fraction';
+
+// Engine: answer checking
 export { checkAnswer } from './engine/checkAnswer';
 export type { AnswerResponse, AnswerResult, MatchResponse } from './engine/checkAnswer';
 
-export { createSession, next } from './engine/session';
+// Engine: session, difficulty, scoring and the seeded generator
+export { DEFAULT_COMEBACK_GAP, DEFAULT_START_DIFFICULTY, createSession, next } from './engine/session';
 export type {
   CurrentQuestion,
   PendingComeback,
@@ -52,18 +69,45 @@ export type {
   SessionOptions,
   SessionState,
 } from './engine/session';
-export { createDifficulty, updateDifficulty } from './engine/difficulty';
+export {
+  RIGHT_STREAK_TO_RAISE,
+  WRONG_STREAK_TO_LOWER,
+  createDifficulty,
+  updateDifficulty,
+} from './engine/difficulty';
 export type { DifficultyState } from './engine/difficulty';
-export { pointsForAnswer, pointsForCorrect } from './engine/scoring';
+export { BASE_POINTS, STREAK_BONUS_FROM, STREAK_MULTIPLIER, pointsForAnswer, pointsForCorrect } from './engine/scoring';
 export { nextRandom, randomInt, seedToState } from './engine/rng';
 export type { RandomResult } from './engine/rng';
 
-export { buildReport, skillStatus, MASTERED_MIN_ATTEMPTS, WEAKEST_COUNT } from './report/buildReport';
+// Report
+export { MASTERED_MIN_ATTEMPTS, WEAKEST_COUNT, buildReport, skillStatus } from './report/buildReport';
 export type { LearningReport, SkillReport, SkillStatus, WeakSkill } from './report/buildReport';
 export { reportToJson, reportToText } from './report/summary';
 
-// Candle health label for the HUD. The full UI export block arrives with task 9.
-export { healthLabel, MAX_WAX } from './ui/tokens';
+// UI tokens and narrator (plain data, no DOM)
+export {
+  ANSWER_MARKERS,
+  FONTS,
+  HEALTH_LABELS,
+  MAX_WAX,
+  PALETTE,
+  PALETTE_NAMES,
+  TIME_OF_DAY_COLORS,
+  TIME_OF_DAY_KEYS,
+  TIME_OF_DAY_NAMES,
+  answerMarker,
+  healthLabel,
+} from './ui/tokens';
+export type {
+  AnswerMarker,
+  HealthLabel,
+  PaletteName,
+  TimeOfDayColorName,
+  TimeOfDayKey,
+} from './ui/tokens';
+export { NARRATOR_CATEGORIES, NARRATOR_LINES, pickLine, wrongAnswerLines } from './ui/narrator';
+export type { NarratorCategory, PickedLine, WrongAnswerLines } from './ui/narrator';
 
 /** Version of the kit package API. */
 export const KIT_VERSION = '0.0.0';
