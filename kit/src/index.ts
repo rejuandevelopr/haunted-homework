@@ -43,5 +43,20 @@ export type {
 export { checkAnswer } from './engine/checkAnswer';
 export type { AnswerResponse, AnswerResult, MatchResponse } from './engine/checkAnswer';
 
+export { createSession, next } from './engine/session';
+export type {
+  CurrentQuestion,
+  PendingComeback,
+  SessionEvent,
+  SessionLogEntry,
+  SessionOptions,
+  SessionState,
+} from './engine/session';
+export { createDifficulty, updateDifficulty } from './engine/difficulty';
+export type { DifficultyState } from './engine/difficulty';
+export { pointsForAnswer, pointsForCorrect } from './engine/scoring';
+export { nextRandom, randomInt, seedToState } from './engine/rng';
+export type { RandomResult } from './engine/rng';
+
 /** Version of the kit package API. */
 export const KIT_VERSION = '0.0.0';
