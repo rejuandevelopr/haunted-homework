@@ -72,17 +72,21 @@ describe('answer markers', () => {
 });
 
 describe('healthLabel', () => {
-  it('uses the funny labels at the thresholds', () => {
-    expect(healthLabel(MAX_WAX)).toBe('FRESHLY BURIED');
-    expect(healthLabel(79)).toBe('MOSTLY BONES');
-    expect(healthLabel(30)).toBe('ONE FOOT IN THE GRAVE');
-    expect(healthLabel(0)).toBe('BARELY A WHISPER');
+  it('uses the candle themed labels at the thresholds', () => {
+    expect(healthLabel(MAX_WAX)).toBe('BURNING BRIGHT');
+    expect(healthLabel(80)).toBe('BURNING BRIGHT');
+    expect(healthLabel(79)).toBe('STEADY FLAME');
+    expect(healthLabel(50)).toBe('STEADY FLAME');
+    expect(healthLabel(49)).toBe('FLICKERING');
+    expect(healthLabel(20)).toBe('FLICKERING');
+    expect(healthLabel(19)).toBe('ONE LAST SPARK');
+    expect(healthLabel(0)).toBe('ONE LAST SPARK');
   });
 
   it('clamps out of range and invalid values', () => {
-    expect(healthLabel(500)).toBe('FRESHLY BURIED');
-    expect(healthLabel(-5)).toBe('BARELY A WHISPER');
-    expect(healthLabel(Number.NaN)).toBe('BARELY A WHISPER');
+    expect(healthLabel(500)).toBe('BURNING BRIGHT');
+    expect(healthLabel(-5)).toBe('ONE LAST SPARK');
+    expect(healthLabel(Number.NaN)).toBe('ONE LAST SPARK');
   });
 
   it('lists labels from healthiest to weakest ending at 0 wax', () => {

@@ -46,6 +46,8 @@ As a teacher, I want generated questions to be correct and fair.
 ## 6. Narrator lines
 - The kit SHALL export narrator line sets for: correct, wrong, streak, comeback, boss, finish.
 - Each wrong line SHALL be followed by the question's explanation (the roast never replaces the teaching).
+- The kit SHALL export a `healthLabel(wax)` helper for the candle health bar. `wax` runs from 0 to 100; values outside the range are clamped and non finite values are treated as 0. It SHALL return BURNING BRIGHT at 80 and up, STEADY FLAME at 50 and up, FLICKERING at 20 and up, and ONE LAST SPARK below 20.
+- Wax reaching 0 is never game over (the zone restarts), so the lowest label stays ONE LAST SPARK.
 
 ## 7. Quality
 - 100% of public functions typed and documented with TSDoc.

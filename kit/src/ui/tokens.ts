@@ -112,22 +112,26 @@ export const MAX_WAX = 100;
 
 /** A health label and the lowest wax at which it applies. */
 export interface HealthLabel {
-  /** The funny state label shown on the parchment tag. */
+  /** The candle themed state label shown on the parchment tag. */
   readonly label: string;
   /** Lowest wax (inclusive) that shows this label. */
   readonly minWax: number;
 }
 
-/** Health state labels, from healthiest to weakest. The last one has `minWax` 0. */
+/**
+ * Health state labels, from healthiest to weakest. The last one has `minWax` 0.
+ * The candle never dies (at 0 wax the zone restarts), so the lowest label
+ * stays `ONE LAST SPARK`.
+ */
 export const HEALTH_LABELS: readonly HealthLabel[] = [
-  { label: 'FRESHLY BURIED', minWax: 80 },
-  { label: 'MOSTLY BONES', minWax: 50 },
-  { label: 'ONE FOOT IN THE GRAVE', minWax: 20 },
-  { label: 'BARELY A WHISPER', minWax: 0 },
+  { label: 'BURNING BRIGHT', minWax: 80 },
+  { label: 'STEADY FLAME', minWax: 50 },
+  { label: 'FLICKERING', minWax: 20 },
+  { label: 'ONE LAST SPARK', minWax: 0 },
 ];
 
 /**
- * The funny state label for the candle health bar.
+ * The candle themed state label for the candle health bar.
  *
  * @param wax Current wax, 0 to {@link MAX_WAX}. Values outside the range are clamped.
  * @returns The label for that amount of wax.
