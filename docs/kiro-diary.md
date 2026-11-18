@@ -129,3 +129,7 @@ Conventions:
 ## Nov 17: Validator caught an AI mistake
 
 Kit-core task 4 built validatePack() with 44 unit tests and a fast-check property test (300 runs, never throws on arbitrary JSON). When both fixtures ran through it, it flagged fractions-grade5.json question fr-14: "2/5" and "4/10" were both options, so the question had two correct answers. The fixture was fixed ("4/10" became "3/10"). This is why every pack, human or AI written, must pass validatePack() before a student sees it. Screenshot: docs/evidence/validator-caught-fr14.png
+
+## Nov 18 to 19: Kit-core finished
+
+All 9 kit-core spec tasks done: fraction math, pack schema, validator, answer checking, adaptive session, learning report, UI tokens and narrator, public API and README. 168 kit tests including property tests (fast-check, 300 runs each). Spec review caught two things the AI invented on its own: grave themed health labels ("ONE FOOT IN THE GRAVE") that did not fit a kids' product, replaced with candle labels and written into requirement 6, and a duplicate copy of the health logic inside the Hollowmere HUD, removed so the app imports it from @hlk/kit. The README example is itself a test, so the docs cannot drift from the code.

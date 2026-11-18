@@ -60,6 +60,74 @@
         "chatSessionId": "sess_36a44774-709e-4fab-b9cc-36a991ac5b35",
         "timestamp": 1794860689921
       }
+    ],
+    "6. Session, difficulty and scoring": [
+      {
+        "executionId": "1c986c52-4b81-4b94-8383-d3d5a1a6f11a",
+        "chatSessionId": "sess_7e815091-1b57-4dc5-841a-131836c9f16d",
+        "timestamp": 1795021853979
+      },
+      {
+        "executionId": "1c986c52-4b81-4b94-8383-d3d5a1a6f11a",
+        "chatSessionId": "sess_7e815091-1b57-4dc5-841a-131836c9f16d",
+        "timestamp": 1795022090450
+      }
+    ],
+    "7. Learning report": [
+      {
+        "executionId": "ac093265-cb7f-479a-a321-10b894e5e54b",
+        "chatSessionId": "sess_ba6be42d-9812-4bf1-ae19-95b590640d98",
+        "timestamp": 1795022433035
+      },
+      {
+        "executionId": "ac093265-cb7f-479a-a321-10b894e5e54b",
+        "chatSessionId": "sess_ba6be42d-9812-4bf1-ae19-95b590640d98",
+        "timestamp": 1795022557761
+      }
+    ],
+    "8. UI tokens and narrator": [
+      {
+        "executionId": "0e975378-a30f-4212-a8fe-659eaa6f447b",
+        "chatSessionId": "sess_38185d5f-a353-4284-bf3a-49fa9d045353",
+        "timestamp": 1795022652427
+      },
+      {
+        "executionId": "0e975378-a30f-4212-a8fe-659eaa6f447b",
+        "chatSessionId": "sess_38185d5f-a353-4284-bf3a-49fa9d045353",
+        "timestamp": 1795022789550
+      },
+      {
+        "executionId": "d87e7550-eacd-4a60-9df7-766b584c51e2",
+        "chatSessionId": "sess_38185d5f-a353-4284-bf3a-49fa9d045353",
+        "timestamp": 1795023263381
+      },
+      {
+        "executionId": "d87e7550-eacd-4a60-9df7-766b584c51e2",
+        "chatSessionId": "sess_38185d5f-a353-4284-bf3a-49fa9d045353",
+        "timestamp": 1795023338712
+      },
+      {
+        "executionId": "35a3500a-2bf5-4dcb-9fbb-4ba052544a7c",
+        "chatSessionId": "sess_38185d5f-a353-4284-bf3a-49fa9d045353",
+        "timestamp": 1795024216196
+      },
+      {
+        "executionId": "35a3500a-2bf5-4dcb-9fbb-4ba052544a7c",
+        "chatSessionId": "sess_38185d5f-a353-4284-bf3a-49fa9d045353",
+        "timestamp": 1795024339620
+      }
+    ],
+    "9. README and public API": [
+      {
+        "executionId": "d9977bc7-7204-4351-8941-141180df92a8",
+        "chatSessionId": "sess_a95463a0-0889-4e1b-8742-254978f81383",
+        "timestamp": 1795025096306
+      },
+      {
+        "executionId": "d9977bc7-7204-4351-8941-141180df92a8",
+        "chatSessionId": "sess_a95463a0-0889-4e1b-8742-254978f81383",
+        "timestamp": 1795025248729
+      }
     ]
   }
 }

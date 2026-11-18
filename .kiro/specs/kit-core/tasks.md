@@ -28,19 +28,19 @@
   - Property test: valid MC question has exactly one correct option.
   - _Requirements: 3_
 
-- [ ] 6. Session, difficulty and scoring
+- [x] 6. Session, difficulty and scoring
   - Pure state machine with seeded RNG, adaptive difficulty, comeback questions, scoring.
   - Property tests: difficulty bounds, no early repeats, score rules.
   - _Requirements: 4_
 
-- [ ] 7. Learning report
+- [x] 7. Learning report
   - `buildReport` with skill status, three weakest skills, text summary.
   - _Requirements: 5_
 
-- [ ] 8. UI tokens and narrator
+- [x] 8. UI tokens and narrator
   - Palette tokens from art-style.md, narrator line sets, helper that pairs a wrong line with the explanation.
   - _Requirements: 6_
 
-- [ ] 9. README and public API
+- [x] 9. README and public API
   - `index.ts` exports only the public API, TSDoc on everything, README with a 15 line "build your own game" example.
   - _Requirements: 7_
