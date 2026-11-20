@@ -57,7 +57,13 @@ Packs are unzipped into `asset-packs/` (not committed) and converted with `npm r
 |---|---|---|---|
 | Special Elite | Google Fonts (loaded from fonts.googleapis.com in apps/hollowmere/index.html) | Apache 2.0 | Orders and narrator text. In game: HUD orders box |
 | Barlow Condensed (800) | Google Fonts (loaded from fonts.googleapis.com in apps/hollowmere/index.html) | OFL | Bold condensed sans for HUD numbers and tag labels. In game: HUD |
-| Creepster | Google Fonts | OFL | Big titles only |
+| Creepster | Google Fonts (loaded from fonts.googleapis.com in apps/hollowmere/index.html) | OFL | Big titles only. In game: the "HAUNTED HOMEWORK" line on the loading and error screens |
+
+## Content
+
+| Asset | Source | License | Used for |
+|---|---|---|---|
+| Showcase pack "Fractions" | apps/hollowmere/src/content/showcase-fractions.json, hand written for this project. Topics follow OpenStax Prealgebra 2e, chapter 4 (https://openstax.org/details/books/prealgebra-2e) | Project code license for the wording. Source book CC BY 4.0, cited in the pack's `sources` | Built in demo pack for Hollowmere (loaded when the URL has no `?pack=`) |
 
 ## Pre-existing code
 None. All code was written during the Kiroween 2026 submission period (from October 30, 2026).

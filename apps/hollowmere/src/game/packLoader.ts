@@ -1,0 +1,98 @@
+import { validatePack, type QuestionPack } from '@hlk/kit';
+import showcase from '../content/showcase-fractions.json';
+import type { PackRequest } from '../rules/packRequest';
+
+/** Longest wait for a pack request, in milliseconds. */
+export const PACK_TIMEOUT_MS = 8000;
+/** Largest pack body accepted, in bytes (content-length) and characters (text length). */
+export const MAX_PACK_BYTES = 1_000_000;
+
+export type PackLoadFailure = 'network' | 'notFound' | 'tooLarge' | 'notJson' | 'badId' | 'invalid';
+
+export type PackLoadResult =
+  | { readonly ok: true; readonly pack: QuestionPack; readonly packId: string | null }
+  | { readonly ok: false; readonly reason: PackLoadFailure; readonly messages: readonly string[] };
+
+const MSG_NETWORK = 'The spirits could not reach this lesson.';
+const MSG_NOT_FOUND = 'No lesson was found for this link.';
+const MSG_TOO_LARGE = 'This lesson file could not be read. It is too big.';
+const MSG_NOT_JSON = 'This lesson file could not be read.';
+const MSG_BAD_ID = 'This game link looks broken.';
+const MAX_ID_SHOWN = 40;
+
+function fail(reason: PackLoadFailure, messages: readonly string[]): PackLoadResult {
+  return { ok: false, reason, messages };
+}
+
+/** Runs the kit validator. Every pack, bundled or remote, passes through here. */
+function validated(input: unknown, packId: string | null): PackLoadResult {
+  const result = validatePack(input);
+  if (result.ok) return { ok: true, pack: result.pack, packId };
+  return fail(
+    'invalid',
+    result.errors.map((e) => e.message),
+  );
+}
+
+function packUrl(id: string): string {
+  const base = String(import.meta.env.VITE_API_BASE ?? '/api').replace(/\/+$/, '');
+  return `${base}/pack/${encodeURIComponent(id)}`;
+}
+
+async function loadRemote(id: string, fetchFn: typeof fetch): Promise<PackLoadResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PACK_TIMEOUT_MS);
+  try {
+    const response = await fetchFn(packUrl(id), {
+      signal: controller.signal,
+      headers: { accept: 'application/json' },
+    });
+    if (response.status === 404) return fail('notFound', [MSG_NOT_FOUND]);
+    if (!response.ok) return fail('network', [MSG_NETWORK]);
+
+    const declared = Number(response.headers.get('content-length'));
+    if (Number.isFinite(declared) && declared > MAX_PACK_BYTES) {
+      void response.body?.cancel().catch(() => undefined);
+      return fail('tooLarge', [MSG_TOO_LARGE]);
+    }
+    const text = await response.text();
+    if (text.length > MAX_PACK_BYTES) return fail('tooLarge', [MSG_TOO_LARGE]);
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return fail('notJson', [MSG_NOT_JSON]);
+    }
+    return validated(parsed, id);
+  } catch {
+    // Network failure, abort on timeout, or a body that could not be read.
+    return fail('network', [MSG_NETWORK]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Loads the pack for a request. The showcase pack is bundled JSON; a remote pack is
+ * fetched from the API. Either way the result is `ok: true` only when `validatePack`
+ * accepted the pack, so nothing unvalidated reaches a session.
+ *
+ * @param request From `resolvePackRequest`.
+ * @param fetchFn The fetch to use. Tests pass a mock.
+ */
+export async function loadPack(
+  request: PackRequest,
+  fetchFn: typeof fetch = (input, init) => fetch(input, init),
+): Promise<PackLoadResult> {
+  switch (request.kind) {
+    case 'showcase':
+      return validated(showcase, null);
+    case 'badId': {
+      const shown = request.raw.length > MAX_ID_SHOWN ? `${request.raw.slice(0, MAX_ID_SHOWN)}...` : request.raw;
+      return fail('badId', [MSG_BAD_ID, `The pack id "${shown}" is not valid.`]);
+    }
+    case 'remote':
+      return loadRemote(request.id, fetchFn);
+  }
+}

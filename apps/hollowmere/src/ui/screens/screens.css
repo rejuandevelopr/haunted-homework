@@ -1,0 +1,249 @@
+/*
+ * Menu screens: loading and error (more come with the title and pause menus).
+ * Every color is a palette variable (--hlk-<token>), set on the screen root by
+ * screenDom.ts from palette.ts. Look: parchment panels and wooden plank buttons with
+ * thick ink outlines, as in docs/concept/gameplay.jpg and title.jpg. Concept images
+ * show brown wood and paper; surfaces here use the palette (bone, night-navy, pumpkin).
+ */
+
+.hlk-screen {
+  --s-unit: clamp(10px, 1.6vh, 18px);
+  --s-outline: calc(var(--s-unit) * 0.3);
+  --s-font-text: 'Special Elite', 'Courier New', monospace;
+  --s-font-num: 'Barlow Condensed', 'Arial Narrow', 'Impact', sans-serif;
+  --s-font-title: 'Creepster', 'Special Elite', 'Courier New', cursive;
+
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--s-unit) * 2.5);
+  padding: calc(var(--s-unit) * 2);
+  box-sizing: border-box;
+  overflow: auto;
+  color: var(--hlk-bone);
+  font-family: var(--s-font-text);
+  /* A moonlit fog glow over ink-night, like the dark street of the concept images. */
+  background:
+    radial-gradient(ellipse at 50% 38%, var(--hlk-dusk-teal) 0%, var(--hlk-night-navy) 45%, var(--hlk-ink-night) 100%);
+}
+
+.hlk-screen *,
+.hlk-screen *::before,
+.hlk-screen *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- Brand: big title, Creepster only ---------- */
+
+.hlk-brand {
+  margin: 0;
+  font-family: var(--s-font-title);
+  font-size: calc(var(--s-unit) * 5.5);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-align: center;
+  color: var(--hlk-bone);
+  -webkit-text-stroke: calc(var(--s-unit) * 0.3) var(--hlk-ink);
+  paint-order: stroke fill;
+  text-shadow:
+    0 calc(var(--s-unit) * 0.4) 0 var(--hlk-ink),
+    0 0 calc(var(--s-unit) * 2.4) var(--hlk-pumpkin);
+}
+
+/* ---------- Parchment panel ---------- */
+
+.hlk-panel {
+  width: min(calc(var(--s-unit) * 52), 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--s-unit) * 1.6);
+  position: relative;
+  padding: calc(var(--s-unit) * 2.4) calc(var(--s-unit) * 3.6);
+  /* Paper warms toward the edges, like the scroll in gameplay.jpg. */
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    var(--hlk-bone) 55%,
+    color-mix(in srgb, var(--hlk-bone) 70%, var(--hlk-candle)) 100%
+  );
+  color: var(--hlk-ink);
+  border: var(--s-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.8);
+  box-shadow:
+    0 calc(var(--s-unit) * 0.5) 0 var(--hlk-ink),
+    0 0 calc(var(--s-unit) * 3) var(--hlk-candle);
+}
+
+/* Scroll rollers on both sides, so the panel reads as a curled parchment. */
+.hlk-panel::before,
+.hlk-panel::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--s-unit) * -0.7);
+  bottom: calc(var(--s-unit) * -0.7);
+  width: calc(var(--s-unit) * 1.8);
+  background: color-mix(in srgb, var(--hlk-bone) 60%, var(--hlk-candle));
+  border: var(--s-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.9);
+  box-shadow: 0 calc(var(--s-unit) * 0.4) 0 var(--hlk-ink);
+}
+
+.hlk-panel::before {
+  left: calc(var(--s-unit) * -1);
+}
+
+.hlk-panel::after {
+  right: calc(var(--s-unit) * -1);
+}
+
+.hlk-panel-title {
+  margin: 0;
+  text-wrap: balance;
+  font-family: var(--s-font-num);
+  font-weight: 800;
+  font-size: calc(var(--s-unit) * 3);
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--hlk-ink);
+}
+
+.hlk-message-list {
+  width: 100%;
+  margin: 0;
+  padding: 0 0 0 calc(var(--s-unit) * 1.6);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--s-unit) * 0.6);
+  font-family: var(--s-font-text);
+  font-size: calc(var(--s-unit) * 1.5);
+  line-height: 1.35;
+  color: var(--hlk-ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Wooden plank buttons ---------- */
+
+.hlk-plank {
+  appearance: none;
+  min-width: calc(var(--s-unit) * 18);
+  padding: calc(var(--s-unit) * 0.9) calc(var(--s-unit) * 2.4);
+  background: var(--hlk-night-navy);
+  color: var(--hlk-bone);
+  border: var(--s-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.6);
+  /* Plank edge: a lit top edge and a dark base, like the wooden signs in title.jpg. */
+  box-shadow:
+    inset 0 calc(var(--s-unit) * 0.25) 0 var(--hlk-stone-blue),
+    inset 0 calc(var(--s-unit) * -0.35) 0 var(--hlk-ink-night),
+    0 calc(var(--s-unit) * 0.4) 0 var(--hlk-ink);
+  font-family: var(--s-font-num);
+  font-weight: 800;
+  font-size: calc(var(--s-unit) * 2.6);
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.hlk-plank-primary {
+  background: var(--hlk-pumpkin);
+  color: var(--hlk-ink);
+  box-shadow:
+    inset 0 calc(var(--s-unit) * 0.25) 0 var(--hlk-candle),
+    inset 0 calc(var(--s-unit) * -0.35) 0 var(--hlk-ink),
+    0 calc(var(--s-unit) * 0.4) 0 var(--hlk-ink);
+}
+
+.hlk-plank:hover {
+  transform: translateY(calc(var(--s-unit) * -0.15));
+}
+
+.hlk-plank:active {
+  transform: translateY(calc(var(--s-unit) * 0.2));
+}
+
+.hlk-plank:focus-visible {
+  outline: calc(var(--s-unit) * 0.35) solid var(--hlk-candle);
+  outline-offset: calc(var(--s-unit) * 0.35);
+}
+
+/* ---------- Loading: three candles light one by one ---------- */
+
+.hlk-candles {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--s-unit) * 3);
+  height: calc(var(--s-unit) * 11);
+}
+
+.hlk-candle {
+  position: relative;
+  width: calc(var(--s-unit) * 3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hlk-candle-body {
+  width: 100%;
+  height: calc(var(--s-unit) * 6);
+  background: var(--hlk-bone);
+  border: var(--s-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.3) calc(var(--s-unit) * 0.3) calc(var(--s-unit) * 0.2) calc(var(--s-unit) * 0.2);
+}
+
+.hlk-candle-flame {
+  width: calc(var(--s-unit) * 1.6);
+  height: calc(var(--s-unit) * 2.6);
+  margin-bottom: calc(var(--s-unit) * 0.2);
+  background: var(--hlk-pumpkin);
+  border: calc(var(--s-unit) * 0.25) solid var(--hlk-ink);
+  border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%;
+  box-shadow:
+    inset 0 calc(var(--s-unit) * -0.5) 0 var(--hlk-candle),
+    0 0 calc(var(--s-unit) * 2) var(--hlk-pumpkin);
+  transform-origin: 50% 100%;
+  animation: hlk-flame-light 2.4s ease-in-out infinite backwards;
+  animation-delay: calc(var(--hlk-candle-index) * 0.5s);
+}
+
+.hlk-loading-label {
+  margin: 0;
+  font-size: calc(var(--s-unit) * 2);
+  letter-spacing: 0.03em;
+  color: var(--hlk-bone);
+}
+
+@keyframes hlk-flame-light {
+  0%,
+  15% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.1, 1.25);
+  }
+  50%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hlk-candle-flame {
+    animation: none;
+  }
+  .hlk-plank:hover,
+  .hlk-plank:active {
+    transform: none;
+  }
+}
