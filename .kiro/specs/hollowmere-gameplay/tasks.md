@@ -77,7 +77,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - _Requirements: 2.17_
   - [x] 2.7 End of task: kit tests, kit typecheck, app tests, app typecheck, commit "2: kit streak reset and candle out lines"
 
-- [-] 3. [MUST] Dev only debug tools and the production bundle check (Req 20.1 to 20.7)
+- [x] 3. [MUST] Dev only debug tools and the production bundle check (Req 20.1 to 20.7)
   - [x] 3.1 Create `src/debug/devTools.ts` as the only importer of `ui/Debug.ts` and `ui/debug.css`; move the T and Shift+T scrub and the `?cam=` handler out of `main.ts` into it; add `window.__player` (the `PlayerController`) and `?perf=1` with `window.__perf` (rolling fps and draw calls)
     - In `main.ts`, load it only through `await import('./debug/devTools')` inside `if (import.meta.env.DEV)`, with a type only import of `DevTools`
     - Give new debug DOM elements the class prefix `hlk-debug`
@@ -95,78 +95,78 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - Task notes:
       - Before (read-only evidence, no before-run): the committed `main.ts` at HEAD statically imports `Debug` from `./ui/Debug` (line 26) and runs `new Debug(renderer, hud)` (line 65) in every build. The earlier production build in `apps/hollowmere/dist` contains `debug-overlay` in both `assets/index-C-yCN_Jf.js` (`this.root.id="debug-overlay"`) and `assets/index-CX1a8ZCY.css` (`#debug-overlay{...}`). The bundle scan would have failed on `debug-overlay`.
       - After: `npm run check:prod --workspace apps/hollowmere` exits 0. It scanned 2 `.js` and `.css` files for `__player`, `__game`, `debug-overlay`, `hlk-debug`, `__perf` and `playwright` and found none. In Chrome on the preview server `window.__player` is undefined and F3 shows no `#debug-overlay`. Final line: `check:prod passed`.
-  - [-] 3.6 End of task: app tests, app typecheck, commit "3: dev only debug tools and bundle check"
+  - [x] 3.6 End of task: app tests, app typecheck, commit "3: dev only debug tools and bundle check"
 
-- [ ] 4. [MUST] Showcase pack, pack loading, loading and error screens (Req 3.1 to 3.7, 1.2) Visual
-  - [ ] 4.1 Write `src/content/showcase-fractions.json`: 14 questions as in the table of design section 2 (8 multiple choice with 4 at difficulty 1, 2 numeric, 2 order, 2 match), the four fraction skills, a `distractorReasons` entry for every distractor, sources from OpenStax *Prealgebra 2e* chapter 4 (CC BY 4.0)
+- [x] 4. [MUST] Showcase pack, pack loading, loading and error screens (Req 3.1 to 3.7, 1.2) Visual
+  - [x] 4.1 Write `src/content/showcase-fractions.json`: 14 questions as in the table of design section 2 (8 multiple choice with 4 at difficulty 1, 2 numeric, 2 order, 2 match), the four fraction skills, a `distractorReasons` entry for every distractor, sources from OpenStax *Prealgebra 2e* chapter 4 (CC BY 4.0)
     - _Requirements: 3.2, 3.3_
-  - [ ] 4.2 `src/content/showcase.test.ts`: `validatePack(showcase).ok`, the type and difficulty counts, the four skill tags
+  - [x] 4.2 `src/content/showcase.test.ts`: `validatePack(showcase).ok`, the type and difficulty counts, the four skill tags
     - _Requirements: 3.2, 3.3_
-  - [ ] 4.3 `src/rules/packRequest.ts` (`resolvePackRequest`, `PACK_ID_PATTERN`) and `src/game/packLoader.ts` (`loadPack` with `GET /api/pack/<id>`, 8 s timeout, 1 MB cap, `JSON.parse` in a `try`, `validatePack`)
+  - [x] 4.3 `src/rules/packRequest.ts` (`resolvePackRequest`, `PACK_ID_PATTERN`) and `src/game/packLoader.ts` (`loadPack` with `GET /api/pack/<id>`, 8 s timeout, 1 MB cap, `JSON.parse` in a `try`, `validatePack`)
     - Unit tests with a mocked `fetch`, one per failure kind (`network`, `notFound`, `tooLarge`, `notJson`, `badId`, `invalid`)
     - _Requirements: 1.2, 3.1, 3.4, 3.5_
-  - [ ] 4.4 Property test: only validated packs reach a session
+  - [x] 4.4 Property test: only validated packs reach a session
     - **Property 8: Only validated packs reach a session**
     - **Validates: Requirements 1.2, 3.4, 3.5**
-  - [ ] 4.5 Loading screen and error screen in `src/ui/screens/` with `screens.css` (parchment panel, plank buttons, palette variables); messages and pack text set with `textContent` only; "Play the demo" loads the showcase pack
+  - [x] 4.5 Loading screen and error screen in `src/ui/screens/` with `screens.css` (parchment panel, plank buttons, palette variables); messages and pack text set with `textContent` only; "Play the demo" loads the showcase pack
     - Change the `index.html` body background from `#1e1430` to ink-night and add Creepster to the fonts link
     - _Requirements: 3.5, 3.6_
-  - [ ] 4.6 Visual: screenshot of the error screen with `?pack=bad!id`, compared with `gameplay.jpg` for parchment and font style
-  - [ ] 4.7 End of task: app tests, app typecheck, commit "4: showcase pack and pack loading"
+  - [x] 4.6 Visual: screenshot of the error screen with `?pack=bad!id`, compared with `gameplay.jpg` for parchment and font style
+  - [x] 4.7 End of task: app tests, app typecheck, commit "4: showcase pack and pack loading"
 
-- [ ] 5. [MUST] Rule modules for zones, progress, stars, settings and screen flow (Req 1.7, 4.4, 4.5, 4.7, 12.3, 12.4, 18.4, 21.5)
-  - [ ] 5.1 `src/rules/zones.ts`: `ZONES` (quota, types, skeleton cap, start time of day, wrong answer wax, wisp speed per design "Zone rules" table), `TOTAL_QUOTA = 10`, and `LEVEL_ZONES`, which lists only Graveyard Gate and Market Street until task 23 adds The Crypt and task 26 adds the Bell Tower
+- [x] 5. [MUST] Rule modules for zones, progress, stars, settings and screen flow (Req 1.7, 4.4, 4.5, 4.7, 12.3, 12.4, 18.4, 21.5)
+  - [x] 5.1 `src/rules/zones.ts`: `ZONES` (quota, types, skeleton cap, start time of day, wrong answer wax, wisp speed per design "Zone rules" table), `TOTAL_QUOTA = 10`, and `LEVEL_ZONES`, which lists only Graveyard Gate and Market Street until task 23 adds The Crypt and task 26 adds the Bell Tower
     - Unit tests: quotas sum to 10, start values are 0, 0.2, 0.5, 0.7 and equal 0.1 times the earlier quotas
     - _Requirements: 12.3, 13.1, 14.1, 15.1, 16.2_
-  - [ ] 5.2 `src/rules/progress.ts`: `startRun`, `applyAnswer`, `enterNextZone`, `typesForNextPick`, reading `LEVEL_ZONES` so that completing the last listed zone gives `levelComplete`
+  - [x] 5.2 `src/rules/progress.ts`: `startRun`, `applyAnswer`, `enterNextZone`, `typesForNextPick`, reading `LEVEL_ZONES` so that completing the last listed zone gives `levelComplete`
     - _Requirements: 7.3, 9.11, 12.4_
-  - [ ] 5.3 Property test: zone progress counts quota answers and picks the right filter
+  - [x] 5.3 Property test: zone progress counts quota answers and picks the right filter
     - **Property 9: Zone progress counts quota answers and picks the right filter**
     - **Validates: Requirements 7.3, 9.11, 12.4, 13.1, 14.1, 15.1, 16.2, 16.5, 16.7**
-  - [ ] 5.4 `src/rules/stars.ts` (`accuracyPercent`, `starsFor`) with unit tests at 0.69, 0.7, 0.89, 0.9
+  - [x] 5.4 `src/rules/stars.ts` (`accuracyPercent`, `starsFor`) with unit tests at 0.69, 0.7, 0.89, 0.9
     - _Requirements: 18.2, 18.4_
-  - [ ] 5.5 `src/rules/settings.ts` and `src/rules/storage.ts` wrapper (catches `SecurityError` and quota errors, falls back to memory)
+  - [x] 5.5 `src/rules/settings.ts` and `src/rules/storage.ts` wrapper (catches `SecurityError` and quota errors, falls back to memory)
     - _Requirements: 4.7_
-  - [ ] 5.6 Property test: settings survive a save and load
+  - [x] 5.6 Property test: settings survive a save and load
     - **Property 32: Settings survive a save and load**
     - **Validates: Requirements 4.7, 24.7, 27.1, 31.1**
-  - [ ] 5.7 `src/rules/screenFlow.ts` (`reduce` over the states and events of the design state diagram, with `resumeTo` and `returnTo`) and `VICTORY_SECONDS = 4`
+  - [x] 5.7 `src/rules/screenFlow.ts` (`reduce` over the states and events of the design state diagram, with `resumeTo` and `returnTo`) and `VICTORY_SECONDS = 4`
     - Unit tests for each happy path transition
     - _Requirements: 4.4, 4.5, 4.6, 8.7_
-  - [ ] 5.8 Property test: pausing never loses the card or the screen
+  - [x] 5.8 Property test: pausing never loses the card or the screen
     - **Property 31: Pausing never loses the card or the screen**
     - **Validates: Requirements 4.4, 4.5, 8.7**
-  - [ ] 5.9 Extend `src/kitBoundary.test.ts` (no `kit/src` imports, no own `checkAnswer`, `pointsForAnswer`, `updateDifficulty`, `buildReport` or `healthLabel`) and add `src/rules/purity.test.ts` (no `three`, `three-mesh-bvh`, `postprocessing`, `howler`, `document` or `window` in `src/rules`)
+  - [x] 5.9 Extend `src/kitBoundary.test.ts` (no `kit/src` imports, no own `checkAnswer`, `pointsForAnswer`, `updateDifficulty`, `buildReport` or `healthLabel`) and add `src/rules/purity.test.ts` (no `three`, `three-mesh-bvh`, `postprocessing`, `howler`, `document` or `window` in `src/rules`)
     - _Requirements: 1.1, 1.7, 21.5_
-  - [ ] 5.10 End of task: app tests, app typecheck, commit "5: zone, progress, stars, settings and screen flow rules"
+  - [x] 5.10 End of task: app tests, app typecheck, commit "5: zone, progress, stars, settings and screen flow rules"
 
-- [ ] 6. [MUST] Rule modules for candle, card lock, time scale, blaster, hitscan and subtitles (Req 5.2 to 5.4, 5.7, 8.4, 8.5, 8.9, 11.1 to 11.10)
-  - [ ] 6.1 `src/rules/candle.ts` per design section 3.2 (per frame, in place, effects as numbers)
+- [-] 6. [MUST] Rule modules for candle, card lock, time scale, blaster, hitscan and subtitles (Req 5.2 to 5.4, 5.7, 8.4, 8.5, 8.9, 11.1 to 11.10)
+  - [x] 6.1 `src/rules/candle.ts` per design section 3.2 (per frame, in place, effects as numbers)
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.9_
-  - [ ] 6.2 Property test: the candle stays in range and always relights
+  - [x] 6.2 Property test: the candle stays in range and always relights
     - **Property 13: The candle stays in range and always relights**
     - **Validates: Requirements 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9, 16.8, 22.6, 27.3**
-  - [ ] 6.3 `src/rules/explanationLock.ts` and `src/rules/timeScale.ts` (`simScale` table of design section "Time scale by screen")
+  - [x] 6.3 `src/rules/explanationLock.ts` and `src/rules/timeScale.ts` (`simScale` table of design section "Time scale by screen")
     - _Requirements: 8.4, 8.5, 8.6, 8.9_
-  - [ ] 6.4 Property test: the explanation card cannot be dismissed early
+  - [x] 6.4 Property test: the explanation card cannot be dismissed early
     - **Property 19: The explanation card cannot be dismissed early**
     - **Validates: Requirements 8.5, 8.6, 8.9**
-  - [ ] 6.5 `src/rules/blaster.ts` (cooldown in real time)
+  - [x] 6.5 `src/rules/blaster.ts` (cooldown in real time)
     - _Requirements: 5.4_
-  - [ ] 6.6 Property test: the blaster fires at most every 0.3 seconds and never runs dry
+  - [x] 6.6 Property test: the blaster fires at most every 0.3 seconds and never runs dry
     - **Property 21: The blaster fires at most every 0.3 seconds and never runs dry**
     - **Validates: Requirements 5.4**
-  - [ ] 6.7 `src/rules/hitscan.ts` (`TargetSet` of typed arrays, `firstHit`, `nthFromLeft` with a preallocated index buffer)
+  - [x] 6.7 `src/rules/hitscan.ts` (`TargetSet` of typed arrays, `firstHit`, `nthFromLeft` with a preallocated index buffer)
     - _Requirements: 5.2, 5.3, 5.7, 9.9_
-  - [ ] 6.8 Property test: hitscan returns the closest unblocked target
+  - [x] 6.8 Property test: hitscan returns the closest unblocked target
     - **Property 22: Hitscan returns the closest unblocked target**
     - **Validates: Requirements 5.2, 5.3**
-  - [ ] 6.9 Property test: digit keys pick the Nth answer target from the left
+  - [x] 6.9 Property test: digit keys pick the Nth answer target from the left
     - **Property 23: Digit keys pick the Nth answer target from the left**
     - **Validates: Requirements 5.7, 9.9**
-  - [ ] 6.10 `src/rules/subtitles.ts` (`subtitleSeconds`, ring buffer of 8, `enqueue`, `step`) with a unit test for queue order and timing; the seeded narrator half of Property 36 comes in task 30
+  - [x] 6.10 `src/rules/subtitles.ts` (`subtitleSeconds`, ring buffer of 8, `enqueue`, `step`) with a unit test for queue order and timing; the seeded narrator half of Property 36 comes in task 30
     - _Requirements: 11.8_
-  - [ ] 6.11 End of task: app tests, app typecheck, commit "6: candle, card lock, blaster, hitscan and subtitle rules"
+  - [x] 6.11 End of task: app tests, app typecheck, commit "6: candle, card lock, blaster, hitscan and subtitle rules"
 
 - [ ] 7. [MUST] Session host, game orchestration and input router (Req 1.3 to 1.6, 1.8, 8.8, 12.3)
   - [ ] 7.1 `src/game/SessionHost.ts`: the only caller of `createSession` (with `startDifficulty: 1`, `repeatRounds: true`, no `maxQuestions`) and `next`; seed from `crypto.getRandomValues`; `?seed=<n>` override added in `devTools.ts`
