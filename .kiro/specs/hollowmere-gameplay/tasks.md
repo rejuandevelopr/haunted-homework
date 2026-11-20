@@ -1,0 +1,632 @@
+# Implementation Plan: Hollowmere Gameplay
+
+## How to work through this plan
+
+- Follow `.kiro/steering/agent-rules.md` in every task: edit files only with the file tools, run one simple command at a time (no `;`, `&&`, pipes or loops), and run app commands from the repo root with `--workspace` or a `cwd` for a single call (requirement 21.10).
+- Every task names its tier and its requirements in its first line (requirement 21.1). MUST tasks finish by November 24, 2026, SHOULD tasks by November 28, 2026 (requirement 21.8). COULD tasks are optional and marked with `*` (requirement 21.9).
+- Pure game rules go in `apps/hollowmere/src/rules/` with no Three.js and no DOM, with Vitest unit tests and fast-check property tests (requirement 21.5). Each property test carries the tag `// Feature: hollowmere-gameplay, Property N: <title>` and runs at least 100 cases.
+- New debug helpers go only into `src/debug/devTools.ts`, behind the `import.meta.env.DEV` guard from task 3, and `npm run check:prod --workspace apps/hollowmere` must still pass (requirement 20.7).
+- Assets: every new model, texture, sound or font gets a row in `ASSETS.md` in the same task (requirement 21.7).
+
+### End of every task (requirement 21.4)
+
+Each task ends with these steps, run one at a time from the repo root:
+
+1. `npm run test --workspace apps/hollowmere`
+2. `npm run typecheck --workspace apps/hollowmere`
+3. When the kit changed: `npm run test --workspace kit` and `npm run typecheck --workspace kit`
+4. `git add` with the changed files named one by one, then `git commit -m "<task number>: <short title>"`
+
+### Screenshot step for visual tasks (requirement 21.6)
+
+Tasks marked "Visual" also end, before the commit, with a 1920x1080 screenshot:
+
+1. Start the dev server as a background process: `npm run dev --workspace apps/hollowmere -- --port 5199`.
+2. Capture with `node scripts/shot.mjs ../../.shots/<task number>-after.png "<query>"` (cwd `apps/hollowmere`), or with the Playwright MCP tools after `browser_resize` to 1920x1080 when the state needs input.
+3. Compare side by side with `docs/concept/gameplay.jpg`, or with the concept image named in the task (`title.jpg`, `zone1-graveyard.jpg`, `zone3-crypt.jpg`, `zone4-boss.jpg`, `dawn.jpg`, `results.jpg`). Take layout, shapes and mood from the image and colors from the palette tokens only.
+4. List the differences found and fixed in the task notes. Stop the dev server.
+
+### Budget checks (requirement 19)
+
+Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the zone they touch and record the draw calls. Any zone at 280 draw calls or more fails the task. Per frame code must allocate nothing: no closures, `map`, `filter`, spread or template strings inside `frame` or a per frame `step`. Repeated objects use instanced meshes.
+
+## MUST tier (by November 24, 2026)
+
+- [ ] 1. [MUST] Kit: type filter and repeat rounds in the session (Req 2.1 to 2.12, 2.18, 2.19)
+  - [ ] 1.1 Add `types` to `SessionOptions` and to the `answer` event, and `repeatRounds` to `SessionOptions` in `kit/src/engine/session.ts`
+    - Add `repeatRounds` and `round` to `SessionState` (`round` starts at 1)
+    - Change `pickNext(state)` to `pickNext(state, types)` and `advance(state)` to `advance(state, types)` as in design section 1.2: comebacks first, then the new round refill, then the eligible pool without the last asked question at a round start, then the type filter that keeps `unasked` order, then the unchanged difficulty rule
+    - Write no new branch when `types` is undefined or empty and `repeatRounds` is off, so every existing kit test passes without edits
+    - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11, 2.12, 2.19_
+  - [ ] 1.2 Unit tests in `kit/test/session.filter.test.ts` and `kit/test/session.rounds.test.ts`
+    - First pick with a filter, fallback when no wanted type is left, comeback served over the filter, round start keeps score, streak, difficulty, comebacks and log, one question pack, `repeatRounds` off still finishes
+    - _Requirements: 2.4, 2.5, 2.6, 2.9, 2.10, 2.11, 2.12, 2.18_
+  - [ ] 1.3 Add an `arbPack` generator mixing all four question types to `kit/test/helpers/sessionHelpers.ts`
+    - _Requirements: 2.18_
+  - [ ] 1.4 Property test: type filter prefers wanted types and falls back only when needed
+    - **Property 1: Type filter prefers wanted types and falls back only when needed**
+    - **Validates: Requirements 2.1, 2.4, 2.5**
+  - [ ] 1.5 Property test: a filter of all four types changes nothing (model test against no filter)
+    - **Property 2: A filter of all four types changes nothing**
+    - **Validates: Requirements 2.2, 2.3, 2.12**
+  - [ ] 1.6 Property test: comebacks come back exactly once, before new questions
+    - **Property 3: Comebacks come back exactly once, before new questions**
+    - **Validates: Requirements 2.6, 2.18**
+  - [ ] 1.7 Property test: adaptive difficulty is unchanged by filters
+    - **Property 4: Adaptive difficulty is unchanged by filters**
+    - **Validates: Requirements 2.7**
+  - [ ] 1.8 Property test: repeat rounds keep the session going without repeats
+    - **Property 5: Repeat rounds keep the session going without repeats**
+    - **Validates: Requirements 2.9, 2.10, 2.11, 2.18**
+  - [ ] 1.9 End of task: kit tests, kit typecheck, app tests, app typecheck, commit "1: kit type filter and repeat rounds"
+
+- [ ] 2. [MUST] Kit: streak reset event, candle out lines, narrator wording and README (Req 2.13 to 2.17, 2.18)
+  - [ ] 2.1 Add `{ type: 'resetStreak' }` to `SessionEvent` and its case in `next` (design section 1.2); it writes no log entry
+    - _Requirements: 2.13, 2.14_
+  - [ ] 2.2 Add the `candleOut` category to `NARRATOR_CATEGORIES` (last) and its 6 lines to `NARRATOR_LINES` in `kit/src/ui/narrator.ts`
+    - Replace the street lamp line in `correct` and the two "step" lines in `boss` with the texts in design section 1.5, keeping each set's length
+    - _Requirements: 2.15, 2.16_
+  - [ ] 2.3 Update the `NARRATOR_CATEGORIES` assertion in `kit/test/ui.test.ts` from six to seven names, and add tests: `candleOut` has at least 6 lines, passes `findUnsafeWords` and contains none of `die`, `dead`, `death`, `game over`, `fail`, `lose`, `lost`, `kill`; no `correct` line mentions a street lamp; no `boss` line mentions a step
+    - _Requirements: 2.15, 2.16, 2.18_
+  - [ ] 2.4 Unit tests for `resetStreak` on an active session and on a finished session
+    - _Requirements: 2.13, 2.14_
+  - [ ] 2.5 Property test: streak reset changes only the streak
+    - **Property 6: Streak reset changes only the streak**
+    - **Validates: Requirements 2.13, 2.14, 2.18**
+  - [ ] 2.6 Add the section "Zones, rounds and streak reset" to `kit/README.md` with the example from design section 1.6, and the new options in the "What is in the kit" table
+    - _Requirements: 2.17_
+  - [ ] 2.7 End of task: kit tests, kit typecheck, app tests, app typecheck, commit "2: kit streak reset and candle out lines"
+
+- [ ] 3. [MUST] Dev only debug tools and the production bundle check (Req 20.1 to 20.7)
+  - [ ] 3.1 Create `src/debug/devTools.ts` as the only importer of `ui/Debug.ts` and `ui/debug.css`; move the T and Shift+T scrub and the `?cam=` handler out of `main.ts` into it; add `window.__player` (the `PlayerController`) and `?perf=1` with `window.__perf` (rolling fps and draw calls)
+    - In `main.ts`, load it only through `await import('./debug/devTools')` inside `if (import.meta.env.DEV)`, with a type only import of `DevTools`
+    - Give new debug DOM elements the class prefix `hlk-debug`
+    - _Requirements: 20.1, 20.2, 20.3, 20.4_
+  - [ ] 3.2 Add `playwright-core` to the `devDependencies` of `apps/hollowmere` with `npm install --save-dev playwright-core --workspace apps/hollowmere`; it is used only from `scripts/` and drives the installed Chrome with `channel: 'chrome'`
+    - _Requirements: 20.6_
+  - [ ] 3.3 Write `apps/hollowmere/scripts/check-prod-bundle.mjs` and the `check:prod` script in `apps/hollowmere/package.json` (design section 9.2)
+    - Build to a temp folder with Vite's JS API, scan every `.js` and `.css` file for `__player`, `debug-overlay`, `hlk-debug`, `__perf` and `playwright`, and exit 1 on any match
+    - Serve the output with `vite preview`, open it with `playwright-core` in Chrome, check `typeof window.__player === 'undefined'`, press F3 and check that no `#debug-overlay` exists
+    - _Requirements: 20.4, 20.5, 20.6_
+  - [ ] 3.4 Create `src/kitBoundary.test.ts` with its first rule: no file in `src/` imports `playwright` or `playwright-core`
+    - _Requirements: 20.3_
+  - [ ] 3.5 Run `npm run check:prod --workspace apps/hollowmere` and confirm it passes (it fails today on `debug-overlay`, so record the before and after result in the task notes)
+    - _Requirements: 20.5, 20.6_
+  - [ ] 3.6 End of task: app tests, app typecheck, commit "3: dev only debug tools and bundle check"
+
+- [ ] 4. [MUST] Showcase pack, pack loading, loading and error screens (Req 3.1 to 3.7, 1.2) Visual
+  - [ ] 4.1 Write `src/content/showcase-fractions.json`: 14 questions as in the table of design section 2 (8 multiple choice with 4 at difficulty 1, 2 numeric, 2 order, 2 match), the four fraction skills, a `distractorReasons` entry for every distractor, sources from OpenStax *Prealgebra 2e* chapter 4 (CC BY 4.0)
+    - _Requirements: 3.2, 3.3_
+  - [ ] 4.2 `src/content/showcase.test.ts`: `validatePack(showcase).ok`, the type and difficulty counts, the four skill tags
+    - _Requirements: 3.2, 3.3_
+  - [ ] 4.3 `src/rules/packRequest.ts` (`resolvePackRequest`, `PACK_ID_PATTERN`) and `src/game/packLoader.ts` (`loadPack` with `GET /api/pack/<id>`, 8 s timeout, 1 MB cap, `JSON.parse` in a `try`, `validatePack`)
+    - Unit tests with a mocked `fetch`, one per failure kind (`network`, `notFound`, `tooLarge`, `notJson`, `badId`, `invalid`)
+    - _Requirements: 1.2, 3.1, 3.4, 3.5_
+  - [ ] 4.4 Property test: only validated packs reach a session
+    - **Property 8: Only validated packs reach a session**
+    - **Validates: Requirements 1.2, 3.4, 3.5**
+  - [ ] 4.5 Loading screen and error screen in `src/ui/screens/` with `screens.css` (parchment panel, plank buttons, palette variables); messages and pack text set with `textContent` only; "Play the demo" loads the showcase pack
+    - Change the `index.html` body background from `#1e1430` to ink-night and add Creepster to the fonts link
+    - _Requirements: 3.5, 3.6_
+  - [ ] 4.6 Visual: screenshot of the error screen with `?pack=bad!id`, compared with `gameplay.jpg` for parchment and font style
+  - [ ] 4.7 End of task: app tests, app typecheck, commit "4: showcase pack and pack loading"
+
+- [ ] 5. [MUST] Rule modules for zones, progress, stars, settings and screen flow (Req 1.7, 4.4, 4.5, 4.7, 12.3, 12.4, 18.4, 21.5)
+  - [ ] 5.1 `src/rules/zones.ts`: `ZONES` (quota, types, skeleton cap, start time of day, wrong answer wax, wisp speed per design "Zone rules" table), `TOTAL_QUOTA = 10`, and `LEVEL_ZONES`, which lists only Graveyard Gate and Market Street until task 23 adds The Crypt and task 26 adds the Bell Tower
+    - Unit tests: quotas sum to 10, start values are 0, 0.2, 0.5, 0.7 and equal 0.1 times the earlier quotas
+    - _Requirements: 12.3, 13.1, 14.1, 15.1, 16.2_
+  - [ ] 5.2 `src/rules/progress.ts`: `startRun`, `applyAnswer`, `enterNextZone`, `typesForNextPick`, reading `LEVEL_ZONES` so that completing the last listed zone gives `levelComplete`
+    - _Requirements: 7.3, 9.11, 12.4_
+  - [ ] 5.3 Property test: zone progress counts quota answers and picks the right filter
+    - **Property 9: Zone progress counts quota answers and picks the right filter**
+    - **Validates: Requirements 7.3, 9.11, 12.4, 13.1, 14.1, 15.1, 16.2, 16.5, 16.7**
+  - [ ] 5.4 `src/rules/stars.ts` (`accuracyPercent`, `starsFor`) with unit tests at 0.69, 0.7, 0.89, 0.9
+    - _Requirements: 18.2, 18.4_
+  - [ ] 5.5 `src/rules/settings.ts` and `src/rules/storage.ts` wrapper (catches `SecurityError` and quota errors, falls back to memory)
+    - _Requirements: 4.7_
+  - [ ] 5.6 Property test: settings survive a save and load
+    - **Property 32: Settings survive a save and load**
+    - **Validates: Requirements 4.7, 24.7, 27.1, 31.1**
+  - [ ] 5.7 `src/rules/screenFlow.ts` (`reduce` over the states and events of the design state diagram, with `resumeTo` and `returnTo`) and `VICTORY_SECONDS = 4`
+    - Unit tests for each happy path transition
+    - _Requirements: 4.4, 4.5, 4.6, 8.7_
+  - [ ] 5.8 Property test: pausing never loses the card or the screen
+    - **Property 31: Pausing never loses the card or the screen**
+    - **Validates: Requirements 4.4, 4.5, 8.7**
+  - [ ] 5.9 Extend `src/kitBoundary.test.ts` (no `kit/src` imports, no own `checkAnswer`, `pointsForAnswer`, `updateDifficulty`, `buildReport` or `healthLabel`) and add `src/rules/purity.test.ts` (no `three`, `three-mesh-bvh`, `postprocessing`, `howler`, `document` or `window` in `src/rules`)
+    - _Requirements: 1.1, 1.7, 21.5_
+  - [ ] 5.10 End of task: app tests, app typecheck, commit "5: zone, progress, stars, settings and screen flow rules"
+
+- [ ] 6. [MUST] Rule modules for candle, card lock, time scale, blaster, hitscan and subtitles (Req 5.2 to 5.4, 5.7, 8.4, 8.5, 8.9, 11.1 to 11.10)
+  - [ ] 6.1 `src/rules/candle.ts` per design section 3.2 (per frame, in place, effects as numbers)
+    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.9_
+  - [ ] 6.2 Property test: the candle stays in range and always relights
+    - **Property 13: The candle stays in range and always relights**
+    - **Validates: Requirements 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9, 16.8, 22.6, 27.3**
+  - [ ] 6.3 `src/rules/explanationLock.ts` and `src/rules/timeScale.ts` (`simScale` table of design section "Time scale by screen")
+    - _Requirements: 8.4, 8.5, 8.6, 8.9_
+  - [ ] 6.4 Property test: the explanation card cannot be dismissed early
+    - **Property 19: The explanation card cannot be dismissed early**
+    - **Validates: Requirements 8.5, 8.6, 8.9**
+  - [ ] 6.5 `src/rules/blaster.ts` (cooldown in real time)
+    - _Requirements: 5.4_
+  - [ ] 6.6 Property test: the blaster fires at most every 0.3 seconds and never runs dry
+    - **Property 21: The blaster fires at most every 0.3 seconds and never runs dry**
+    - **Validates: Requirements 5.4**
+  - [ ] 6.7 `src/rules/hitscan.ts` (`TargetSet` of typed arrays, `firstHit`, `nthFromLeft` with a preallocated index buffer)
+    - _Requirements: 5.2, 5.3, 5.7, 9.9_
+  - [ ] 6.8 Property test: hitscan returns the closest unblocked target
+    - **Property 22: Hitscan returns the closest unblocked target**
+    - **Validates: Requirements 5.2, 5.3**
+  - [ ] 6.9 Property test: digit keys pick the Nth answer target from the left
+    - **Property 23: Digit keys pick the Nth answer target from the left**
+    - **Validates: Requirements 5.7, 9.9**
+  - [ ] 6.10 `src/rules/subtitles.ts` (`subtitleSeconds`, ring buffer of 8, `enqueue`, `step`) with a unit test for queue order and timing; the seeded narrator half of Property 36 comes in task 30
+    - _Requirements: 11.8_
+  - [ ] 6.11 End of task: app tests, app typecheck, commit "6: candle, card lock, blaster, hitscan and subtitle rules"
+
+- [ ] 7. [MUST] Session host, game orchestration and input router (Req 1.3 to 1.6, 1.8, 8.8, 12.3)
+  - [ ] 7.1 `src/game/SessionHost.ts`: the only caller of `createSession` (with `startDifficulty: 1`, `repeatRounds: true`, no `maxQuestions`) and `next`; seed from `crypto.getRandomValues`; `?seed=<n>` override added in `devTools.ts`
+    - _Requirements: 1.3, 1.5, 1.8, 12.3_
+  - [ ] 7.2 Property test: the correctness preview agrees with the session
+    - **Property 7: The correctness preview agrees with the session**
+    - **Validates: Requirements 1.4, 7.1**
+  - [ ] 7.3 `src/game/InputRouter.ts` per the routing table in design section 4; the event that dismisses the card is consumed with `preventDefault`; `onFire` ignores `event.repeat`
+    - _Requirements: 8.5, 8.8_
+  - [ ] 7.4 Property test: input during the card never fires a shot
+    - **Property 20: Input during the card never fires a shot**
+    - **Validates: Requirements 8.8**
+  - [ ] 7.5 `src/game/Game.ts` skeleton with the fixed frame order of design "Frame loop", the start run flow, and `main.ts` reduced to a bootstrap with one `setAnimationLoop`; the street still renders as before
+    - _Requirements: 1.3, 1.6, 4.6_
+  - [ ] 7.6 Extend `src/kitBoundary.test.ts`: only `src/game/SessionHost.ts` calls `createSession` or `next`
+    - _Requirements: 1.5, 1.8_
+  - [ ] 7.7 End of task: app tests, app typecheck, commit "7: session host, game loop and input router"
+
+- [ ] 8. [MUST] Title screen, settings, pause menu and restart confirmation (Req 4.1 to 4.8) Visual
+  - [ ] 8.1 Title screen: "HAUNTED HOMEWORK" in Creepster, the parchment tag "Tonight in Hollowmere: " plus the pack title (`textContent`), "Play" and "Settings" plank buttons; a camera fly through along a fixed spline in Market Street
+    - _Requirements: 4.1, 4.2, 3.6_
+  - [ ] 8.2 "Play" calls `PlayerInput.requestLock()` (new, returns a promise) and starts the run in Zone 1 (the existing street stands in until tasks 14 and 15 add the zone worlds); a refused lock shows "Click to aim with the mouse" and keyboard play still works
+    - _Requirements: 4.3_
+  - [ ] 8.3 Settings screen: sensitivity slider (0.25x to 3x, applied with `PlayerInput.setSensitivity`), "High contrast answer signs" switch, saved on every change; "Back" returns to the screen it came from
+    - _Requirements: 4.7_
+  - [ ] 8.4 Pause menu on pointer lock loss, Escape, blur or hidden tab: "Resume", "Restart level", "Settings", "Quit to title"; the simulation scale is 0
+    - _Requirements: 4.4_
+  - [ ] 8.5 Confirm restart: "Start the level again? This run will not be in the report." with "Restart" and "Keep playing"; confirm starts a new session with a new seed at Zone 1 with the candle full
+    - _Requirements: 4.5, 4.6_
+  - [ ] 8.6 Real `<button>` elements with `:focus-visible` outlines, focus moves to the first button when a screen opens
+    - _Requirements: 4.8_
+  - [ ] 8.7 Add `?screen=title` to `devTools.ts`
+    - _Requirements: 20.7_
+  - [ ] 8.8 Visual: title screenshot with `screen=title`, compared with `title.jpg`; pause menu screenshot through the Playwright MCP tools, compared with `gameplay.jpg` for style
+  - [ ] 8.9 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "8: title, settings and pause menus"
+
+- [ ] 9. [MUST] Gameplay HUD rework (Req 17.1 to 17.10) Visual
+  - [ ] 9.1 Remove `ammo` from `HudState` and the ammo readout from `hudMarkup.ts`; update `hud.test.ts` to assert it is gone
+    - _Requirements: 17.2_
+  - [ ] 9.2 Build the HUD markup once with `data-hud` hooks and add the change only setters of design section 7 (`setOrders`, `setQuestion`, `setWax`, `setStreak`, `setScore`, `setBoss`, `setCrosshair`, `setSubtitle`); the question scroll is `role="status"` with `aria-live="polite"`
+    - _Requirements: 17.1, 17.3, 17.5, 17.6, 17.7, 17.8, 17.9, 17.10_
+  - [ ] 9.3 Streak fill in `hudModel.ts` (`STREAK_FILL_MAX = 10`, marker at `STREAK_BONUS_FROM`)
+    - _Requirements: 17.4_
+  - [ ] 9.4 Property test: the streak meter fill tracks the session streak
+    - **Property 34: The streak meter fill tracks the session streak**
+    - **Validates: Requirements 17.4**
+  - [ ] 9.5 `Game` writes the HUD from `SessionHost.state` and the candle, with no strings built unless a value changed
+    - _Requirements: 1.5, 17.7, 19.4_
+  - [ ] 9.6 Visual: screenshot in Market Street, compared with `gameplay.jpg` (orders top left, scroll top center, candle bottom left, streak bottom center, score bottom right, subtitle band)
+  - [ ] 9.7 End of task: app tests, app typecheck, commit "9: gameplay HUD"
+
+- [ ] 10. [MUST] Lantern Blaster, crosshair and keyboard aiming (Req 5.1 to 5.8) Visual, Budget
+  - [ ] 10.1 `src/entities/models/blasterModel.ts`: `buildBlasterModel(materials)` returning `root`, `muzzle`, `chambers` and `hull`, built from low poly shapes with the shared toon material, palette colors and an inverted hull outline (see design "Replaceable models")
+    - _Requirements: 5.5_
+  - [ ] 10.2 `src/entities/Blaster.ts`: places the model bottom right, recoil 0.12 s on every shot, chamber glow; uses only the named parts
+    - _Requirements: 5.5_
+  - [ ] 10.3 `Renderer`: optional `viewmodel` scene drawn by one extra `RenderPass` that clears depth only
+    - _Requirements: 5.5, 19.2_
+  - [ ] 10.4 Shot: `blaster.tryFire`, wall distance from `MeshBVH.raycastFirst` on the zone colliders, `hitscan.firstHit` over the `TargetSet`; crosshair shown while playing
+    - _Requirements: 5.1, 5.2, 5.3, 5.4_
+  - [ ] 10.5 `PlayerController.setTurnInput` and `TURN_RATE = Math.PI / 2`; arrow keys in `PlayerInput`; digit keys 1 to 8 fire at `nthFromLeft`
+    - _Requirements: 5.6, 5.7_
+  - [ ] 10.6 Property test: arrow keys turn at 90 degrees per second
+    - **Property 33: Arrow keys turn at 90 degrees per second**
+    - **Validates: Requirements 5.6**
+  - [ ] 10.7 Add the Lantern Blaster and hand to `ASSETS.md` as self made, code built placeholder for a planned Blender model
+    - _Requirements: 5.8, 21.7_
+  - [ ] 10.8 Budget: record draw calls in Market Street before and after (the viewmodel adds 2)
+  - [ ] 10.9 Visual: screenshot in Market Street, compared with the blaster in `gameplay.jpg`
+  - [ ] 10.10 End of task: app tests, app typecheck, commit "10: lantern blaster and aiming"
+
+- [ ] 11. [MUST] Answer Wisps, sign atlas and world parchment (Req 6.1 to 6.7, 7.7) Visual, Budget
+  - [ ] 11.1 `src/rules/signLayout.ts` (`SIGN_MIN_TEXT_METERS = 0.19`, `minTextHeightMeters`, `fitSign` with an injected `measure`)
+    - _Requirements: 6.3_
+  - [ ] 11.2 Property test: signs show the kit marker at a readable size
+    - **Property 27: Signs show the kit marker at a readable size**
+    - **Validates: Requirements 6.2, 6.3**
+  - [ ] 11.3 Wisp drift path as a pure function in `src/rules/wispPath.ts` (seeded Lissajous inside the wisp area, capped at the zone speed)
+    - _Requirements: 13.3_
+  - [ ] 11.4 Property test: wisps never exceed the zone drift speed
+    - **Property 28: Wisps never exceed the zone drift speed**
+    - **Validates: Requirements 13.3, 31.2**
+  - [ ] 11.5 `src/entities/Wisps.ts`: one instanced body mesh (capacity 16) and one instanced sign mesh (capacity 8) reading slots of one 2048 x 1024 canvas atlas; `drawSign` with the `answerMarker` shape, default and high contrast styles (border 6 px and 14 px); signs face the camera; wisps stay until one is shot
+    - _Requirements: 6.1, 6.2, 6.4, 6.6, 6.7_
+  - [ ] 11.6 `src/entities/WorldScroll.ts` and `src/game/QuestionPresenter.ts` for `multipleChoice`: present the question, set the world parchment and the HUD scroll with `textContent`, show "Rematch" when `current.comeback`
+    - _Requirements: 6.5, 7.7, 3.6_
+  - [ ] 11.7 Budget: draw calls with 1 wisp and with 5 wisps differ by at most 2 (requirement 19.6); record both
+  - [ ] 11.8 Visual: screenshot in Market Street with 4 wisps, compared with `gameplay.jpg` (ghosts with lantern signs, shape markers, parchment)
+  - [ ] 11.9 End of task: app tests, app typecheck, commit "11: answer wisps and parchment"
+
+- [ ] 12. [MUST] Correct burst, wrong split and the explanation card (Req 7.1 to 7.6, 8.1 to 8.10) Visual
+  - [ ] 12.1 `src/entities/Vfx.ts`: one fixed pool of 256 instanced flat sprites in the overlay scene (candy, puffy smoke, flash)
+    - _Requirements: 7.2, 19.5_
+  - [ ] 12.2 Correct: wisp burst into light and candy, other wisps fade, progress +1, HUD from the session, next question after 0.6 s
+    - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.6_
+  - [ ] 12.3 Wrong: blood-candy tint and split into two red wisps, the card shows at once, world at 0.2 speed
+    - _Requirements: 8.1, 8.2, 8.4_
+  - [ ] 12.4 `src/ui/answerText.ts` (`correctAnswerText` for all four types) and `src/ui/ExplanationCard.ts` (heading, kit feedback, explanation once, "Right answer: ...", "Press any key to continue" after the 1.5 s lock), all with `textContent`
+    - _Requirements: 8.3, 8.5, 8.6, 8.7, 8.9, 8.10_
+  - [ ] 12.5 Property test: the explanation card teaches the right answer
+    - **Property 29: The explanation card teaches the right answer**
+    - **Validates: Requirements 8.3, 8.10**
+  - [ ] 12.6 Visual: screenshot of a correct burst and of the explanation card (Playwright MCP), compared with `gameplay.jpg` for HUD style
+  - [ ] 12.7 End of task: app tests, app typecheck, commit "12: correct and wrong answer feedback"
+
+- [ ] 13. [MUST] Candle health in play: wrong answer wax and the relight (Req 11.1 to 11.11) Visual
+  - [ ] 13.1 Wire `candle.ts` into `Game`: wrong answers cost 5 wax in Zones 2 to 4 and nothing in Zone 1; the candle resets to full at each zone start
+    - _Requirements: 11.1, 11.2, 11.3, 11.4_
+  - [ ] 13.2 Candle out: dim the screen for at most 1 s (after the card is dismissed when it is shown), relight to 50 wax, `SessionHost.resetStreak()`, one `pickLine('candleOut', ...)` line in the subtitle bar through `src/game/Narrator.ts`; position, question, progress, time of day, score and log unchanged
+    - _Requirements: 11.5, 11.6, 11.7, 11.8, 11.10_
+  - [ ] 13.3 Extend `src/kitBoundary.test.ts`: no source or markup text contains "game over", "you died" or "you lose"
+    - _Requirements: 11.11_
+  - [ ] 13.4 Add a `window.__game.setWax(n)` helper to `devTools.ts` (dev only, and add `__game` to the bundle check markers)
+    - _Requirements: 20.7_
+  - [ ] 13.5 Visual: screenshot of the dim and the candle out subtitle (Playwright MCP with the wax helper), compared with `gameplay.jpg` for the candle badge and subtitle band
+  - [ ] 13.6 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "13: candle health and relight"
+
+- [ ] 14. [MUST] Zone worlds and Market Street as Zone 2 (Req 12.1, 12.2, 12.5 to 12.7, 14.1 to 14.4) Budget
+  - [ ] 14.1 `src/level/zoneWorlds.ts` (`ZoneWorldDef`, `ZONE_WORLDS`) and `src/game/ZoneWorlds.ts` (`build` with `parseLayout`, `buildLevel`, `buildColliders`, cached; `activate` swaps scene roots, embers and lantern lights)
+    - _Requirements: 12.1, 12.2_
+  - [ ] 14.2 `PlayerController.setWorld(options)` and `TimeOfDay.refresh()`; the existing `PlayerController.test.ts` passes unchanged
+    - _Requirements: 12.2, 12.5_
+  - [ ] 14.3 Market Street def from `STREET_LAYOUT` with spawn, wisp area, station anchors, scroll anchor and skeleton spawns; layout test for empty floor and light pool spacing
+    - _Requirements: 14.1, 14.2, 14.4_
+  - [ ] 14.4 Zone transition: "Zone complete" banner, fade under 2 s in total, swap and teleport, `resetForZone`, `enterNextZone`, next question; background builds of later zones; hold on black if a zone is not ready
+    - _Requirements: 12.5, 12.6, 12.7_
+  - [ ] 14.5 `?zone=<n>` in `devTools.ts` (start in a zone with the earlier quotas counted)
+    - _Requirements: 20.7_
+  - [ ] 14.6 Budget: record draw calls in Market Street with 5 wisps
+  - [ ] 14.7 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "14: zone worlds and market street"
+
+- [ ] 15. [MUST] Zone 1, Graveyard Gate (Req 13.1 to 13.6) Visual, Budget
+  - [ ] 15.1 Add the Kenney Graveyard Kit trees and any missing iron gate models to `kitRegistry.ts`, run `npm run assets:optimize --workspace apps/hollowmere` and `npm run assets:measure --workspace apps/hollowmere`, and add each model to `ASSETS.md`
+    - _Requirements: 13.6, 21.7_
+  - [ ] 15.2 `src/level/graveyard.layout.ts` reusing the exported `graveyardEntries` and `fenceRun` helpers from `street.layout.ts`: fenced yard, iron gate, bare trees, gravestones, candle clusters every 8 to 12 m, Mortimer's radio on a grave; layout test for empty floor and light pool spacing
+    - _Requirements: 12.2, 12.9, 13.6_
+  - [ ] 15.3 Zone 1 rules in play: multiple choice only, wisps at 0.5 m/s or less, no skeletons, no wax loss, control hints in the orders box from the first frame
+    - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5_
+  - [ ] 15.4 Property test: Zone 1 stays easy with the showcase pack
+    - **Property 11: Zone 1 stays easy with the showcase pack**
+    - **Validates: Requirements 13.2**
+  - [ ] 15.5 Budget: record draw calls in the Graveyard Gate with 4 wisps
+  - [ ] 15.6 Visual: screenshot with `zone=1&seed=1`, compared with `zone1-graveyard.jpg` (iron gate and fence, bare trees, radio and subtitle bar, a question with 4 wisps with shape markers)
+  - [ ] 15.7 End of task: app tests, app typecheck, commit "15: graveyard gate"
+
+- [ ] 16. [MUST] Results screen and the end of the level (Req 18.1 to 18.11, 3.7, 12.10) Visual
+  - [ ] 16.1 Results screen from `buildReport(session)`: score, `accuracyPercent`, longest streak, `starsFor` stars, every skill with "Mastered", "Practising" or "Needs help", the weakest skills with tips; "Play again" (new session, Zone 1), "Share report"
+    - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
+  - [ ] 16.2 "Share report" copies `reportToText(report)` and shows "Report copied"; without a clipboard, a read only pre-selected text box
+    - _Requirements: 18.7, 18.8_
+  - [ ] 16.3 `Seance_Available`: `VITE_SEANCE_URL` declared in `src/vite-env.d.ts`; the "Try Séance Tutor" button is created only when it is set, and passes `?pack=<packId>` for remote packs; unit test that the button is absent when the flag is empty
+    - _Requirements: 18.9, 18.10_
+  - [ ] 16.4 Completing the last zone in `LEVEL_ZONES` (Market Street for now) releases pointer lock and opens the results
+    - _Requirements: 18.1_
+  - [ ] 16.5 Property test: results show stars that agree with the accuracy
+    - **Property 30: Results show stars that agree with the accuracy**
+    - **Validates: Requirements 18.2, 18.3, 18.4**
+  - [ ] 16.6 Property test: any valid pack plays from Zone 1 to the results (scripted run over the rule modules and the session, against the `LEVEL_ZONES` of the moment; it covers all four zones once task 26 lists them)
+    - **Property 10: Any valid pack plays from Zone 1 to the results**
+    - **Validates: Requirements 3.7, 12.10, 18.5**
+  - [ ] 16.7 Add `?screen=results` to `devTools.ts` (scripted answer list)
+    - _Requirements: 20.7_
+  - [ ] 16.8 Visual: screenshot with `screen=results&seed=1`, compared with `results.jpg` (parchment, 3 stars, score, accuracy, longest streak, skills, wooden buttons); every button reachable with Tab and Enter
+    - _Requirements: 18.11_
+  - [ ] 16.9 End of task: app tests, app typecheck, commit "16: results screen"
+
+- [ ] 17. [MUST] Checkpoint: playable end to end (title, Graveyard Gate, Market Street, results)
+  - Play the full flow in Chrome with the Playwright MCP tools at 1920x1080: title, Play, Zone 1 with 2 correct answers, one wrong answer with the card, Zone 2 with 3 correct answers, results, Share report, Play again, pause and Restart level
+  - Confirm keyboard only play: Tab and Enter in menus, arrow keys and digit keys in play
+  - Confirm no console errors and `npm run check:prod --workspace apps/hollowmere` passes
+  - Run app tests and app typecheck; ask the user if questions arise; commit "17: end to end checkpoint" if any fixes were made
+
+- [ ] 18. [MUST] Skeleton rules: capsule body, brain and director (Req 10.1, 10.3 to 10.11, 10.14, 21.5)
+  - [ ] 18.1 Extract the capsule collision of `PlayerController` into `src/entities/CapsuleBody.ts` (same algorithm, radius as a parameter); `PlayerController` delegates to it and `PlayerController.test.ts` passes unchanged
+    - _Requirements: 10.11_
+  - [ ] 18.2 Property test: capsules never end up inside colliders
+    - **Property 18: Capsules never end up inside colliders**
+    - **Validates: Requirements 10.11**
+  - [ ] 18.3 `src/rules/skeletonBrain.ts` with the modes, constants and transitions of design section 3.4 (`hit`, `collapse`, `step`, `canDamage`, `isShootable`); only `zoneCleared` leads to `inactive`
+    - _Requirements: 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10_
+  - [ ] 18.4 Property test: skeletons follow the state machine and are never removed by the blaster
+    - **Property 15: Skeletons follow the state machine and are never removed by the blaster**
+    - **Validates: Requirements 10.3, 10.4, 10.5, 10.6, 10.7, 10.9, 10.10**
+  - [ ] 18.5 `collapseInRange(brains, px, pz, radius)` in `skeletonBrain.ts`
+    - _Requirements: 7.5, 10.8_
+  - [ ] 18.6 Property test: a correct answer collapses exactly the skeletons in range
+    - **Property 16: A correct answer collapses exactly the skeletons in range**
+    - **Validates: Requirements 7.5, 10.8, 22.5**
+  - [ ] 18.7 `src/rules/enemyDirector.ts` (cap from `ZONES`, 8 s spawn interval, bone piles count as alive)
+    - _Requirements: 10.1, 10.14, 13.4_
+  - [ ] 18.8 Property test: the enemy director respects caps and the spawn interval
+    - **Property 17: The enemy director respects caps and the spawn interval**
+    - **Validates: Requirements 10.1, 10.14, 13.4, 23.5, 27.2**
+  - [ ] 18.9 End of task: app tests, app typecheck, commit "18: skeleton rules"
+
+- [ ] 19. [MUST] Skeletons in Market Street (Req 10.1 to 10.15) Visual, Budget
+  - [ ] 19.1 Move the toonify setup and `findIdleClip` (generalised to `findClip`) from `EnemyPreview` into `src/entities/characterModel.ts`, used by both; `EnemyPreview` tests still pass
+    - _Requirements: 10.2_
+  - [ ] 19.2 `src/entities/SkeletonPool.ts`: 3 actors created at load from `AssetLoader.instantiate('skeleton')`, skinned parts merged where they share a skeleton and material; walk, hit, collapse and reassemble clips verified by name and stored as constants
+    - _Requirements: 10.2, 10.13_
+  - [ ] 19.3 Bone heap pieces (one instanced mesh, capacity 24), daze stars (one instanced mesh, capacity 12), smoke puffs from `Vfx` on collapse and reassembly; comic look, no blood
+    - _Requirements: 10.6, 10.9, 10.15_
+  - [ ] 19.4 Wire into `Game`: director spawns at points out of view and 12 m or more away, movement through `CapsuleBody`, shootable spheres into the `TargetSet`, knockback and daze on a hit, collapse within 10 m on a correct answer, 10 wax on contact with the 1.5 s cooldown, every skeleton cleared when the zone completes
+    - _Requirements: 10.1, 10.3, 10.4, 10.8, 10.11, 10.12_
+  - [ ] 19.5 `?stress=1` in `devTools.ts` spawns the zone's maximum wisps and skeletons
+    - _Requirements: 20.7_
+  - [ ] 19.6 Budget: draw calls in Market Street with `stress=1` (3 skeletons and 5 wisps); if parts cannot be merged, record the higher number and confirm it stays under 280
+  - [ ] 19.7 Visual: screenshot in Market Street with skeletons walking, one dazed and one bone pile, compared with `gameplay.jpg` (silhouettes read against the night, cartoon tone)
+  - [ ] 19.8 End of task: app tests, app typecheck, commit "19: skeletons in market street"
+
+- [ ] 20. [MUST] Puzzle rules: candle row, spirit chains and rune keypad (Req 9.1 to 9.7, 21.5)
+  - [ ] 20.1 `src/rules/orderPuzzle.ts` (`shootCandle` with the undo of the most recently lit candle, `orderResponse`)
+    - _Requirements: 9.3, 9.4_
+  - [ ] 20.2 Property test: the candle row submits the lighting order, and an undo never sends a kit answer and never costs wax
+    - **Property 24: The candle row submits the lighting order**
+    - **Validates: Requirements 9.3, 9.4**
+  - [ ] 20.3 `src/rules/matchPuzzle.ts` (`shootLeft`, `shootRight`, `matchResponse`)
+    - _Requirements: 9.5, 9.6, 9.7_
+  - [ ] 20.4 Property test: spirit chains form a one to one binding
+    - **Property 25: Spirit chains form a one to one binding**
+    - **Validates: Requirements 9.5, 9.6, 9.7**
+  - [ ] 20.5 `src/rules/numericEntry.ts` (`typeKey`, `NUMERIC_MAX_LENGTH = 12`)
+    - _Requirements: 9.1, 9.2_
+  - [ ] 20.6 Property test: the rune keypad keeps what was typed
+    - **Property 26: The rune keypad keeps what was typed**
+    - **Validates: Requirements 9.1, 9.2**
+  - [ ] 20.7 End of task: app tests, app typecheck, commit "20: puzzle rules"
+
+- [ ] 21. [MUST] Puzzle mechanics in any zone (Req 9.1 to 9.11) Visual, Budget
+  - [ ] 21.1 `src/entities/RuneAltar.ts`: keypad face with 14 rune keys on one canvas texture and a slate display; a portable altar at the station anchor outside the Crypt
+    - _Requirements: 9.1, 9.2_
+  - [ ] 21.2 `src/entities/OrderCandles.ts`: up to 8 candles (instanced wax and flames), number and item tags from a sign atlas; candles are answer targets
+    - _Requirements: 9.3, 9.4, 9.9_
+  - [ ] 21.3 `src/entities/MatchSpirits.ts`: left and right spirits on the wisp body mesh with labels, pulsing selection, chains as one instanced mesh of 64 links
+    - _Requirements: 9.5, 9.6, 9.7, 9.9_
+  - [ ] 21.4 `QuestionPresenter`: `MECHANIC_FOR` for all four types, anchors per zone, `onHit`, `onKey`, `resetPuzzle` after a wrong answer, the explanation card for every type; a fallback question uses the mechanic of its own type in the current zone and counts toward the quota
+    - _Requirements: 9.8, 9.10, 9.11, 8.10, 14.4_
+  - [ ] 21.5 Budget: draw calls in Market Street with each mechanic on screen
+  - [ ] 21.6 Visual: screenshots of the candle row, the spirit chains and the rune altar in Market Street (Playwright MCP with `seed=` chosen so each type appears), compared with the mechanics in `zone3-crypt.jpg`
+  - [ ] 21.7 End of task: app tests, app typecheck, commit "21: puzzle mechanics"
+
+- [ ] 22. [MUST] The Crypt: layout and models (Req 15.7, 15.8, 12.2, 12.8, 12.9) Visual, Budget
+  - [ ] 22.1 Add the Kenney Graveyard Kit crypt walls, pillars, altar and stone wall models to `kitRegistry.ts`, run the optimise and measure scripts, and add each model to `ASSETS.md`
+    - _Requirements: 21.7_
+  - [ ] 22.2 `src/level/crypt.layout.ts`: a vaulted stone hall with places for the order door, the match door and the numeric altar along one path, the exit door at the end, code made door slabs, candle clusters every 8 to 12 m, coffins and debris; layout test for empty floor and light pool spacing
+    - _Requirements: 12.2, 12.9, 15.7_
+  - [ ] 22.3 Crypt `ZoneWorldDef` with `cryptStations`, skeleton spawns and spawn point
+    - _Requirements: 12.1, 15.8_
+  - [ ] 22.4 Budget: draw calls in the Crypt with `stress=1`
+  - [ ] 22.5 Visual: screenshot with `zone=3&seed=1` and a `cam=` pose per station, compared with `zone3-crypt.jpg`
+  - [ ] 22.6 End of task: app tests, app typecheck, commit "22: crypt layout"
+
+- [ ] 23. [MUST] The Crypt: stations, routing and the exit (Req 15.1 to 15.8) Visual
+  - [ ] 23.1 `src/rules/crypt.ts` (`routeQuestion`, `applyResult`, `exitOpen`, `CRYPT_PATH`, `STATION_TYPE`)
+    - _Requirements: 15.2, 15.3, 15.4, 15.5, 15.6_
+  - [ ] 23.2 Property test: crypt routing always finds a closed station
+    - **Property 12: Crypt routing always finds a closed station**
+    - **Validates: Requirements 15.2, 15.3, 15.4, 15.5, 15.6**
+  - [ ] 23.3 Wire the Crypt into `Game`: the question goes to the routed station, a correct answer opens that door or altar, a wrong answer keeps it closed, the exit opens when 2 stations are open, up to 2 skeletons
+    - _Requirements: 15.1, 15.4, 15.5, 15.6, 15.8_
+  - [ ] 23.4 Add The Crypt to `LEVEL_ZONES`, so the level now ends after Zone 3
+    - _Requirements: 12.1_
+  - [ ] 23.5 Visual: screenshot of an opened door and the open exit, compared with `zone3-crypt.jpg`
+  - [ ] 23.6 End of task: app tests, app typecheck, commit "23: crypt stations"
+
+- [ ] 24. [MUST] Bell Tower: layout and bells (Req 16.12, 12.2, 12.8, 12.9) Visual, Budget
+  - [ ] 24.1 `src/level/belltower.layout.ts`: moonlit tower top with stone arches from building modules, 2 or 3 bells built in code (lathe geometry, toon material), the warden's landing, candle clusters; layout test for empty floor and light pool spacing
+    - _Requirements: 12.2, 12.9, 16.12_
+  - [ ] 24.2 Bell Tower `ZoneWorldDef` with `bossAnchor`, station anchors in front of the warden and skeleton spawns at the stair heads
+    - _Requirements: 12.1, 16.3_
+  - [ ] 24.3 Add any new models to `ASSETS.md` (bells as self made)
+    - _Requirements: 21.7_
+  - [ ] 24.4 Budget: draw calls in the Bell Tower with `stress=1`
+  - [ ] 24.5 Visual: screenshot with `zone=4&seed=1`, compared with `zone4-boss.jpg` (bells, moonlit arches)
+  - [ ] 24.6 End of task: app tests, app typecheck, commit "24: bell tower layout"
+
+- [ ] 25. [MUST] Pumpkin Warden model and seeds (Req 16.1, 16.6, 16.8, 16.11) Visual, Budget
+  - [ ] 25.1 `src/entities/models/pumpkinWardenModel.ts`: `buildPumpkinWardenModel(assets, materials)` returning `root`, `head`, `scrollHand`, `shellMaterial`, `hulls` and `clips`, composed from the KayKit Skeleton_Warrior and the jack o' lantern, with inverted hull outlines (see design "Replaceable models")
+    - _Requirements: 16.11_
+  - [ ] 25.2 `src/entities/PumpkinWarden.ts`: scroll canvas plane in `scrollHand` with the current prompt, wind up lean, crack stages drawn into `shellMaterial`; uses only the named parts
+    - _Requirements: 16.1, 16.5_
+  - [ ] 25.3 Seed volleys in `src/rules/boss.ts` (`startVolley`, `step`, `SEED_COUNT = 3`, `SEED_SPEED = 3`, `WIND_UP_SECONDS = 0.5`) with unit tests for timing and count, and `src/entities/Seeds.ts` (one instanced mesh of 12, 5 wax on a hit, expire after 6 s or on a collider)
+    - _Requirements: 16.6, 16.8_
+  - [ ] 25.4 Add the Pumpkin Warden to `ASSETS.md` as self made, composed in code from KayKit parts, placeholder for a planned Blender model
+    - _Requirements: 16.11, 21.7_
+  - [ ] 25.5 Budget: draw calls in the Bell Tower with the warden, a volley and 2 skeletons
+  - [ ] 25.6 Visual: screenshot of the warden with the scroll, compared with `zone4-boss.jpg`
+  - [ ] 25.7 End of task: app tests, app typecheck, commit "25: pumpkin warden and seeds"
+
+- [ ] 26. [MUST] Boss phases, victory and the full level (Req 16.1 to 16.13, 12.1, 12.10) Visual
+  - [ ] 26.1 `phaseOf(progress)` in `src/rules/boss.ts`; a correct answer to an independent pack question cracks one shell stage, a wrong answer starts one volley and the phase stays; the normal comeback rule applies; boss bar with 3 segments through `Hud.setBoss`
+    - _Requirements: 16.2, 16.4, 16.5, 16.6, 16.7_
+  - [ ] 26.2 Up to 2 skeletons during the fight; after phase 3: skeletons cleared, warden candy burst, "VICTORY!" banner, results after 4 s
+    - _Requirements: 16.9, 16.10, 16.13, 10.12_
+  - [ ] 26.3 Add the Bell Tower to `LEVEL_ZONES` so it lists all four zones; Property 9 and Property 10 now run over the full level
+    - _Requirements: 12.1, 12.10_
+  - [ ] 26.4 Visual: screenshot of a cracked phase with the boss bar, and of the "VICTORY!" banner, compared with `zone4-boss.jpg` and `dawn.jpg`
+  - [ ] 26.5 End of task: app tests, app typecheck, commit "26: boss phases and full level"
+
+- [ ] 27. [MUST] Performance pass (Req 19.1 to 19.7) Budget
+  - [ ] 27.1 `apps/hollowmere/scripts/perf.mjs` with `playwright-core` (headed Chrome with GPU, 1920x1080): per zone `?zone=N&stress=1&perf=1&seed=1`, 30 s capture, prints fps and draw calls, sums `transferSize` up to `performance.mark('hlk-title-ready')`; exits 1 when fps average is below 60, draw calls reach 300, or first load reaches 15 MB
+    - _Requirements: 19.1, 19.2, 19.3_
+  - [ ] 27.2 Add the `hlk-title-ready` mark when the title buttons become interactive
+    - _Requirements: 19.3_
+  - [ ] 27.3 Run the perf script against the dev server and fix any zone over budget; record the table in the task notes next to the ceiling table of design section 12.1
+    - _Requirements: 19.1, 19.2, 19.5, 19.6_
+  - [ ] 27.4 60 second Zone 2 `stress=1` run under the Chrome DevTools allocation timeline; fix any per frame allocation; record the result
+    - _Requirements: 19.4_
+  - [ ] 27.5 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "27: performance pass"
+
+- [ ] 28. [MUST] Checkpoint: full level, budgets and browsers
+  - Play the whole level in Chrome and in Firefox with the Playwright MCP tools at 1920x1080: title, all four zones, the Crypt stations, the three boss phases, victory, results; with one candle out and one Restart level
+  - Time one run without wrong answers from the first question to the results and confirm it takes 5 to 8 minutes (requirement 12.8)
+  - Confirm no console errors in both browsers, `npm run check:prod --workspace apps/hollowmere` passes, the perf script passes, and every MUST screenshot is in `.shots/`
+  - Run app tests, app typecheck, kit tests and kit typecheck; ask the user if questions arise; commit "28: MUST checkpoint" if any fixes were made
+
+## SHOULD tier (by November 28, 2026)
+
+- [ ] 29. [SHOULD] Dawn progression and street lamps (Req 26.1 to 26.15) Visual, Budget
+  - [ ] 29.1 `src/rules/dawn.ts` (`TIME_OF_DAY_STEP = 0.1`, 1 s blend, 3 s for the step to 1, target always `0.1 * quotaAnswers`, lamp bits per completed zone, `resetDawn` on Restart level and Play again)
+    - _Requirements: 26.1, 26.2, 26.3, 26.4, 26.5, 26.6, 26.7, 26.8_
+  - [ ] 29.2 Property test: time of day follows quota answers only
+    - **Property 14: Time of day follows quota answers only**
+    - **Validates: Requirements 26.1, 26.2, 26.3, 26.4, 26.5, 26.6, 26.7, 26.8, 26.11, 26.13, 26.14**
+  - [ ] 29.3 Wire `dawn.step` into `Game` and feed `timeOfDay.set`; the dev T scrub pauses the blend while held
+    - _Requirements: 26.2, 26.5_
+  - [ ] 29.4 `src/entities/StreetLamps.ts`: the `lamp_post` model instanced per zone, unlit at start, lit over 1 s when its zone completes, then added to the light pools; every Bell Tower lamp and window lights at victory; wall lanterns, window candles and jack o' lanterns untouched
+    - _Requirements: 26.9, 26.10, 26.11, 26.12, 26.13_
+  - [ ] 29.5 Budget: draw calls in every zone with the lamps
+  - [ ] 29.6 Visual: screenshots at each zone start and at victory, compared with `dawn.jpg` for the sunrise and with `street.jpg` for the night
+    - _Requirements: 26.15_
+  - [ ] 29.7 End of task: app tests, app typecheck, commit "29: dawn progression and street lamps"
+
+- [ ] 30. [SHOULD] Mortimer the Radio Ghost with subtitles (Req 25.1 to 25.10, 25.14) Visual
+  - [ ] 30.1 `Narrator`: `pickLine` for `correct`, `streak` (every multiple of 3), `comeback`, `boss` (Zone 4 start and each phase), `finish`, and `wrongAnswerLines` with its `sequence` queued in order; the roast goes to the subtitle bar and the card keeps the teaching
+    - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7_
+  - [ ] 30.2 Subtitles on by default with a "Subtitles" switch in settings; radio icon at the bottom left pulses while a line shows
+    - _Requirements: 25.8, 25.14_
+  - [ ] 30.3 Property test: subtitles queue without overlap and replay with the seed
+    - **Property 36: Subtitles queue without overlap and replay with the seed**
+    - **Validates: Requirements 25.9, 25.10**
+  - [ ] 30.4 Visual: screenshot of a wrong answer with the roast subtitle and the card, compared with `zone1-graveyard.jpg` (radio and subtitle bar)
+  - [ ] 30.5 End of task: app tests, app typecheck, commit "30: mortimer subtitles"
+
+- [ ] 31. [SHOULD] Game feel: hit flash, hit marker and screen shake (Req 24.1 to 24.4, 24.8) Visual
+  - [ ] 31.1 White hit flash of 0.1 s through instance color, CSS hit marker of 0.15 s at the crosshair, candle bar flash on wax loss
+    - _Requirements: 24.1, 24.8_
+  - [ ] 31.2 `src/rules/shake.ts`: offset added after `PlayerController.update`, at most 0.03 rad, gone after 0.2 s, never written into yaw or pitch, off with `prefers-reduced-motion` or Relaxed_Mode
+    - _Requirements: 24.2, 24.3_
+  - [ ] 31.3 Property test: screen shake stays small and never moves the aim
+    - **Property 37: Screen shake stays small and never moves the aim**
+    - **Validates: Requirements 24.2, 24.3**
+  - [ ] 31.4 VFX polish: puffy smoke flipbook with ink rim, flat flames, candy and bone bursts
+    - _Requirements: 24.4_
+  - [ ] 31.5 Visual: screenshot of a hit with the flash and marker, compared with `gameplay.jpg`
+  - [ ] 31.6 End of task: app tests, app typecheck, commit "31: hit feedback and shake"
+
+- [ ] 32. [SHOULD] Sound with Howler.js and the radio crackle (Req 24.5 to 24.7, 24.9, 25.11 to 25.13)
+  - [ ] 32.1 Add `howler` to `apps/hollowmere` dependencies with `npm install howler --workspace apps/hollowmere` and `@types/howler` as a dev dependency
+    - _Requirements: 24.6_
+  - [ ] 32.2 `src/audio/AudioBus.ts`: one effects sprite (shoot, hit, correct, wrong, wax loss, relight, daze, bone collapse, bone reassemble, zone complete, boss crack, victory) and one ambient loop, both CC0 or self made, loaded after the title is interactive; `unlock()` on the Play click, nothing plays before it; volume slider in settings (default 0.7); `resume()` retried on the next gesture when blocked
+    - _Requirements: 24.5, 24.6, 24.7_
+  - [ ] 32.3 Radio crackle with each subtitle while no Licensed_Voice is logged in `ASSETS.md`
+    - _Requirements: 25.11, 25.12, 25.13_
+  - [ ] 32.4 Add every sound to `ASSETS.md` with source and license; confirm the first load stays under 15 MB with the perf script
+    - _Requirements: 24.9, 19.3, 21.7_
+  - [ ] 32.5 End of task: app tests, app typecheck, commit "32: sound and radio crackle"
+
+- [ ] 33. [SHOULD] Relaxed mode (Req 27.1 to 27.7) Visual
+  - [ ] 33.1 "Relaxed mode" switch in settings; skeleton cap 0, no seeds, no wax loss, explanation scale 1, ability row hidden; the card and its lock stay; switching on mid zone sets every enemy to `inactive`
+    - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.6, 27.7_
+  - [ ] 33.2 Unit test that the session never receives the flag (scoring unchanged)
+    - _Requirements: 27.5_
+  - [ ] 33.3 Visual: settings screenshot with the switch, compared with `gameplay.jpg` for style
+  - [ ] 33.4 End of task: app tests, app typecheck, commit "33: relaxed mode"
+
+- [ ] 34. [SHOULD] Streak abilities on Q, E and R (Req 22.1 to 22.11) Visual
+  - [ ] 34.1 `src/rules/abilities.ts` (Lantern Flash at streak 3, Candy Bomb at 5, Wax Shield at 7, 20 s cooldown, `isAvailable`, `use`, `step`, `hudModel`)
+    - _Requirements: 22.1, 22.2, 22.3, 22.7_
+  - [ ] 34.2 Property test: abilities unlock by streak and never touch the session
+    - **Property 35: Abilities unlock by streak and never touch the session**
+    - **Validates: Requirements 22.2, 22.3, 22.7, 22.8**
+  - [ ] 34.3 Effects: Lantern Flash dazes every enemy for 3 s with `daze(b, seconds)`; Candy Bomb collapses skeletons within 8 m; Wax Shield blocks contact and seed damage for 8 s, not wrong answer wax; all keyboard only, with cartoon VFX (puffy smoke, flat flames, candy) and nothing scarier than the base game
+    - _Requirements: 22.4, 22.5, 22.6, 22.10, 22.11_
+  - [ ] 34.4 HUD ability row with locked, cooling and ready states and the unlock number, hidden in Relaxed_Mode
+    - _Requirements: 22.8, 22.9_
+  - [ ] 34.5 Visual: screenshot with the ability row, compared with `gameplay.jpg`
+  - [ ] 34.6 End of task: app tests, app typecheck, commit "34: streak abilities"
+
+- [ ] 35. [SHOULD] Enemy variety: Skeleton Warrior and the enemy table (Req 23.1 to 23.6, 23.11, 23.12) Visual, Budget
+  - [ ] 35.1 `ENEMY_TABLE` and `MAX_ENEMIES = 4` in `enemyDirector.ts`; a test asserts the skeleton kinds per zone stay at 3, 2, 2 and the total at 4 or less
+    - _Requirements: 23.4, 23.5_
+  - [ ] 35.2 Skeleton Warrior from `skeleton_warrior` at 70 percent of `WALK_SPEED` with the same brain, so the blaster never defeats it
+    - _Requirements: 23.1, 23.2, 23.6_
+  - [ ] 35.3 Budget: draw calls in every zone with `stress=1`
+  - [ ] 35.4 Visual: screenshot with a minion and a warrior, compared with `gameplay.jpg` (silhouettes and tone)
+  - [ ] 35.5 End of task: app tests, app typecheck, commit "35: skeleton warrior"
+
+- [ ] 36. [SHOULD] Bats (Req 23.3, 23.7 to 23.10, 23.12, 22.5) Visual, Budget
+  - [ ] 36.1 `src/entities/models/batModel.ts`: `buildBatModel(materials)` returning `geometry`, `material` and `wingFlapAttribute`, a low poly bat built in code (see design "Replaceable models")
+    - _Requirements: 23.3_
+  - [ ] 36.2 `src/entities/Bats.ts`: one instanced mesh, swooping sine path at head height; a blaster hit gives knockback and a 2 s daze and never defeats a bat; a correct answer dazes every bat for 3 s; contact costs 10 wax with the 1.5 s recovery
+    - _Requirements: 23.7, 23.8_
+  - [ ] 36.3 Candy Bomb bursts bats within 8 m into candy, and they return through the normal spawn schedule of their zone; unit test over the director
+    - _Requirements: 22.5, 23.9_
+  - [ ] 36.4 Add the bat to `ASSETS.md` as self made, placeholder for a planned model
+    - _Requirements: 21.7_
+  - [ ] 36.5 Budget: draw calls in every zone with `stress=1`
+  - [ ] 36.6 Visual: screenshot with all three enemy kinds, compared with `gameplay.jpg`
+  - [ ] 36.7 End of task: app tests, app typecheck, commit "36: bats"
+
+- [ ] 37. [SHOULD] Onboarding (Req 28.1 to 28.6) Visual
+  - [ ] 37.1 `src/rules/onboarding.ts` (steps: walk 2 m, aim within 10 degrees of a lantern, shoot the practice ghost) with unit tests
+    - _Requirements: 28.1, 28.2_
+  - [ ] 37.2 Scripted scene at the Graveyard Gate before Zone 1, about 30 seconds, one hand written practice question checked with `checkAnswer` and no session; "Skip" and Enter end it; `hollowmere.onboarded.v1` stops it from running again
+    - _Requirements: 28.3, 28.4, 28.5_
+  - [ ] 37.3 Steps as Mortimer subtitles when subtitles are on, else in the orders box
+    - _Requirements: 28.6_
+  - [ ] 37.4 Visual: screenshot of step 3, compared with `zone1-graveyard.jpg`
+  - [ ] 37.5 End of task: app tests, app typecheck, commit "37: onboarding"
+
+- [ ] 38. [SHOULD] Checkpoint: SHOULD tier complete
+  - Play the full level in Chrome and Firefox with dawn, Mortimer, sound, abilities, all enemy kinds and onboarding; once more in Relaxed mode
+  - Confirm no console errors, `npm run check:prod --workspace apps/hollowmere` and the perf script pass
+  - Run app tests, app typecheck, kit tests and kit typecheck; ask the user if questions arise; commit "38: SHOULD checkpoint" if any fixes were made
+
+## COULD tier (optional, no fixed date)
+
+- [ ]* 39. [COULD] Collectibles (Req 29) Visual, Budget
+  - [ ]* 39.1 `src/rules/collectibles.ts` (pickup radius, count) with unit tests; the count is never sent to the session
+    - _Requirements: 29_
+  - [ ]* 39.2 One instanced candy mesh with at least 3 pickups per zone off the main path, from `ZoneWorldDef.pickups`; count on the results screen
+    - _Requirements: 29_
+  - [ ]* 39.3 Budget and Visual: draw calls per zone; screenshot compared with `gameplay.jpg`
+  - [ ]* 39.4 End of task: app tests, app typecheck, commit "39: collectibles"
+
+- [ ]* 40. [COULD] Local leaderboard (Req 30) Visual
+  - [ ]* 40.1 `src/rules/leaderboard.ts` (`parseBoard`, `insertRun`, key `hollowmere.leaderboard.v1.<packId or showcase>`, no network)
+    - _Requirements: 30_
+  - [ ]* 40.2 Property test: the local leaderboard stays sorted, short and safe
+    - **Property 38: The local leaderboard stays sorted, short and safe**
+    - **Validates: Requirements 30.2, 30.3, 30.5**
+  - [ ]* 40.3 Save prompt with three optional initials, leaderboard panel on the results screen and the title screen, "Clear leaderboard" in settings
+    - _Requirements: 30_
+  - [ ]* 40.4 Visual: screenshot compared with `results.jpg`
+  - [ ]* 40.5 End of task: app tests, app typecheck, commit "40: local leaderboard"
+
+- [ ]* 41. [COULD] Midnight mode (Req 31) Visual
+  - [ ]* 41.1 "Midnight mode" switch, never on together with Relaxed mode: wisps 1.3 times faster in Zones 2 to 4, control hints hidden, no slow motion, the card and its lock stay, same look and tone, "Midnight" tag on results
+    - _Requirements: 31_
+  - [ ]* 41.2 Extend Property 28 and Property 32 cases for Midnight mode
+    - _Requirements: 31.1, 31.2_
+  - [ ]* 41.3 Visual: screenshot compared with `gameplay.jpg` (look unchanged)
+  - [ ]* 41.4 End of task: app tests, app typecheck, commit "41: midnight mode"
+
+- [ ]* 42. [COULD] Second map, part 1: theme and the first two zones (Req 32) Visual, Budget
+  - [ ]* 42.1 Pick a non graveyard theme with the user, then add two `ZoneWorldDef` entries with layouts that pass `parseLayout`, the empty floor test and the light pool test; new models in `ASSETS.md`
+    - _Requirements: 32, 21.7_
+  - [ ]* 42.2 Budget and Visual: draw calls per zone; screenshots compared with `street.jpg` and `gameplay.jpg` for style
+  - [ ]* 42.3 End of task: app tests, app typecheck, commit "42: second map part 1"
+
+- [ ]* 43. [COULD] Second map, part 2: the last two zones and the map choice (Req 32) Visual, Budget
+  - [ ]* 43.1 Two more `ZoneWorldDef` entries (puzzle zone and boss zone), map choice on the title screen, same rules, session and budgets
+    - _Requirements: 32_
+  - [ ]* 43.2 Budget and Visual: draw calls per zone; screenshots compared with `zone3-crypt.jpg` and `zone4-boss.jpg` for style
+  - [ ]* 43.3 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "43: second map part 2"
