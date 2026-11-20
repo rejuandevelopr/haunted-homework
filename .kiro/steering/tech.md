@@ -17,7 +17,7 @@ The product is called Haunted Homework. Folders, package names (`@hlk/kit`, `hol
   /src/ui             palette tokens, fonts, narrator lines (framework free)
   /test               unit + property based tests
 /apps/hollowmere      3D FPS (Three.js + Vite)
-/apps/seance          2D Ouija tutor (Vite + Canvas or SVG)
+/apps/seance          2D spirit board tutor (Vite + Canvas or SVG)
 /apps/studio          Lesson Studio: landing, create, review, share, report (Vite + TypeScript)
 /api                  serverless functions: generate pack, save pack, load pack
 /assets               shared models, textures, audio, fonts (see ASSETS.md)

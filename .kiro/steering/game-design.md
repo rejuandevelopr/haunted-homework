@@ -23,7 +23,7 @@ How every part of the product works, screen by screen. The product is called Hau
           +------------------------+
           v                        v
  [ Hollowmere ]            [ The Séance Tutor ]
- 3D FPS                    2D Ouija board
+ 3D FPS                    2D spirit board
           |                        |
           +---- kit session -------+
                      |
@@ -125,7 +125,7 @@ You sit at a candle lit table. A spirit wants to cross over but needs your help 
 
 ### Screens
 1. **Title**: the board fades in, "Begin the séance".
-2. **Séance**: Ouija board in the center, spirit portrait top (changes per round), three candles as lives.
+2. **Séance**: spirit board in the center, spirit portrait top (changes per round), three candles as lives.
 3. **Results**: same report component as Hollowmere.
 
 ### Mechanic

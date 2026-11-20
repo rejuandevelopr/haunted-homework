@@ -19,6 +19,6 @@ Submission deadline: Dec 4, 2026, 2:00 PM PT (Dec 5, 4:00 AM Bangladesh time). A
 | Dec 4 | Buffer only | |
 
 ## Rules
-- If a phase slips by more than a day, cut scope from the Séance Tutor first, never from Hollowmere polish.
+- If a phase slips by more than a day, cut Hollowmere SHOULD and COULD items first. The Séance Tutor is required for the Skeleton Crew category (two distinct apps from the kit), so keep it small but never cut it.
 - Keep 10% of Kiro credits in reserve until Dec 1.
 - Keep a short build diary in `/docs/kiro-diary.md` (what Kiro did well, what failed, which hooks helped). It becomes the write up.

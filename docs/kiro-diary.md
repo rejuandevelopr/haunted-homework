@@ -1,6 +1,6 @@
 # Kiro build diary
 
-Build diary for the Kiroween 2026 write-up (category: Skeleton Crew). Project: Haunted Homework (called Haunted Lesson Kit until Nov 16, 2026), with Hollowmere (3D FPS) and The Séance Tutor (2D Ouija tutor) built on it. Entries written before the rename keep the old name where they quote it.
+Build diary for the Kiroween 2026 write-up (category: Skeleton Crew). Project: Haunted Homework (called Haunted Lesson Kit until Nov 16, 2026), with Hollowmere (3D FPS) and The Séance Tutor (2D spirit board tutor) built on it. Entries written before the rename keep the old name where they quote it.
 
 How to read it: entries are in commit order. The first batch (up to Nov 14) was backfilled on Nov 14, 2026 from `git log`, `.kiro/specs/*/tasks.md`, `tasks.meta.json` and the code. Write new entries as you go, newest last.
 

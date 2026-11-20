@@ -11,7 +11,7 @@ inclusion: always
 - Folders, package names (`@hlk/kit`) and file paths keep their original names. Only user facing text and docs use the new product name.
 
 ## One line
-Haunted Homework is an open source skeleton for building spooky learning games, proven by two very different apps built on it: Hollowmere (a cel shaded 3D FPS where you shoot the ghost holding the right answer) and The Séance Tutor (a 2D Ouija board tutor).
+Haunted Homework is an open source skeleton for building spooky learning games, proven by two very different apps built on it: Hollowmere (a cel shaded 3D FPS where you shoot the ghost holding the right answer) and The Séance Tutor (a 2D spirit board tutor).
 
 ## Hackathon context
 - Kiroween 2026, category: **Skeleton Crew**
@@ -35,7 +35,7 @@ A teacher, parent or student types a topic or pastes lesson notes. In seconds th
 ## The three parts
 1. **Kit (`/kit`)**: question pack schema, answer checking, difficulty and scoring, AI lesson builder, validator, learning report, spooky UI tokens and narrator lines. Lean, documented, reusable.
 2. **Hollowmere (`/apps/hollowmere`)**: the flagship. First person haunted town. Ghosts carry answers, you shoot the correct one. Locked crypt doors are puzzles. The boss is a multi step problem. Showcase subject: grade 5 to 6 math (fractions, multiplication).
-3. **The Séance Tutor (`/apps/seance`)**: small but finished 2D app. Spirits ask questions, the planchette spells answers on a Ouija board. Showcase subject: vocabulary and science.
+3. **The Séance Tutor (`/apps/seance`)**: small but finished 2D app. Spirits ask questions, the planchette spells answers on a spirit board. Showcase subject: vocabulary and science.
 
 ## Learning design rules
 - Every question has exactly one correct answer.

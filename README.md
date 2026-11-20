@@ -10,7 +10,7 @@ Haunted Homework is an open source skeleton for building spooky learning games, 
 |---|---|---|
 | Kit | `kit` (`@hlk/kit`) | Question pack schema, answer checking, difficulty and scoring, AI lesson builder, validator, learning report, UI tokens and narrator lines |
 | Hollowmere | `apps/hollowmere` | A cel shaded 3D first person game set in the cursed town of Hollowmere. You shoot the ghost holding the right answer |
-| The Séance Tutor | `apps/seance` | A small 2D Ouija board tutor. The planchette spells the answers |
+| The Séance Tutor | `apps/seance` | A small 2D spirit board tutor. The planchette spells the answers |
 | Lesson Studio | `apps/studio` | Landing, create, review, share and report screens |
 | API | `api` | Serverless functions: generate, save and load packs |
 

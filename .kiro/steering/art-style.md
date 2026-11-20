@@ -42,7 +42,7 @@ Every image in `docs/concept/` and the screen or spec it targets. They are 1920 
 | `zone4-boss.jpg` | Zone 4 Bell Tower boss, The Pumpkin Warden | Boss health bar at top center, step scroll in the boss's hand, bells, moonlit arches |
 | `dawn.jpg` | Sunrise ending, `timeOfDay` 1 (the hero shot) | Warm sky, sun glow low at the street end, candy and confetti burst, lit windows and lanterns, "VICTORY!" |
 | `results.jpg` | Hollowmere Results screen (and the shared report component) | Parchment report, 3 stars, score, accuracy, longest streak, skills with Mastered, Practising, Needs help, three wooden buttons |
-| `seance.jpg` | The Séance Tutor main screen | Ouija board, planchette, spirit portrait, question parchment top right, candle lives, answer plates in the four corners |
+| `seance.jpg` | The Séance Tutor main screen | spirit board, planchette, spirit portrait, question parchment top right, candle lives, answer plates in the four corners |
 | `studio-create.jpg` | Lesson Studio, Create screen | Topic, grade and subject fields, parchment notes box, orange "Summon the questions" button |
 | `studio-review.jpg` | Lesson Studio, Review screen (and the Share buttons) | Question cards with the correct answer marked, Medium and Validated badges, Edit and Regenerate, Launch Game and QR panel |
 
