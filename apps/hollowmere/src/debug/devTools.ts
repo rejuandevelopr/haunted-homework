@@ -36,6 +36,8 @@ export interface DevToolsContext {
 export interface DevTools {
   /** True when `?cam=` placed the camera: the player controller must not move it again. */
   readonly freeCamera: boolean;
+  /** `?seed=<n>`: the run seed to use instead of a random one, or null. */
+  readonly seed: number | null;
   /** Call once per frame, right after the renderer has drawn. */
   endFrame(deltaSeconds: number): void;
 }
@@ -49,6 +51,16 @@ export function parseCamParam(value: string | null): [number, number, number, nu
   const parts = value.split(',').map(Number);
   if (parts.length !== 5 || !parts.every(Number.isFinite)) return null;
   return parts as [number, number, number, number, number];
+}
+
+/** Largest seed the kit keeps: an unsigned 32 bit integer. */
+const MAX_SEED = 0xffffffff;
+
+/** `?seed=<n>` as a whole number from 0 to 4294967295, or null when the value is missing or malformed. */
+export function parseSeedParam(value: string | null): number | null {
+  if (value === null || !/^\d{1,10}$/.test(value)) return null;
+  const seed = Number(value);
+  return seed <= MAX_SEED ? seed : null;
 }
 
 export function installDevTools(context: DevToolsContext): DevTools {
@@ -103,8 +115,12 @@ export function installDevTools(context: DevToolsContext): DevTools {
     shiftHeld = false;
   });
 
+  // ?seed=<n> makes the run repeatable (question order and narrator lines) for screenshots and tests.
+  const seed = parseSeedParam(params.get('seed'));
+
   return {
     freeCamera,
+    seed,
     endFrame(deltaSeconds: number): void {
       if (scrubHeld) timeOfDay.scrub((shiftHeld ? -1 : 1) * TIME_OF_DAY_SCRUB_RATE * deltaSeconds);
       debug.endFrame(deltaSeconds);

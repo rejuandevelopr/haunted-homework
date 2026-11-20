@@ -182,3 +182,65 @@ describe('kit boundary: the app never rewrites kit rules (requirement 1.7)', () 
     });
   }
 });
+
+describe('kit boundary: only SessionHost calls createSession or next (requirements 1.5, 1.8)', () => {
+  const SESSION_HOST = 'game/SessionHost.ts';
+
+  /** Block comments and whole line or trailing `//` comments, so prose that mentions `next (` is not a call. */
+  function stripComments(text: string): string {
+    return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+  }
+
+  const CREATE_CALL = /\bcreateSession\s*\(/;
+  const NEXT_CALL = /(?<![.\w$])next\s*\(/;
+  // `import { next } from '@hlk/kit'`, `import { type X, createSession as c } from "@hlk/kit"`, `export { next } from '@hlk/kit'`.
+  const NAMED_IMPORT = /\b(?:import|export)\s*(?:type\s*)?\{[^}]*\b(?:createSession|next)\b[^}]*\}\s*from\s*['"`]@hlk\/kit['"`]/;
+  // `import * as kit from '@hlk/kit'` would hide `kit.next(...)` from the call patterns.
+  const NAMESPACE_IMPORT = /\bimport\s*\*\s*as\s+\w+\s+from\s*['"`]@hlk\/kit['"`]/;
+
+  function usesSessionApi(text: string): boolean {
+    const code = stripComments(text);
+    return [CREATE_CALL, NEXT_CALL, NAMED_IMPORT, NAMESPACE_IMPORT].some((pattern) => pattern.test(code));
+  }
+
+  it('matcher detects calls, named imports and namespace imports of the session API', () => {
+    const violations = [
+      `const s = createSession(pack, { seed: 1 });`,
+      `const s = kit.createSession (pack, { seed: 1 });`,
+      `state = next(state, { type: 'resetStreak' });`,
+      `return next (state, event);`,
+      `import { createSession } from '@hlk/kit';`,
+      `import { type SessionState, next } from "@hlk/kit";`,
+      `import {\n  checkAnswer,\n  next as kitNext,\n} from '@hlk/kit';`,
+      `export { next } from '@hlk/kit';`,
+      `import * as kit from '@hlk/kit';`,
+    ];
+    for (const sample of violations) {
+      expect(usesSessionApi(sample), sample).toBe(true);
+    }
+  });
+
+  it('matcher ignores comments, other names and other imports', () => {
+    const clean = [
+      `// SessionHost calls createSession(pack) and next(state) for us.`,
+      `/* next (state, event) is the kit call */`,
+      `const x = 1; // then next(x)`,
+      `import { checkAnswer, validatePack, type SessionState } from '@hlk/kit';`,
+      `import type { QuestionPack } from '@hlk/kit';`,
+      `const label = enterNextZone(progress);`,
+      `const n = iterator.next();`,
+      `function typesForNextPick() {}`,
+      `const nextQuestion = host.state.current;`,
+    ];
+    for (const sample of clean) {
+      expect(usesSessionApi(sample), sample).toBe(false);
+    }
+  });
+
+  it('only src/game/SessionHost.ts uses createSession or next (test files excluded)', () => {
+    const files = listSourceFiles().filter((f) => !f.relPath.endsWith('.test.ts'));
+    const users = files.filter((f) => usesSessionApi(f.text)).map((f) => f.relPath);
+    // SessionHost must be on the list, so the rule cannot pass by matching nothing.
+    expect(users).toEqual([SESSION_HOST]);
+  });
+});

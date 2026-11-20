@@ -1,4 +1,4 @@
-// Entry point. Resolves and loads the pack first; the town (main.ts) is built only
+// Entry point. Resolves and loads the pack first; the town and the game (main.ts) are started only
 // when the pack passed validatePack. Otherwise the error screen shows (requirement 3.5).
 import { loadPack } from './game/packLoader';
 import { resolvePackRequest } from './rules/packRequest';
@@ -21,7 +21,8 @@ const loading = showLoadingScreen(document.body);
 const result = await loadPack(resolvePackRequest(window.location.search));
 if (result.ok) {
   try {
-    await import('./main');
+    const { startGame } = await import('./main');
+    await startGame(result.pack);
     loading.dispose();
   } catch (error) {
     console.error(error);
