@@ -97,8 +97,16 @@ describe('healthLabel', () => {
 });
 
 describe('narrator line sets', () => {
-  it('has the six required sets, each with at least 6 distinct lines', () => {
-    expect([...NARRATOR_CATEGORIES]).toEqual(['correct', 'wrong', 'streak', 'comeback', 'boss', 'finish']);
+  it('has the seven required sets, each with at least 6 distinct lines', () => {
+    expect([...NARRATOR_CATEGORIES]).toEqual([
+      'correct',
+      'wrong',
+      'streak',
+      'comeback',
+      'boss',
+      'finish',
+      'candleOut',
+    ]);
     for (const category of NARRATOR_CATEGORIES) {
       const lines = NARRATOR_LINES[category];
       expect(lines.length).toBeGreaterThanOrEqual(6);
@@ -115,6 +123,21 @@ describe('narrator line sets', () => {
         expect(line.length).toBeLessThanOrEqual(160);
       }
     }
+  });
+
+  it('candleOut has at least 6 kind lines with no failure words', () => {
+    const lines = NARRATOR_LINES.candleOut;
+    expect(lines.length).toBeGreaterThanOrEqual(6);
+    const banned = /\b(die|dead|death|game over|fail|lose|lost|kill)\b/i;
+    for (const line of lines) {
+      expect(findUnsafeWords(line)).toEqual([]);
+      expect(line).not.toMatch(banned);
+    }
+  });
+
+  it('no correct line mentions a street lamp and no boss line mentions a step', () => {
+    for (const line of NARRATOR_LINES.correct) expect(line).not.toMatch(/street\s*lamp/i);
+    for (const line of NARRATOR_LINES.boss) expect(line).not.toMatch(/\bsteps?\b/i);
   });
 });
 

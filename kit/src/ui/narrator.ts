@@ -10,7 +10,15 @@
 import { randomInt } from '../engine/rng';
 
 /** The kinds of narrator line the kit provides. */
-export const NARRATOR_CATEGORIES = ['correct', 'wrong', 'streak', 'comeback', 'boss', 'finish'] as const;
+export const NARRATOR_CATEGORIES = [
+  'correct',
+  'wrong',
+  'streak',
+  'comeback',
+  'boss',
+  'finish',
+  'candleOut',
+] as const;
 
 /** One kind of narrator line. */
 export type NarratorCategory = (typeof NARRATOR_CATEGORIES)[number];
@@ -24,6 +32,7 @@ export type NarratorCategory = (typeof NARRATOR_CATEGORIES)[number];
  * - `comeback`: a question the player missed earlier is back.
  * - `boss`: the Pumpkin Warden fight.
  * - `finish`: the end of the game.
+ * - `candleOut`: the player's candle ran out and was relit. Kind, never a failure message.
  */
 export const NARRATOR_LINES: Readonly<Record<NarratorCategory, readonly string[]>> = {
   correct: [
@@ -33,7 +42,7 @@ export const NARRATOR_LINES: Readonly<Record<NarratorCategory, readonly string[]
     'Correct! The ghost is free. He says thanks, and also "finally".',
     "Nice shot. Don't let it go to your head, you'd have nowhere to put the hat.",
     "That's right. I was only slightly worried.",
-    'Bullseye. The street lamp is back on. You did that.',
+    'Bullseye. Another ghost goes home. You did that.',
     'Correct. I had money on you. Well, ghost money.',
   ],
   wrong: [
@@ -64,10 +73,10 @@ export const NARRATOR_LINES: Readonly<Record<NarratorCategory, readonly string[]
   ],
   boss: [
     'The Pumpkin Warden! Big, orange, and unreasonably smug.',
-    'Three steps, one pumpkin. Take them one at a time.',
+    "Three cracks and he's done. Take them one at a time.",
     "A crack in the shell! Keep going. He's starting to sweat seeds.",
     "Wrong answer? He throws seeds. Slowly. It's a very polite boss fight.",
-    "Last step. Don't think about the pumpkin pie, think about the maths.",
+    "Last crack. Don't think about the pumpkin pie, think about the maths.",
     "The shell is breaking! I can't look. Okay, I'm looking.",
   ],
   finish: [
@@ -77,6 +86,14 @@ export const NARRATOR_LINES: Readonly<Record<NarratorCategory, readonly string[]
     "You passed. I always knew you would. I just didn't say it out loud.",
     'The ghosts are going home. Thanks to you, they know their stuff.',
     "That's a wrap. Come back tomorrow, the ghosts get bored easily.",
+  ],
+  candleOut: [
+    'Your candle went out. Happens to the best of us. Here, have a fresh flame.',
+    "Whoops, lights out. I relit it for you. Don't tell anyone I'm nice.",
+    "Little puff of smoke there. You're still here, and so is the question.",
+    'New wick, same brave night watch. Keep going.',
+    'The candle needed a breather. So did I. Back to it.',
+    "Relit and ready. The ghosts didn't even notice.",
   ],
 };
 

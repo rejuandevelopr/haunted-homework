@@ -81,9 +81,24 @@ console.log(reportToText(buildReport(session)));
 | Validation | `validatePack` returns `{ ok: true, pack }` or `{ ok: false, errors }` |
 | Answer checking | `checkAnswer(question, response)` returns `{ correct, feedback }` |
 | Fractions | `parseFraction`, `normalise`, `fractionEquals` (`1/2`, `2/4`, `0.5` and `0 2/4` are equal) |
-| Session | `createSession`, `next`, plus `createDifficulty`, `updateDifficulty`, `pointsForAnswer` |
+| Session | `createSession`, `next`, plus `createDifficulty`, `updateDifficulty`, `pointsForAnswer`. Options: `types` (preferred question types, also on each `answer` event), `repeatRounds` (new round instead of finishing). Event: `resetStreak` |
 | Report | `buildReport`, `reportToText`, `reportToJson` |
-| UI | `PALETTE`, `FONTS`, `answerMarker`, `healthLabel`, `pickLine`, `wrongAnswerLines` |
+| UI | `PALETTE`, `FONTS`, `answerMarker`, `healthLabel`, `pickLine`, `wrongAnswerLines`, narrator category `candleOut` |
+
+## Zones, rounds and streak reset
+
+A game with zones can ask for a preferred question type per zone, keep going after every question was asked, and reset the streak without touching anything else:
+
+```ts
+let session = createSession(pack, { seed, startDifficulty: 1, repeatRounds: true, types: ['multipleChoice'] });
+session = next(session, { type: 'answer', response: 2, types: ['numeric', 'order', 'match'] });
+session = next(session, { type: 'resetStreak' });
+```
+
+- `types` is a preference. New questions of a wanted type are picked first. When none is left, any type is used (the fallback rule). Comebacks are never filtered. Without `types`, or with an empty list, nothing changes.
+- `repeatRounds: true` starts a new round (`state.round` goes up by 1) when every question was asked and no comeback is waiting. Score, streak, difficulty, comebacks and log carry over. The first question of a new round is not the one just asked, when the pack has 2 or more questions.
+- `resetStreak` sets `streak` to 0. Score, `longestStreak`, difficulty, current question, comebacks, round and log stay as they are, and no log entry is written. On a finished session it returns the same state.
+- The narrator category `candleOut` holds kind lines for the moment a player's candle runs out and is relit: `pickLine('candleOut', state)`.
 
 ## Answer shapes
 

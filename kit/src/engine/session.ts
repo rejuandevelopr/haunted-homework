@@ -148,12 +148,17 @@ export interface SessionState {
 }
 
 /** Something that happened in the game. */
-export type SessionEvent = {
-  readonly type: 'answer';
-  readonly response: AnswerResponse;
-  /** Types to prefer for the question picked after this answer. Same rules as `SessionOptions.types`. */
-  readonly types?: readonly QuestionType[];
-};
+export type SessionEvent =
+  | {
+      readonly type: 'answer';
+      readonly response: AnswerResponse;
+      /** Types to prefer for the question picked after this answer. Same rules as `SessionOptions.types`. */
+      readonly types?: readonly QuestionType[];
+    }
+  | {
+      /** Set the streak to 0. Nothing else changes and no log entry is written. */
+      readonly type: 'resetStreak';
+    };
 
 interface Pick {
   readonly current: CurrentQuestion;
@@ -343,6 +348,9 @@ function applyAnswer(
  * streak and difficulty, adds a log entry and picks the next question. Events
  * sent to a finished session are ignored and the same state is returned.
  *
+ * A `resetStreak` event sets the streak to 0 and changes nothing else (score, longest
+ * streak, difficulty, current question, comebacks, round and log stay as they are).
+ *
  * @param state The current state.
  * @param event What happened.
  * @returns The next state.
@@ -352,5 +360,7 @@ export function next(state: SessionState, event: SessionEvent): SessionState {
   switch (event.type) {
     case 'answer':
       return applyAnswer(state, state.current, event.response, event.types);
+    case 'resetStreak':
+      return state.streak === 0 ? state : { ...state, streak: 0 };
   }
 }
