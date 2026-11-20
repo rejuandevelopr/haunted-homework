@@ -140,7 +140,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - _Requirements: 1.1, 1.7, 21.5_
   - [x] 5.10 End of task: app tests, app typecheck, commit "5: zone, progress, stars, settings and screen flow rules"
 
-- [-] 6. [MUST] Rule modules for candle, card lock, time scale, blaster, hitscan and subtitles (Req 5.2 to 5.4, 5.7, 8.4, 8.5, 8.9, 11.1 to 11.10)
+- [x] 6. [MUST] Rule modules for candle, card lock, time scale, blaster, hitscan and subtitles (Req 5.2 to 5.4, 5.7, 8.4, 8.5, 8.9, 11.1 to 11.10)
   - [x] 6.1 `src/rules/candle.ts` per design section 3.2 (per frame, in place, effects as numbers)
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.9_
   - [x] 6.2 Property test: the candle stays in range and always relights
@@ -168,22 +168,22 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - _Requirements: 11.8_
   - [x] 6.11 End of task: app tests, app typecheck, commit "6: candle, card lock, blaster, hitscan and subtitle rules"
 
-- [ ] 7. [MUST] Session host, game orchestration and input router (Req 1.3 to 1.6, 1.8, 8.8, 12.3)
-  - [ ] 7.1 `src/game/SessionHost.ts`: the only caller of `createSession` (with `startDifficulty: 1`, `repeatRounds: true`, no `maxQuestions`) and `next`; seed from `crypto.getRandomValues`; `?seed=<n>` override added in `devTools.ts`
+- [x] 7. [MUST] Session host, game orchestration and input router (Req 1.3 to 1.6, 1.8, 8.8, 12.3)
+  - [x] 7.1 `src/game/SessionHost.ts`: the only caller of `createSession` (with `startDifficulty: 1`, `repeatRounds: true`, no `maxQuestions`) and `next`; seed from `crypto.getRandomValues`; `?seed=<n>` override added in `devTools.ts`
     - _Requirements: 1.3, 1.5, 1.8, 12.3_
-  - [ ] 7.2 Property test: the correctness preview agrees with the session
+  - [x] 7.2 Property test: the correctness preview agrees with the session
     - **Property 7: The correctness preview agrees with the session**
     - **Validates: Requirements 1.4, 7.1**
-  - [ ] 7.3 `src/game/InputRouter.ts` per the routing table in design section 4; the event that dismisses the card is consumed with `preventDefault`; `onFire` ignores `event.repeat`
+  - [x] 7.3 `src/game/InputRouter.ts` per the routing table in design section 4; the event that dismisses the card is consumed with `preventDefault`; `onFire` ignores `event.repeat`
     - _Requirements: 8.5, 8.8_
-  - [ ] 7.4 Property test: input during the card never fires a shot
+  - [x] 7.4 Property test: input during the card never fires a shot
     - **Property 20: Input during the card never fires a shot**
     - **Validates: Requirements 8.8**
-  - [ ] 7.5 `src/game/Game.ts` skeleton with the fixed frame order of design "Frame loop", the start run flow, and `main.ts` reduced to a bootstrap with one `setAnimationLoop`; the street still renders as before
+  - [x] 7.5 `src/game/Game.ts` skeleton with the fixed frame order of design "Frame loop", the start run flow, and `main.ts` reduced to a bootstrap with one `setAnimationLoop`; the street still renders as before
     - _Requirements: 1.3, 1.6, 4.6_
-  - [ ] 7.6 Extend `src/kitBoundary.test.ts`: only `src/game/SessionHost.ts` calls `createSession` or `next`
+  - [x] 7.6 Extend `src/kitBoundary.test.ts`: only `src/game/SessionHost.ts` calls `createSession` or `next`
     - _Requirements: 1.5, 1.8_
-  - [ ] 7.7 End of task: app tests, app typecheck, commit "7: session host, game loop and input router"
+  - [x] 7.7 End of task: app tests, app typecheck, commit "7: session host, game loop and input router"
 
 - [ ] 8. [MUST] Title screen, settings, pause menu and restart confirmation (Req 4.1 to 4.8) Visual
   - [ ] 8.1 Title screen: "HAUNTED HOMEWORK" in Creepster, the parchment tag "Tonight in Hollowmere: " plus the pack title (`textContent`), "Play" and "Settings" plank buttons; a camera fly through along a fixed spline in Market Street
