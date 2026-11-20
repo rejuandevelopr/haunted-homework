@@ -107,7 +107,8 @@ export class PlayerController {
   }
 
   /** Puts the player somewhere (for example a zone restart). Stops all motion. */
-  teleport(x: number, z: number, yaw: number = this.yaw): void {
+  teleport(x: number, z: number, yaw: number = this.yaw, pitch: number = this.pitch): void {
+    this.pitch = clampPitch(pitch);
     this.x = clampAxis(x, this.bounds.minX, this.bounds.maxX, PLAYER_RADIUS);
     this.z = clampAxis(z, this.bounds.minZ, this.bounds.maxZ, PLAYER_RADIUS);
     this.feetY = this.groundHeight(this.x, this.z);

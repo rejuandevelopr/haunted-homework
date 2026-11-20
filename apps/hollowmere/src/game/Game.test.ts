@@ -1,17 +1,35 @@
 import { validatePack, type QuestionPack } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
 import showcaseJson from '../content/showcase-fractions.json';
-import { DEFAULT_SETTINGS } from '../rules/settings';
+import { DEFAULT_SETTINGS, type Settings } from '../rules/settings';
 import { Game, MAX_FRAME_SECONDS, type GameContext } from './Game';
 
 const validated = validatePack(showcaseJson);
 if (!validated.ok) throw new Error('the showcase pack must be valid');
 const pack: QuestionPack = validated.pack;
 
-function makeGame(overrides: Partial<GameContext> = {}): { game: Game; calls: string[]; worldDts: number[]; playerDts: number[] } {
+interface Harness {
+  game: Game;
+  calls: string[];
+  worldDts: number[];
+  playerDts: number[];
+  titleTimes: number[];
+  seeds: number[];
+  locks: { requested: number; released: number; result: boolean; supported: boolean };
+  placed: { count: number };
+  saved: Settings[];
+}
+
+function makeGame(overrides: Partial<GameContext> = {}): Harness {
   const calls: string[] = [];
   const worldDts: number[] = [];
   const playerDts: number[] = [];
+  const titleTimes: number[] = [];
+  const saved: Settings[] = [];
+  const locks = { requested: 0, released: 0, result: true, supported: true };
+  const placed = { count: 0 };
+  const seeds: number[] = [];
+  let seedCounter = 100;
   const game = new Game({
     pack,
     player: {
@@ -31,11 +49,40 @@ function makeGame(overrides: Partial<GameContext> = {}): { game: Game; calls: st
         worldDts.push(simDt);
       },
     },
+    titleCamera: { update: (seconds) => titleTimes.push(seconds) },
+    platform: {
+      lockSupported: () => locks.supported,
+      requestLock: () => {
+        locks.requested += 1;
+        return Promise.resolve(locks.result);
+      },
+      releaseLock: () => {
+        locks.released += 1;
+      },
+      applySettings: (s) => saved.push(s),
+      placeAtStart: () => {
+        placed.count += 1;
+      },
+    },
+    newSeed: () => {
+      seedCounter += 1;
+      seeds.push(seedCounter);
+      return seedCounter;
+    },
     settings: DEFAULT_SETTINGS,
     dev: { freeCamera: false, endFrame: () => calls.push('dev') },
     ...overrides,
   });
-  return { game, calls, worldDts, playerDts };
+  return { game, calls, worldDts, playerDts, titleTimes, seeds, locks, placed, saved };
+}
+
+/** A game that is in Zone 1 with the title behind it. */
+function makePlaying(overrides: Partial<GameContext> = {}): Harness {
+  const harness = makeGame(overrides);
+  harness.game.start();
+  harness.game.play();
+  harness.calls.length = 0;
+  return harness;
 }
 
 function escape(game: Game): void {
@@ -51,20 +98,30 @@ function escape(game: Game): void {
 }
 
 describe('Game start run flow', () => {
-  it('starts in loading, then plays Zone 1 with a fresh session', () => {
-    const { game } = makeGame();
+  it('starts in loading, shows the title, then Play starts Zone 1 with a fresh session and asks for the pointer lock', () => {
+    const { game, locks, placed } = makeGame();
     expect(game.screen).toBe('loading');
     expect(game.host.started).toBe(false);
-    game.start(11);
+    game.start();
+    expect(game.screen).toBe('title');
+    expect(game.host.started).toBe(false);
+    game.play();
     expect(game.screen).toBe('playing');
+    expect(locks.requested).toBe(1);
+    expect(placed.count).toBe(1);
     expect(game.host.state.current?.question.type).toBe('multipleChoice');
     expect(game.host.state.difficulty.level).toBe(1);
     expect(game.progress).toEqual({ zoneIndex: 0, correctInZone: 0, quotaAnswers: 0, levelComplete: false });
   });
 
+  it('Play does nothing outside the title screen', () => {
+    const { game, seeds } = makePlaying();
+    game.play();
+    expect(seeds).toHaveLength(1);
+  });
+
   it('startRun again replaces the session with the new seed', () => {
-    const { game } = makeGame();
-    game.start(1);
+    const { game } = makePlaying();
     const first = game.host.state.rngState;
     game.startRun(2);
     expect(game.host.state.rngState).not.toBe(first);
@@ -74,29 +131,25 @@ describe('Game start run flow', () => {
 
 describe('Game frame', () => {
   it('runs the player, the world, the renderer and the dev tools in that order', () => {
-    const { game, calls } = makeGame();
-    game.start(1);
+    const { game, calls } = makePlaying();
     game.frame(0.016);
     expect(calls).toEqual(['player', 'world', 'render', 'dev']);
   });
 
   it('clamps a long frame', () => {
-    const { game, worldDts } = makeGame();
-    game.start(1);
+    const { game, worldDts } = makePlaying();
     game.frame(5);
     expect(worldDts).toEqual([MAX_FRAME_SECONDS]);
   });
 
   it('leaves the player alone when the dev camera is free', () => {
-    const { game, calls } = makeGame({ dev: { freeCamera: true, endFrame: () => undefined } });
-    game.start(1);
+    const { game, calls } = makePlaying({ dev: { freeCamera: true, endFrame: () => undefined } });
     game.frame(0.016);
     expect(calls).toEqual(['world', 'render']);
   });
 
   it('stops the simulation while paused but keeps rendering, and resumes with Escape or the pointer lock', () => {
-    const { game, calls, worldDts, playerDts } = makeGame();
-    game.start(1);
+    const { game, calls, worldDts, playerDts } = makePlaying();
     escape(game);
     expect(game.screen).toBe('paused');
     calls.length = 0;
@@ -117,12 +170,181 @@ describe('Game frame', () => {
   });
 
   it('pauses when the pointer lock is lost in play', () => {
-    const { game } = makeGame();
-    game.start(1);
+    const { game } = makePlaying();
     game.onLockChange(true);
     escape(game);
     expect(game.screen).toBe('playing');
     game.onLockChange(false);
     expect(game.screen).toBe('paused');
+  });
+
+  it('pauses on a hidden tab', () => {
+    const { game } = makePlaying();
+    game.router.hidden();
+    expect(game.screen).toBe('paused');
+  });
+
+  it('flies the title camera while the title or settings from the title shows, and never in play', () => {
+    const { game, titleTimes, calls } = makeGame();
+    game.start();
+    game.frame(0.05);
+    game.frame(0.05);
+    expect(titleTimes).toHaveLength(2);
+    expect(titleTimes[1]).toBeCloseTo(0.1, 9);
+    expect(calls).not.toContain('player');
+
+    game.openSettings();
+    game.frame(0.05);
+    expect(titleTimes).toHaveLength(3);
+    game.closeSettings();
+    game.play();
+    game.frame(0.05);
+    expect(titleTimes).toHaveLength(3);
+  });
+
+  it('does not fly the title camera when the dev camera is free', () => {
+    const { game, titleTimes } = makeGame({ dev: { freeCamera: true, endFrame: () => undefined } });
+    game.start();
+    game.frame(0.05);
+    expect(titleTimes).toEqual([]);
+  });
+});
+
+describe('Game menus', () => {
+  it('releases the pointer lock when the pause menu opens', () => {
+    const { game, locks } = makePlaying();
+    const before = locks.released;
+    escape(game);
+    expect(locks.released).toBe(before + 1);
+  });
+
+  it('tells the screen listener about every change', () => {
+    const { game } = makeGame();
+    const seen: string[] = [];
+    game.onScreenChange = (state, previous) => seen.push(`${previous.name}>${state.name}`);
+    game.start();
+    game.play();
+    escape(game);
+    game.requestRestart();
+    game.cancelRestart();
+    game.openSettings();
+    game.closeSettings();
+    game.quitToTitle();
+    expect(seen).toEqual([
+      'loading>title',
+      'title>playing',
+      'playing>paused',
+      'paused>confirmRestart',
+      'confirmRestart>paused',
+      'paused>settings',
+      'settings>paused',
+      'paused>title',
+    ]);
+  });
+
+  it('Resume asks for the pointer lock and resumes when the lock arrives', async () => {
+    const { game, locks } = makePlaying();
+    escape(game);
+    const requested = locks.requested;
+    const locked = await game.resume();
+    expect(locked).toBe(true);
+    expect(locks.requested).toBe(requested + 1);
+    game.onLockChange(true);
+    expect(game.screen).toBe('playing');
+  });
+
+  it('Resume stays on the pause menu when the lock is refused', async () => {
+    const { game, locks } = makePlaying();
+    escape(game);
+    locks.result = false;
+    expect(await game.resume()).toBe(false);
+    expect(game.screen).toBe('paused');
+  });
+
+  it('Resume continues at once when the browser has no pointer lock', async () => {
+    const { game, locks } = makePlaying();
+    escape(game);
+    locks.supported = false;
+    expect(await game.resume()).toBe(true);
+    expect(game.screen).toBe('playing');
+  });
+
+  it('Play with a refused lock still plays with the keyboard', () => {
+    const { game, locks } = makeGame();
+    locks.result = false;
+    game.start();
+    game.play();
+    expect(game.screen).toBe('playing');
+    game.frame(0.016);
+    expect(game.screen).toBe('playing');
+  });
+
+  it('asks for confirmation, then restarts with a new seed, Zone 1 and a full candle', () => {
+    const { game, seeds, placed, locks } = makePlaying();
+    escape(game);
+    game.requestRestart();
+    expect(game.screen).toBe('confirmRestart');
+    const stateBefore = game.host.state;
+    expect(seeds).toHaveLength(1);
+
+    game.confirmRestart();
+    expect(game.screen).toBe('playing');
+    expect(seeds).toHaveLength(2);
+    expect(seeds[1]).not.toBe(seeds[0]);
+    expect(game.host.state).not.toBe(stateBefore);
+    expect(game.host.state.log).toHaveLength(0);
+    expect(game.progress).toEqual({ zoneIndex: 0, correctInZone: 0, quotaAnswers: 0, levelComplete: false });
+    expect(placed.count).toBe(2);
+    expect(locks.requested).toBe(2);
+  });
+
+  it('Keep playing returns to the pause menu without a new session', () => {
+    const { game, seeds } = makePlaying();
+    escape(game);
+    game.requestRestart();
+    const stateBefore = game.host.state;
+    game.cancelRestart();
+    expect(game.screen).toBe('paused');
+    expect(game.host.state).toBe(stateBefore);
+    expect(seeds).toHaveLength(1);
+  });
+
+  it('confirmRestart does nothing outside the confirmation', () => {
+    const { game, seeds } = makePlaying();
+    game.confirmRestart();
+    expect(seeds).toHaveLength(1);
+  });
+
+  it('Quit to title shows the title again, and Play starts a new run', () => {
+    const { game, seeds } = makePlaying();
+    escape(game);
+    game.quitToTitle();
+    expect(game.screen).toBe('title');
+    game.play();
+    expect(game.screen).toBe('playing');
+    expect(seeds).toHaveLength(2);
+  });
+
+  it('Settings from the pause menu returns to the pause menu, and from the title to the title', () => {
+    const { game } = makePlaying();
+    escape(game);
+    game.openSettings();
+    expect(game.screen).toBe('settings');
+    game.closeSettings();
+    expect(game.screen).toBe('paused');
+    game.quitToTitle();
+    game.openSettings();
+    game.closeSettings();
+    expect(game.screen).toBe('title');
+  });
+
+  it('a settings change reaches the platform and the time scale', () => {
+    const { game, saved, worldDts } = makePlaying();
+    const relaxed: Settings = { ...DEFAULT_SETTINGS, sensitivity: 2, highContrast: true };
+    game.changeSettings(relaxed);
+    expect(saved).toEqual([relaxed]);
+    expect(game.currentSettings).toBe(relaxed);
+    game.frame(0.016);
+    expect(worldDts).toEqual([0.016]);
   });
 });

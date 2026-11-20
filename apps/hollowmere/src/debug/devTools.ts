@@ -38,6 +38,11 @@ export interface DevTools {
   readonly freeCamera: boolean;
   /** `?seed=<n>`: the run seed to use instead of a random one, or null. */
   readonly seed: number | null;
+  /**
+   * `?screen=title` shows the title screen (the default), `?screen=play` skips it and starts the run.
+   * With `?cam=` and no `screen`, the run starts, so the title does not cover the look review.
+   */
+  readonly startScreen: DevStartScreen;
   /** Call once per frame, right after the renderer has drawn. */
   endFrame(deltaSeconds: number): void;
 }
@@ -51,6 +56,14 @@ export function parseCamParam(value: string | null): [number, number, number, nu
   const parts = value.split(',').map(Number);
   if (parts.length !== 5 || !parts.every(Number.isFinite)) return null;
   return parts as [number, number, number, number, number];
+}
+
+/** Where `?screen=` starts the game: the title screen, or `play` to skip it and start the run. */
+export type DevStartScreen = 'title' | 'play';
+
+/** `?screen=title` or `?screen=play`, or null when the value is missing or unknown. */
+export function parseScreenParam(value: string | null): DevStartScreen | null {
+  return value === 'title' || value === 'play' ? value : null;
 }
 
 /** Largest seed the kit keeps: an unsigned 32 bit integer. */
@@ -118,9 +131,13 @@ export function installDevTools(context: DevToolsContext): DevTools {
   // ?seed=<n> makes the run repeatable (question order and narrator lines) for screenshots and tests.
   const seed = parseSeedParam(params.get('seed'));
 
+  // ?screen=title|play picks the first screen for screenshots and tests. A free camera defaults to play.
+  const startScreen = parseScreenParam(params.get('screen')) ?? (freeCamera ? 'play' : 'title');
+
   return {
     freeCamera,
     seed,
+    startScreen,
     endFrame(deltaSeconds: number): void {
       if (scrubHeld) timeOfDay.scrub((shiftHeld ? -1 : 1) * TIME_OF_DAY_SCRUB_RATE * deltaSeconds);
       debug.endFrame(deltaSeconds);

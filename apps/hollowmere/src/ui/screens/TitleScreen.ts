@@ -1,0 +1,43 @@
+import { createBrand, createPlankButton, createScreenRoot, focusFirst } from './screenDom';
+
+export interface TitleScreenOptions {
+  /** The pack title. Written with `textContent`, so pack text never runs as markup. */
+  readonly packTitle: string;
+  readonly onPlay: () => void;
+  readonly onSettings: () => void;
+}
+
+export interface TitleScreen {
+  readonly root: HTMLElement;
+  dispose(): void;
+}
+
+/** The text before the pack title (requirement 4.1). */
+export const TITLE_TAG_PREFIX = 'Tonight in Hollowmere: ';
+
+/**
+ * The title screen (requirement 4.1, docs/concept/title.jpg): the logo, a parchment tag with the pack title,
+ * and the "Play" and "Settings" plank buttons. The street scene shows behind it with the camera fly through.
+ */
+export function showTitleScreen(parent: HTMLElement, options: TitleScreenOptions): TitleScreen {
+  const root = createScreenRoot('hlk-screen-title');
+
+  const top = document.createElement('div');
+  top.className = 'hlk-title-top';
+  const tag = document.createElement('p');
+  tag.className = 'hlk-tag';
+  tag.textContent = TITLE_TAG_PREFIX + options.packTitle;
+  top.append(createBrand('h1'), tag);
+
+  const menu = document.createElement('nav');
+  menu.className = 'hlk-menu';
+  menu.setAttribute('aria-label', 'Main menu');
+  const play = createPlankButton('Play', options.onPlay);
+  play.classList.add('hlk-plank-big');
+  menu.append(play, createPlankButton('Settings', options.onSettings, false));
+
+  root.append(top, menu);
+  parent.appendChild(root);
+  focusFirst(root);
+  return { root, dispose: () => root.remove() };
+}

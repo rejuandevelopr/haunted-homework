@@ -39,7 +39,7 @@ export interface InputRouterHost {
   onCardDismiss(): void;
   /** Escape without lock, window blur, hidden tab or lost pointer lock, in play or on the card. */
   onPause(): void;
-  /** Escape on the pause screen. Until the pause menu exists (task 8) this is the way back. */
+  /** Escape on the pause screen: back into play without asking for the pointer lock (a key press cannot get it). */
   onResume(): void;
 }
 

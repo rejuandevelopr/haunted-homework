@@ -26,15 +26,44 @@ export interface WorldViews {
   update(simDt: number, elapsed: number): void;
 }
 
+/** The browser side of the game: the pointer lock, saved settings and where a run starts. Tests pass fakes. */
+export interface GamePlatform {
+  /** False when the browser has no pointer lock (keyboard aiming then covers it). */
+  lockSupported(): boolean;
+  /** Asks for the pointer lock from a click. Resolves true when it is locked, false when refused. Never rejects. */
+  requestLock(): Promise<boolean>;
+  /** Gives the mouse back to the menus. */
+  releaseLock(): void;
+  /** The settings changed: save them and apply the ones the views use (mouse sensitivity). */
+  applySettings(settings: Settings): void;
+  /** A run starts: the player stands at the start of Zone 1, looking down the street, and the sky is at night. */
+  placeAtStart(): void;
+}
+
+/** The title screen backdrop: a camera that flies through the street. */
+export interface TitleCamera {
+  /** `seconds` is the time since the title opened. */
+  update(seconds: number): void;
+}
+
 export interface GameContext {
   /** A pack that passed `validatePack`. */
   readonly pack: QuestionPack;
   readonly player: Pick<PlayerController, 'update'>;
   readonly renderer: Pick<Renderer, 'render'>;
   readonly world: WorldViews;
+  readonly titleCamera: TitleCamera;
+  readonly platform: GamePlatform;
+  /** A new run seed for every Play, restart and Play again. Production uses `randomSeed`. */
+  readonly newSeed: () => number;
   readonly settings: Settings;
   /** The dev tools, or null in production builds. */
   readonly dev: Pick<DevTools, 'freeCamera' | 'endFrame'> | null;
+}
+
+/** Screens that need the mouse cursor: the pointer lock is released when one opens. */
+function isMenuScreen(name: ScreenName): boolean {
+  return name === 'title' || name === 'settings' || name === 'paused' || name === 'confirmRestart' || name === 'results';
 }
 
 export class Game {
@@ -46,10 +75,17 @@ export class Game {
   private readonly player: GameContext['player'];
   private readonly renderer: GameContext['renderer'];
   private readonly world: WorldViews;
-  private readonly settings: Settings;
+  private readonly titleCamera: TitleCamera;
+  private readonly platform: GamePlatform;
+  private readonly newSeed: () => number;
+  private settings: Settings;
   private readonly dev: GameContext['dev'];
 
+  /** Called after every screen change, with the new and the old state. Menus and the HUD follow it. */
+  onScreenChange: ((state: ScreenState, previous: ScreenState) => void) | null = null;
+
   private screenState: ScreenState = INITIAL_SCREEN;
+  private titleClock = 0;
   private runProgress: RunProgress = startRunProgress();
   private readonly candle = createCandle();
   private cardLock = cardLockRules.createCardLock();
@@ -62,6 +98,9 @@ export class Game {
     this.player = context.player;
     this.renderer = context.renderer;
     this.world = context.world;
+    this.titleCamera = context.titleCamera;
+    this.platform = context.platform;
+    this.newSeed = context.newSeed;
     this.settings = context.settings;
     this.dev = context.dev;
 
@@ -87,15 +126,79 @@ export class Game {
     return this.runProgress;
   }
 
-  /**
-   * Opens the game: the pack is ready, and play starts at once. Task 8 puts the title screen between
-   * `packReady` and `play`.
-   * @param seed From `randomSeed`, or the dev `?seed=` override.
-   */
-  start(seed: number): void {
+  get currentSettings(): Settings {
+    return this.settings;
+  }
+
+  /** Opens the game: the pack is ready and the title screen shows. */
+  start(): void {
+    this.titleClock = 0;
     this.dispatch({ type: 'packReady' });
+  }
+
+  /** The "Play" button (requirement 4.3): a new run in Zone 1, and the pointer lock if the browser gives it. */
+  play(): void {
+    if (this.screenState.name !== 'title') return;
     this.dispatch({ type: 'play', onboarding: false });
-    this.startRun(seed);
+    this.beginRun();
+  }
+
+  /**
+   * The "Resume" button (requirement 4.4). Asks for the pointer lock; the lock arriving resumes play
+   * (`onLockChange`). Resolves false when the browser refuses the lock: the pause menu then stays and
+   * tells the player to click again. Without pointer lock support it resumes at once, for keyboard play.
+   */
+  async resume(): Promise<boolean> {
+    if (this.screenState.name !== 'paused') return true;
+    if (!this.platform.lockSupported()) {
+      this.onResume();
+      return true;
+    }
+    return this.platform.requestLock();
+  }
+
+  openSettings(): void {
+    this.dispatch({ type: 'openSettings' });
+  }
+
+  closeSettings(): void {
+    this.dispatch({ type: 'closeSettings' });
+  }
+
+  /** "Restart level" in the pause menu: asks for confirmation first (requirement 4.5). */
+  requestRestart(): void {
+    this.dispatch({ type: 'restartLevel' });
+  }
+
+  /** "Keep playing" in the confirmation: back to the pause menu. */
+  cancelRestart(): void {
+    this.dispatch({ type: 'cancelRestart' });
+  }
+
+  /** "Restart" in the confirmation (requirement 4.6): a new session with a new seed, Zone 1, a full candle. */
+  confirmRestart(): void {
+    if (this.screenState.name !== 'confirmRestart') return;
+    this.dispatch({ type: 'confirmRestart' });
+    this.beginRun();
+  }
+
+  /** "Quit to title" in the pause menu. */
+  quitToTitle(): void {
+    if (this.screenState.name !== 'paused') return;
+    this.titleClock = 0;
+    this.dispatch({ type: 'quitToTitle' });
+  }
+
+  /** A settings change: kept for the frame loop, then saved and applied by the platform (requirement 4.7). */
+  changeSettings(next: Settings): void {
+    this.settings = next;
+    this.platform.applySettings(next);
+  }
+
+  /** A new seed, a fresh run, the player at the start, and the pointer lock (called from a click). */
+  private beginRun(): void {
+    this.startRun(this.newSeed());
+    void this.platform.requestLock();
   }
 
   /**
@@ -103,6 +206,7 @@ export class Game {
    * candle, and nothing left over from an earlier run. Used by Play, a confirmed restart and Play again.
    */
   startRun(seed: number): void {
+    this.platform.placeAtStart();
     this.host.start(this.pack, seed, ZONES[0].types);
     this.runProgress = startRunProgress();
     resetForZone(this.candle);
@@ -124,8 +228,12 @@ export class Game {
     blasterRules.step(this.blaster, realDt);
     // 3. scale: everything below that moves in the world runs on simulation time.
     const simDt = realDt * simScale(this.screenState.name, this.settings);
-    // 4. player.
+    // 4. player. On the title screen (and settings opened from it) the camera flies through the street instead.
     if (simDt > 0 && !this.dev?.freeCamera) this.player.update(simDt);
+    if (this.screenState.name === 'title' || (this.screenState.name === 'settings' && this.screenState.returnTo === 'title')) {
+      this.titleClock += realDt;
+      if (!this.dev?.freeCamera) this.titleCamera.update(this.titleClock);
+    }
     // 5. targets: wisps, puzzle objects, skeletons and the boss write their spheres into the target set (tasks 10, 11).
     // 6. enemies: enemy director, skeleton brains (task 18).
     // 7. boss: seed volleys (task 26).
@@ -144,12 +252,17 @@ export class Game {
   onLockChange(locked: boolean): void {
     this.pointerLocked = locked;
     this.router.lockChanged(locked);
-    // Until the pause menu exists (task 8), locking the pointer again is the way back into play.
+    // The pointer lock coming back while the pause menu shows is the way back into play (the Resume button asks for it).
     if (locked && this.screenState.name === 'paused') this.onResume();
   }
 
   private dispatch(event: ScreenEvent): void {
-    this.screenState = reduce(this.screenState, event);
+    const previous = this.screenState;
+    const next = reduce(previous, event);
+    if (next === previous) return;
+    this.screenState = next;
+    if (isMenuScreen(next.name)) this.platform.releaseLock();
+    this.onScreenChange?.(next, previous);
   }
 
   private onFire(): void {

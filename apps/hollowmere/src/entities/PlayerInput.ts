@@ -11,6 +11,9 @@ export interface PlayerInputOptions {
 /** Some browsers report a huge one frame jump when the lock starts. Larger moves are ignored. */
 const MAX_LOOK_JUMP = 300;
 
+/** How long an older browser, which gives no promise, may take to lock or fail. */
+const LOCK_WAIT_MS = 500;
+
 const MOVE_CODES: ReadonlySet<string> = new Set(Object.values(MOVE_KEYS));
 
 /**
@@ -42,8 +45,51 @@ export class PlayerInput {
     return this.locked;
   }
 
+  /** False when the browser has no pointer lock. Aiming then uses the arrow keys and digit keys. */
+  get lockSupported(): boolean {
+    return typeof this.element.requestPointerLock === 'function';
+  }
+
   setSensitivity(radiansPerPixel: number): void {
     this.sensitivity = radiansPerPixel;
+  }
+
+  /**
+   * Asks for the pointer lock. Call it from a click or key handler: browsers refuse it otherwise.
+   * Resolves true when the pointer is locked, and false when the browser refuses (a re-lock right after Esc,
+   * the user cancels, a frame policy) or has no pointer lock. Never rejects.
+   */
+  requestLock(): Promise<boolean> {
+    if (this.locked) return Promise.resolve(true);
+    if (!this.lockSupported) return Promise.resolve(false);
+    try {
+      const request: unknown = this.element.requestPointerLock();
+      if (request instanceof Promise) {
+        return request.then(
+          () => document.pointerLockElement === this.element,
+          () => false,
+        );
+      }
+    } catch {
+      return Promise.resolve(false);
+    }
+    // Older browsers return nothing: wait for the lock change or the error event, for at most half a second.
+    return new Promise<boolean>((resolve) => {
+      const done = (): void => {
+        window.clearTimeout(timer);
+        document.removeEventListener('pointerlockchange', done);
+        document.removeEventListener('pointerlockerror', done);
+        resolve(document.pointerLockElement === this.element);
+      };
+      const timer = window.setTimeout(done, LOCK_WAIT_MS);
+      document.addEventListener('pointerlockchange', done);
+      document.addEventListener('pointerlockerror', done);
+    });
+  }
+
+  /** Gives the mouse back (menus need a cursor). Does nothing when the pointer is not locked. */
+  releaseLock(): void {
+    if (document.pointerLockElement === this.element) document.exitPointerLock();
   }
 
   dispose(): void {

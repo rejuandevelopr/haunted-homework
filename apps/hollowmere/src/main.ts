@@ -4,6 +4,8 @@ import { AssetLoader } from './core/AssetLoader';
 import { EnemyPreview } from './entities/EnemyPreview';
 import { PlayerController } from './entities/PlayerController';
 import { PlayerInput } from './entities/PlayerInput';
+import { LOOK_SENSITIVITY } from './entities/playerMath';
+import { TitleFlyThrough } from './entities/TitleFlyThrough';
 import { Game } from './game/Game';
 import { randomSeed } from './game/SessionHost';
 import { buildColliders } from './level/colliders';
@@ -27,8 +29,9 @@ import { Sky } from './render/Sky';
 import { NIGHT, TimeOfDay } from './render/timeOfDay';
 import { FOG_GLOW_UNIFORMS, HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
 import type { DevTools } from './debug/devTools';
-import { createSafeStorage, loadSettings } from './rules/storage';
+import { createSafeStorage, loadSettings, saveSettings } from './rules/storage';
 import { Hud } from './ui/Hud';
+import { Menus } from './ui/screens/Menus';
 
 /**
  * Builds the town and starts the game. `boot.ts` calls this once the pack passed `validatePack`.
@@ -128,7 +131,37 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     dev = installDevTools({ renderer, hud, player, camera, timeOfDay });
   }
 
-  const game = new Game({
+  const storage = createSafeStorage();
+  const settings = loadSettings(storage);
+
+  // The pointer lock hint shows in play while the mouse is not locked: the lock was refused, or the player
+  // resumed with the keyboard (requirement 4.3). Keyboard play works either way.
+  let game: Game | null = null;
+  let lockPending = false;
+  const syncLockHint = (): void => {
+    const playing = game?.screen === 'playing' || game?.screen === 'explanation';
+    lockHint?.toggleAttribute('hidden', !playing || input.isLocked || lockPending || dev?.freeCamera === true);
+  };
+
+  const input = new PlayerInput(player, renderer.canvas, {
+    sensitivity: LOOK_SENSITIVITY * settings.sensitivity,
+    onLockChange: (locked) => {
+      game?.onLockChange(locked);
+      syncLockHint();
+    },
+  });
+
+  // A run starts at the gate end of the street, at night. Every Play, restart and Play again gets a new
+  // seed. In dev builds `?seed=<n>` fixes the seed of the first run only, so a restart is still new.
+  let devSeed = dev?.seed ?? null;
+  const newSeed = (): number => {
+    if (devSeed === null) return randomSeed();
+    const seed = devSeed;
+    devSeed = null;
+    return seed;
+  };
+
+  game = new Game({
     pack,
     player,
     renderer,
@@ -140,17 +173,45 @@ export async function startGame(pack: QuestionPack): Promise<void> {
         lanternLights.update(camera.position);
       },
     },
-    settings: loadSettings(createSafeStorage()),
+    titleCamera: new TitleFlyThrough(camera),
+    platform: {
+      lockSupported: () => input.lockSupported,
+      requestLock: () => {
+        lockPending = true;
+        syncLockHint();
+        return input.requestLock().finally(() => {
+          lockPending = false;
+          syncLockHint();
+        });
+      },
+      releaseLock: () => input.releaseLock(),
+      applySettings: (next) => {
+        saveSettings(storage, next);
+        input.setSensitivity(LOOK_SENSITIVITY * next.sensitivity);
+      },
+      placeAtStart: () => {
+        player.teleport(SPAWN[0], SPAWN[2], 0, 0);
+        timeOfDay.set(NIGHT);
+      },
+    },
+    newSeed,
+    settings,
     dev,
   });
   game.router.attach(window, document);
 
-  new PlayerInput(player, renderer.canvas, {
-    onLockChange: (locked) => {
-      lockHint?.toggleAttribute('hidden', locked);
-      game.onLockChange(locked);
-    },
+  // Menus follow the screen state. The street shows behind the title, so the HUD is hidden there.
+  const menus = new Menus({
+    parent: document.body,
+    packTitle: pack.title,
+    actions: game,
+    settings: () => game?.currentSettings ?? settings,
   });
+  game.onScreenChange = (state) => {
+    menus.show(state);
+    hud.setVisible(!(state.name === 'title' || (state.name === 'settings' && state.returnTo === 'title')));
+    syncLockHint();
+  };
 
   const resize = (): void => {
     renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio);
@@ -159,12 +220,14 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   window.addEventListener('resize', resize);
   resize();
 
-  // A random seed for each run. In dev builds `?seed=<n>` makes it repeatable.
-  game.start(dev?.seed ?? randomSeed());
+  // The title screen opens first. In dev builds `?screen=play` skips it.
+  game.start();
+  if (dev?.startScreen === 'play') game.play();
 
+  const loop = game;
   const timer = new Timer();
   renderer.webgl.setAnimationLoop((time: number) => {
     timer.update(time);
-    game.frame(timer.getDelta());
+    loop.frame(timer.getDelta());
   });
 }

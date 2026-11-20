@@ -12,6 +12,8 @@
   --s-font-text: 'Special Elite', 'Courier New', monospace;
   --s-font-num: 'Barlow Condensed', 'Arial Narrow', 'Impact', sans-serif;
   --s-font-title: 'Creepster', 'Special Elite', 'Courier New', cursive;
+  /* Focus outline: candle on the dark street, ink on parchment (set again on .hlk-panel). */
+  --s-focus: var(--hlk-candle);
 
   position: fixed;
   inset: 0;
@@ -58,6 +60,7 @@
 /* ---------- Parchment panel ---------- */
 
 .hlk-panel {
+  --s-focus: var(--hlk-ink);
   width: min(calc(var(--s-unit) * 52), 100%);
   display: flex;
   flex-direction: column;
@@ -170,7 +173,7 @@
 }
 
 .hlk-plank:focus-visible {
-  outline: calc(var(--s-unit) * 0.35) solid var(--hlk-candle);
+  outline: calc(var(--s-unit) * 0.35) solid var(--s-focus);
   outline-offset: calc(var(--s-unit) * 0.35);
 }
 
@@ -236,6 +239,164 @@
     opacity: 1;
     transform: scale(1);
   }
+}
+
+/* ---------- Title screen: the street shows behind (docs/concept/title.jpg) ---------- */
+
+.hlk-screen-title,
+.hlk-screen-title-settings,
+.hlk-screen-overlay {
+  /* The 3D street shows through. A dark veil keeps the text readable. */
+  background: color-mix(in srgb, var(--hlk-ink-night) 62%, transparent);
+}
+
+.hlk-screen-title {
+  justify-content: space-between;
+  padding-top: 7vh;
+  padding-bottom: 9vh;
+  /* Dark at the top behind the logo and at the bottom behind the planks, clear in the middle on the moon. */
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--hlk-ink-night) 62%, transparent) 0%,
+      transparent 36%,
+      transparent 58%,
+      color-mix(in srgb, var(--hlk-ink-night) 58%, transparent) 100%
+    );
+}
+
+.hlk-title-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--s-unit) * 1.4);
+  max-width: 100%;
+}
+
+.hlk-screen-title .hlk-brand {
+  font-size: min(calc(var(--s-unit) * 9.5), 8.2vw);
+}
+
+/* Parchment tag under the logo, slightly tilted like a nailed up label. */
+.hlk-tag {
+  margin: 0;
+  max-width: min(100%, calc(var(--s-unit) * 60));
+  padding: calc(var(--s-unit) * 0.7) calc(var(--s-unit) * 2.4);
+  background: var(--hlk-bone);
+  color: var(--hlk-ink);
+  border: var(--s-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.3);
+  box-shadow: 0 calc(var(--s-unit) * 0.4) 0 var(--hlk-ink);
+  font-family: var(--s-font-text);
+  font-size: calc(var(--s-unit) * 2.2);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transform: rotate(-1deg);
+}
+
+/* ---------- Menu: a column of plank buttons ---------- */
+
+.hlk-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(var(--s-unit) * 1.2);
+  width: min(100%, calc(var(--s-unit) * 24));
+}
+
+.hlk-menu .hlk-plank {
+  width: 100%;
+}
+
+.hlk-plank-big {
+  font-size: calc(var(--s-unit) * 3.4);
+  padding-top: calc(var(--s-unit) * 1.2);
+  padding-bottom: calc(var(--s-unit) * 1.2);
+}
+
+.hlk-panel-text {
+  margin: 0;
+  font-family: var(--s-font-text);
+  font-size: calc(var(--s-unit) * 1.9);
+  line-height: 1.35;
+  text-align: center;
+  color: var(--hlk-ink);
+}
+
+.hlk-hint:empty {
+  display: none;
+}
+
+.hlk-hint {
+  margin: 0;
+  min-height: calc(var(--s-unit) * 1.6);
+  font-family: var(--s-font-text);
+  font-size: calc(var(--s-unit) * 1.5);
+  text-align: center;
+  color: var(--hlk-ink);
+}
+
+/* ---------- Settings: rows with a label and a control ---------- */
+
+.hlk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--s-unit) * 1.2);
+  width: 100%;
+}
+
+.hlk-row-label {
+  font-family: var(--s-font-text);
+  font-size: calc(var(--s-unit) * 1.9);
+  color: var(--hlk-ink);
+}
+
+.hlk-slider {
+  flex: 1 1 calc(var(--s-unit) * 14);
+  min-width: calc(var(--s-unit) * 10);
+  height: calc(var(--s-unit) * 2.4);
+  accent-color: var(--hlk-pumpkin);
+  cursor: pointer;
+}
+
+.hlk-slider-value {
+  min-width: calc(var(--s-unit) * 5);
+  font-family: var(--s-font-num);
+  font-weight: 800;
+  font-size: calc(var(--s-unit) * 2.4);
+  text-align: right;
+  color: var(--hlk-ink);
+}
+
+/* An on and off switch. The word On or Off is the cue, so color is never the only one. */
+.hlk-switch {
+  appearance: none;
+  min-width: calc(var(--s-unit) * 8);
+  padding: calc(var(--s-unit) * 0.5) calc(var(--s-unit) * 1.4);
+  background: var(--hlk-night-navy);
+  color: var(--hlk-bone);
+  border: var(--s-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 2);
+  font-family: var(--s-font-num);
+  font-weight: 800;
+  font-size: calc(var(--s-unit) * 2.2);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.hlk-switch[aria-checked='true'] {
+  background: var(--hlk-pumpkin);
+  color: var(--hlk-ink);
+}
+
+.hlk-switch:focus-visible,
+.hlk-slider:focus-visible {
+  outline: calc(var(--s-unit) * 0.35) solid var(--s-focus);
+  outline-offset: calc(var(--s-unit) * 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {

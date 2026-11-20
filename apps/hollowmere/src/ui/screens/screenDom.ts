@@ -19,12 +19,34 @@ export function createScreenRoot(...classNames: string[]): HTMLDivElement {
   return root;
 }
 
-/** The brand line in Creepster above a panel. Text is set with `textContent`. */
-export function createBrand(): HTMLParagraphElement {
-  const brand = document.createElement('p');
+/** The brand line in Creepster above a panel. Text is set with `textContent`. The title screen asks for an `h1`. */
+export function createBrand(tag: 'p' | 'h1' = 'p'): HTMLElement {
+  const brand = document.createElement(tag);
   brand.className = 'hlk-brand';
   brand.textContent = 'HAUNTED HOMEWORK';
   return brand;
+}
+
+/**
+ * A parchment panel with a title. The panel is labelled by its title, so a screen reader announces it when it opens.
+ * @param titleId A unique id for the title element.
+ */
+export function createPanel(titleId: string, titleText: string): { panel: HTMLElement; title: HTMLElement } {
+  const panel = document.createElement('section');
+  panel.className = 'hlk-panel';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-labelledby', titleId);
+  const title = document.createElement('h2');
+  title.id = titleId;
+  title.className = 'hlk-panel-title';
+  title.textContent = titleText;
+  panel.append(title);
+  return { panel, title };
+}
+
+/** Moves the keyboard focus to the first control (button or slider) of a screen that just opened (requirement 4.8). */
+export function focusFirst(root: HTMLElement): void {
+  root.querySelector<HTMLElement>('button, input')?.focus();
 }
 
 /** A real `<button>` styled as a wooden plank. The label is set with `textContent`. */
