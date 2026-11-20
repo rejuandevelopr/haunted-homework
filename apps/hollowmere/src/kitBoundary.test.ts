@@ -99,3 +99,86 @@ describe('kit boundary: no Playwright in src/', () => {
     expect(filesMatching(files, PLAYWRIGHT)).toEqual([]);
   });
 });
+
+describe('kit boundary: no path into kit/src (requirement 1.1)', () => {
+  // Any module name that has `kit/src` in it: '../../kit/src/engine/session', '@hlk/kit/src/index', 'kit/src/x'.
+  const KIT_SRC = moduleLoadPattern('[^\'"`]*kit/src[^\'"`]*');
+
+  it('matcher detects every way of loading a path into kit/src', () => {
+    const violations = [
+      `import { next } from '../../../kit/src/engine/session';`,
+      `import { next } from "@hlk/kit/src/engine/session";`,
+      `import type { SessionState } from '../../kit/src/index';`,
+      `export * from '../../kit/src';`,
+      `import '../kit/src/ui/tokens';`,
+      `const k = await import('../../kit/src/index');`,
+      `const k = require("../../kit/src/index");`,
+      `import {\n  next,\n} from\n  '../../kit/src/engine/session';`,
+    ];
+    for (const sample of violations) {
+      expect(KIT_SRC.test(sample), sample).toBe(true);
+    }
+  });
+
+  it('matcher ignores the package entry and other imports', () => {
+    const clean = [
+      `import { createSession } from '@hlk/kit';`,
+      `import type { QuestionPack } from "@hlk/kit";`,
+      `import x from './kitHelpers';`,
+      `expect(shouldScan('kit/src/ui/tokens.ts')).toBe(false);`,
+    ];
+    for (const sample of clean) {
+      expect(KIT_SRC.test(sample), sample).toBe(false);
+    }
+  });
+
+  it('no file in src/ imports from a path containing kit/src', () => {
+    expect(filesMatching(listSourceFiles(), KIT_SRC)).toEqual([]);
+  });
+});
+
+describe('kit boundary: the app never rewrites kit rules (requirement 1.7)', () => {
+  const KIT_NAMES = ['checkAnswer', 'pointsForAnswer', 'updateDifficulty', 'buildReport', 'healthLabel'] as const;
+
+  /** A declaration of the name: `function name`, `const|let|var name`, or `class name`. Imports and re-exports do not match. */
+  function declarationOf(name: string): RegExp {
+    return new RegExp(`\\b(?:function\\s*\\*?\\s+|const\\s+|let\\s+|var\\s+|class\\s+)${name}\\b`);
+  }
+
+  it('matcher detects declarations of a kit name', () => {
+    const violations = [
+      `function checkAnswer(q, r) { return true; }`,
+      `export function pointsForAnswer() {}`,
+      `export async function  updateDifficulty() {}`,
+      `const buildReport = () => null;`,
+      `export const healthLabel = (wax: number) => 'x';`,
+      `let healthLabel;`,
+      `var checkAnswer = 1;`,
+    ];
+    for (const sample of violations) {
+      const hit = KIT_NAMES.some((name) => declarationOf(name).test(sample));
+      expect(hit, sample).toBe(true);
+    }
+  });
+
+  it('matcher ignores imports, re-exports and calls', () => {
+    const clean = [
+      `import { checkAnswer, buildReport } from '@hlk/kit';`,
+      `export { healthLabel, MAX_WAX } from '@hlk/kit';`,
+      `export { healthLabel, MAX_WAX };`,
+      `const result = checkAnswer(question, response);`,
+      `const label = healthLabel(wax);`,
+      `function checkAnswerPreview() {}`,
+    ];
+    for (const sample of clean) {
+      const hit = KIT_NAMES.some((name) => declarationOf(name).test(sample));
+      expect(hit, sample).toBe(false);
+    }
+  });
+
+  for (const name of KIT_NAMES) {
+    it(`no file in src/ declares its own ${name}`, () => {
+      expect(filesMatching(listSourceFiles(), declarationOf(name))).toEqual([]);
+    });
+  }
+});
