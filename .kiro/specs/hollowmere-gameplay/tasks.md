@@ -32,33 +32,33 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
 
 ## MUST tier (by November 24, 2026)
 
-- [ ] 1. [MUST] Kit: type filter and repeat rounds in the session (Req 2.1 to 2.12, 2.18, 2.19)
-  - [ ] 1.1 Add `types` to `SessionOptions` and to the `answer` event, and `repeatRounds` to `SessionOptions` in `kit/src/engine/session.ts`
+- [-] 1. [MUST] Kit: type filter and repeat rounds in the session (Req 2.1 to 2.12, 2.18, 2.19)
+  - [x] 1.1 Add `types` to `SessionOptions` and to the `answer` event, and `repeatRounds` to `SessionOptions` in `kit/src/engine/session.ts`
     - Add `repeatRounds` and `round` to `SessionState` (`round` starts at 1)
     - Change `pickNext(state)` to `pickNext(state, types)` and `advance(state)` to `advance(state, types)` as in design section 1.2: comebacks first, then the new round refill, then the eligible pool without the last asked question at a round start, then the type filter that keeps `unasked` order, then the unchanged difficulty rule
     - Write no new branch when `types` is undefined or empty and `repeatRounds` is off, so every existing kit test passes without edits
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11, 2.12, 2.19_
-  - [ ] 1.2 Unit tests in `kit/test/session.filter.test.ts` and `kit/test/session.rounds.test.ts`
+  - [x] 1.2 Unit tests in `kit/test/session.filter.test.ts` and `kit/test/session.rounds.test.ts`
     - First pick with a filter, fallback when no wanted type is left, comeback served over the filter, round start keeps score, streak, difficulty, comebacks and log, one question pack, `repeatRounds` off still finishes
     - _Requirements: 2.4, 2.5, 2.6, 2.9, 2.10, 2.11, 2.12, 2.18_
-  - [ ] 1.3 Add an `arbPack` generator mixing all four question types to `kit/test/helpers/sessionHelpers.ts`
+  - [x] 1.3 Add an `arbPack` generator mixing all four question types to `kit/test/helpers/sessionHelpers.ts`
     - _Requirements: 2.18_
-  - [ ] 1.4 Property test: type filter prefers wanted types and falls back only when needed
+  - [x] 1.4 Property test: type filter prefers wanted types and falls back only when needed
     - **Property 1: Type filter prefers wanted types and falls back only when needed**
     - **Validates: Requirements 2.1, 2.4, 2.5**
-  - [ ] 1.5 Property test: a filter of all four types changes nothing (model test against no filter)
+  - [x] 1.5 Property test: a filter of all four types changes nothing (model test against no filter)
     - **Property 2: A filter of all four types changes nothing**
     - **Validates: Requirements 2.2, 2.3, 2.12**
-  - [ ] 1.6 Property test: comebacks come back exactly once, before new questions
+  - [x] 1.6 Property test: comebacks come back exactly once, before new questions
     - **Property 3: Comebacks come back exactly once, before new questions**
     - **Validates: Requirements 2.6, 2.18**
-  - [ ] 1.7 Property test: adaptive difficulty is unchanged by filters
+  - [x] 1.7 Property test: adaptive difficulty is unchanged by filters
     - **Property 4: Adaptive difficulty is unchanged by filters**
     - **Validates: Requirements 2.7**
-  - [ ] 1.8 Property test: repeat rounds keep the session going without repeats
+  - [x] 1.8 Property test: repeat rounds keep the session going without repeats
     - **Property 5: Repeat rounds keep the session going without repeats**
     - **Validates: Requirements 2.9, 2.10, 2.11, 2.18**
-  - [ ] 1.9 End of task: kit tests, kit typecheck, app tests, app typecheck, commit "1: kit type filter and repeat rounds"
+  - [x] 1.9 End of task: kit tests, kit typecheck, app tests, app typecheck, commit "1: kit type filter and repeat rounds"
 
 - [ ] 2. [MUST] Kit: streak reset event, candle out lines, narrator wording and README (Req 2.13 to 2.17, 2.18)
   - [ ] 2.1 Add `{ type: 'resetStreak' }` to `SessionEvent` and its case in `next` (design section 1.2); it writes no log entry

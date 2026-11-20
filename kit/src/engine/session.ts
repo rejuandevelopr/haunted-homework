@@ -14,8 +14,13 @@
  * - Points come from `scoring.ts`.
  * - Every answer is appended to `state.log`. The learning report is built from that log.
  *
+ * - A caller may pass a type filter (`types`) when the session starts and with each
+ *   answer. New questions of a wanted type are preferred. When none is left, any type is used.
+ *   Comebacks are never filtered.
+ *
  * The session ends when every question was asked and every comeback is done, or
- * when `maxQuestions` answers were given.
+ * when `maxQuestions` answers were given. With `repeatRounds` it never ends on its own:
+ * a new round makes every question unasked again.
  */
 import type { QuestionPack, Question, QuestionType } from '../schema/pack';
 import { checkAnswer } from './checkAnswer';
@@ -46,6 +51,16 @@ export interface SessionOptions {
    * Default {@link DEFAULT_COMEBACK_GAP}. When no new questions are left, comebacks are asked at once.
    */
   readonly comebackGap?: number;
+  /**
+   * Question types to prefer for the first question. Undefined or empty means no preference.
+   * When no unasked question of these types is left, any type is used.
+   */
+  readonly types?: readonly QuestionType[];
+  /**
+   * When `true`, the session starts a new round (every question unasked again) instead of
+   * finishing. Default `false`.
+   */
+  readonly repeatRounds?: boolean;
 }
 
 /** The question the player is answering now. */
@@ -122,6 +137,10 @@ export interface SessionState {
   readonly maxQuestions: number | null;
   /** Questions asked between a wrong answer and its comeback. */
   readonly comebackGap: number;
+  /** Copy of `options.repeatRounds` (`false` when not given). */
+  readonly repeatRounds: boolean;
+  /** 1 for the first round, plus 1 each time a new round starts. */
+  readonly round: number;
   /** State of the seeded random generator. */
   readonly rngState: number;
   /** Every answer so far, oldest first. */
@@ -129,13 +148,19 @@ export interface SessionState {
 }
 
 /** Something that happened in the game. */
-export type SessionEvent = { readonly type: 'answer'; readonly response: AnswerResponse };
+export type SessionEvent = {
+  readonly type: 'answer';
+  readonly response: AnswerResponse;
+  /** Types to prefer for the question picked after this answer. Same rules as `SessionOptions.types`. */
+  readonly types?: readonly QuestionType[];
+};
 
 interface Pick {
   readonly current: CurrentQuestion;
   readonly unasked: readonly number[];
   readonly comebacks: readonly PendingComeback[];
   readonly rngState: number;
+  readonly round: number;
 }
 
 function questionAt(pack: QuestionPack, index: number): Question {
@@ -145,9 +170,10 @@ function questionAt(pack: QuestionPack, index: number): Question {
 }
 
 /** Choose the next question, or `null` when the session is over. */
-function pickNext(state: SessionState): Pick | null {
+function pickNext(state: SessionState, types: readonly QuestionType[] | undefined): Pick | null {
   if (state.maxQuestions !== null && state.answered >= state.maxQuestions) return null;
 
+  // 1. Comebacks first, whatever the type filter.
   const due = state.comebacks.find((c) => c.dueAt <= state.answered);
   const forced = state.unasked.length === 0 ? state.comebacks[0] : undefined;
   const comeback = due ?? forced;
@@ -161,16 +187,35 @@ function pickNext(state: SessionState): Pick | null {
       unasked: state.unasked,
       comebacks: state.comebacks.filter((c) => c !== comeback),
       rngState: state.rngState,
+      round: state.round,
     };
   }
 
-  if (state.unasked.length === 0) return null;
+  // 2. New round: everything was asked and no comeback is pending.
+  let unasked = state.unasked;
+  let round = state.round;
+  let exclude = -1;
+  if (unasked.length === 0) {
+    if (!state.repeatRounds) return null;
+    unasked = state.pack.questions.map((_, index) => index);
+    round += 1;
+    // The question just asked stays unasked, but is not picked first (only with 2 or more questions).
+    if (unasked.length > 1 && state.current !== null) exclude = state.current.questionIndex;
+  }
 
-  // Closest difficulty to the target wins. Ties are broken with the seeded generator.
+  // 3. Eligible pool, then 4. the type filter with a fallback to the whole pool.
+  const eligible = exclude < 0 ? unasked : unasked.filter((index) => index !== exclude);
+  const wanted =
+    types !== undefined && types.length > 0
+      ? eligible.filter((index) => types.includes(questionAt(state.pack, index).type))
+      : eligible;
+  const pool = wanted.length > 0 ? wanted : eligible;
+
+  // 5. Closest difficulty to the target wins. Ties are broken with the seeded generator.
   const target = state.difficulty.level;
   let bestDistance = Infinity;
   let candidates: number[] = [];
-  for (const index of state.unasked) {
+  for (const index of pool) {
     const distance = Math.abs(questionAt(state.pack, index).difficulty - target);
     if (distance < bestDistance) {
       bestDistance = distance;
@@ -184,15 +229,16 @@ function pickNext(state: SessionState): Pick | null {
   if (chosen === undefined) throw new RangeError('No candidate question');
   return {
     current: { question: questionAt(state.pack, chosen), questionIndex: chosen, comeback: false },
-    unasked: state.unasked.filter((index) => index !== chosen),
+    unasked: unasked.filter((index) => index !== chosen),
     comebacks: state.comebacks,
     rngState: draw.state,
+    round,
   };
 }
 
 /** Move to the next question, or finish the session. */
-function advance(state: SessionState): SessionState {
-  const pick = pickNext(state);
+function advance(state: SessionState, types: readonly QuestionType[] | undefined): SessionState {
+  const pick = pickNext(state, types);
   if (pick === null) return { ...state, status: 'finished', current: null };
   return {
     ...state,
@@ -201,6 +247,7 @@ function advance(state: SessionState): SessionState {
     unasked: pick.unasked,
     comebacks: pick.comebacks,
     rngState: pick.rngState,
+    round: pick.round,
   };
 }
 
@@ -208,7 +255,7 @@ function advance(state: SessionState): SessionState {
  * Start a session and pick the first question.
  *
  * @param pack A pack that passed `validatePack`.
- * @param options Seed and optional settings, see {@link SessionOptions}.
+ * @param options Seed and optional settings, see {@link SessionOptions}. `options.types` filters the first question.
  * @returns The first state. `state.current` holds the first question.
  * @throws {RangeError} When `maxQuestions` is not a positive whole number or `comebackGap` is not a whole number of 0 or more.
  */
@@ -234,13 +281,20 @@ export function createSession(pack: QuestionPack, options: SessionOptions): Sess
     comebacks: [],
     maxQuestions,
     comebackGap,
+    repeatRounds: options.repeatRounds ?? false,
+    round: 1,
     rngState: nextRandom(seedToState(options.seed)).state,
     log: [],
   };
-  return advance(initial);
+  return advance(initial, options.types);
 }
 
-function applyAnswer(state: SessionState, current: CurrentQuestion, response: AnswerResponse): SessionState {
+function applyAnswer(
+  state: SessionState,
+  current: CurrentQuestion,
+  response: AnswerResponse,
+  types: readonly QuestionType[] | undefined,
+): SessionState {
   const { question, questionIndex, comeback } = current;
   const result = checkAnswer(question, response);
   const streak = result.correct ? state.streak + 1 : 0;
@@ -267,16 +321,19 @@ function applyAnswer(state: SessionState, current: CurrentQuestion, response: An
     streakAfter: streak,
     difficultyAfter: difficulty.level,
   };
-  return advance({
-    ...state,
-    difficulty,
-    score,
-    streak,
-    longestStreak: Math.max(state.longestStreak, streak),
-    answered,
-    comebacks,
-    log: [...state.log, entry],
-  });
+  return advance(
+    {
+      ...state,
+      difficulty,
+      score,
+      streak,
+      longestStreak: Math.max(state.longestStreak, streak),
+      answered,
+      comebacks,
+      log: [...state.log, entry],
+    },
+    types,
+  );
 }
 
 /**
@@ -294,6 +351,6 @@ export function next(state: SessionState, event: SessionEvent): SessionState {
   if (state.status === 'finished' || state.current === null) return state;
   switch (event.type) {
     case 'answer':
-      return applyAnswer(state, state.current, event.response);
+      return applyAnswer(state, state.current, event.response, event.types);
   }
 }
