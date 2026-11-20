@@ -21,9 +21,9 @@ import { createKeyLight } from './render/lighting';
 import { paletteColor } from './render/palette';
 import { Renderer } from './render/Renderer';
 import { Sky } from './render/Sky';
-import { NIGHT, TIME_OF_DAY_SCRUB_RATE, TimeOfDay } from './render/timeOfDay';
+import { NIGHT, TimeOfDay } from './render/timeOfDay';
 import { FOG_GLOW_UNIFORMS, HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
-import { Debug } from './ui/Debug';
+import type { DevTools } from './debug/devTools';
 import { Hud } from './ui/Hud';
 
 const container = document.getElementById('app');
@@ -41,28 +41,12 @@ const camera = new PerspectiveCamera(70, window.innerWidth / window.innerHeight,
 camera.position.set(...SPAWN);
 camera.rotation.set(0, 0, 0, 'YXZ');
 
-// Dev only: ?cam=x,y,z,yawDeg,pitchDeg places the camera (for look review screenshots).
-// The camera then stays where it is: no player controller, so it can float anywhere.
-let freeCamera = false;
-if (import.meta.env.DEV) {
-  const cam = new URLSearchParams(window.location.search).get('cam')?.split(',').map(Number);
-  if (cam && cam.length === 5 && cam.every(Number.isFinite)) {
-    const [x, y, z, yaw, pitch] = cam as [number, number, number, number, number];
-    camera.position.set(x, y, z);
-    camera.rotation.set((pitch * Math.PI) / 180, (yaw * Math.PI) / 180, 0, 'YXZ');
-    freeCamera = true;
-  }
-}
-
 // Glowing particles, drawn after the normal pass so they never get ink lines.
 const overlay = new Scene();
 const renderer = new Renderer(container, scene, camera, { overlay });
 
 // Static HUD mockup over the canvas. One root element, so screenshot mode can hide it.
 const hud = new Hud();
-
-// F3 shows fps and draw calls; P hides the HUD and downloads a PNG (P again shows the HUD).
-const debug = new Debug(renderer, hud);
 
 // Fog, ambient and the key light (moon at night, sun at sunrise). Their colors,
 // strengths and the key light direction all come from the time of day.
@@ -91,16 +75,14 @@ scene.add(skeleton);
 // WASD and mouse look (click the canvas to lock the pointer).
 const colliders = buildColliders(layout);
 const lockHint = document.getElementById('lock-hint');
-const player = freeCamera
-  ? null
-  : new PlayerController(camera, { bvh: colliders.bvh, bounds: STREET_WALK_BOUNDS, groundHeight: walkHeight });
-if (player) {
-  new PlayerInput(player, renderer.canvas, {
-    onLockChange: (locked) => lockHint?.toggleAttribute('hidden', locked),
-  });
-} else {
-  lockHint?.setAttribute('hidden', '');
-}
+const player = new PlayerController(camera, {
+  bvh: colliders.bvh,
+  bounds: STREET_WALK_BOUNDS,
+  groundHeight: walkHeight,
+});
+new PlayerInput(player, renderer.canvas, {
+  onLockChange: (locked) => lockHint?.toggleAttribute('hidden', locked),
+});
 
 // Warm light pools: point lights only at the lanterns nearest the camera; the rest
 // glow through their emissive glass and bloom.
@@ -131,22 +113,12 @@ const timeOfDay = new TimeOfDay(
   NIGHT,
 );
 
-// Debug: hold T to scrub time of day toward sunrise, Shift+T back toward night.
-let scrubHeld = false;
-let shiftHeld = false;
+// Dev only: F3 overlay, P screenshot mode, T time of day scrub, ?cam=, ?perf=1 and
+// window.__player. Vite drops this branch and the chunk from production builds.
+let dev: DevTools | null = null;
 if (import.meta.env.DEV) {
-  window.addEventListener('keydown', (event) => {
-    if (event.code === 'KeyT') scrubHeld = true;
-    shiftHeld = event.shiftKey;
-  });
-  window.addEventListener('keyup', (event) => {
-    if (event.code === 'KeyT') scrubHeld = false;
-    shiftHeld = event.shiftKey;
-  });
-  window.addEventListener('blur', () => {
-    scrubHeld = false;
-    shiftHeld = false;
-  });
+  const { installDevTools } = await import('./debug/devTools');
+  dev = installDevTools({ renderer, hud, player, camera, timeOfDay });
 }
 
 const resize = (): void => {
@@ -160,12 +132,11 @@ const timer = new Timer();
 renderer.webgl.setAnimationLoop((time: number) => {
   timer.update(time);
   const delta = timer.getDelta();
-  player?.update(delta);
+  if (!dev?.freeCamera) player.update(delta);
   skeleton.update(delta);
   sky.update(timer.getElapsed());
   embers.update(timer.getElapsed());
   lanternLights.update(camera.position);
-  if (scrubHeld) timeOfDay.scrub((shiftHeld ? -1 : 1) * TIME_OF_DAY_SCRUB_RATE * delta);
   renderer.render(delta);
-  debug.endFrame(delta);
+  dev?.endFrame(delta);
 });

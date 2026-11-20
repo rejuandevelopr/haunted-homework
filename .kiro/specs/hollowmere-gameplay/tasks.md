@@ -32,7 +32,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
 
 ## MUST tier (by November 24, 2026)
 
-- [-] 1. [MUST] Kit: type filter and repeat rounds in the session (Req 2.1 to 2.12, 2.18, 2.19)
+- [x] 1. [MUST] Kit: type filter and repeat rounds in the session (Req 2.1 to 2.12, 2.18, 2.19)
   - [x] 1.1 Add `types` to `SessionOptions` and to the `answer` event, and `repeatRounds` to `SessionOptions` in `kit/src/engine/session.ts`
     - Add `repeatRounds` and `round` to `SessionState` (`round` starts at 1)
     - Change `pickNext(state)` to `pickNext(state, types)` and `advance(state)` to `advance(state, types)` as in design section 1.2: comebacks first, then the new round refill, then the eligible pool without the last asked question at a round start, then the type filter that keeps `unasked` order, then the unchanged difficulty rule
@@ -60,39 +60,42 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - **Validates: Requirements 2.9, 2.10, 2.11, 2.18**
   - [x] 1.9 End of task: kit tests, kit typecheck, app tests, app typecheck, commit "1: kit type filter and repeat rounds"
 
-- [ ] 2. [MUST] Kit: streak reset event, candle out lines, narrator wording and README (Req 2.13 to 2.17, 2.18)
-  - [ ] 2.1 Add `{ type: 'resetStreak' }` to `SessionEvent` and its case in `next` (design section 1.2); it writes no log entry
+- [x] 2. [MUST] Kit: streak reset event, candle out lines, narrator wording and README (Req 2.13 to 2.17, 2.18)
+  - [x] 2.1 Add `{ type: 'resetStreak' }` to `SessionEvent` and its case in `next` (design section 1.2); it writes no log entry
     - _Requirements: 2.13, 2.14_
-  - [ ] 2.2 Add the `candleOut` category to `NARRATOR_CATEGORIES` (last) and its 6 lines to `NARRATOR_LINES` in `kit/src/ui/narrator.ts`
+  - [x] 2.2 Add the `candleOut` category to `NARRATOR_CATEGORIES` (last) and its 6 lines to `NARRATOR_LINES` in `kit/src/ui/narrator.ts`
     - Replace the street lamp line in `correct` and the two "step" lines in `boss` with the texts in design section 1.5, keeping each set's length
     - _Requirements: 2.15, 2.16_
-  - [ ] 2.3 Update the `NARRATOR_CATEGORIES` assertion in `kit/test/ui.test.ts` from six to seven names, and add tests: `candleOut` has at least 6 lines, passes `findUnsafeWords` and contains none of `die`, `dead`, `death`, `game over`, `fail`, `lose`, `lost`, `kill`; no `correct` line mentions a street lamp; no `boss` line mentions a step
+  - [x] 2.3 Update the `NARRATOR_CATEGORIES` assertion in `kit/test/ui.test.ts` from six to seven names, and add tests: `candleOut` has at least 6 lines, passes `findUnsafeWords` and contains none of `die`, `dead`, `death`, `game over`, `fail`, `lose`, `lost`, `kill`; no `correct` line mentions a street lamp; no `boss` line mentions a step
     - _Requirements: 2.15, 2.16, 2.18_
-  - [ ] 2.4 Unit tests for `resetStreak` on an active session and on a finished session
+  - [x] 2.4 Unit tests for `resetStreak` on an active session and on a finished session
     - _Requirements: 2.13, 2.14_
-  - [ ] 2.5 Property test: streak reset changes only the streak
+  - [x] 2.5 Property test: streak reset changes only the streak
     - **Property 6: Streak reset changes only the streak**
     - **Validates: Requirements 2.13, 2.14, 2.18**
-  - [ ] 2.6 Add the section "Zones, rounds and streak reset" to `kit/README.md` with the example from design section 1.6, and the new options in the "What is in the kit" table
+  - [x] 2.6 Add the section "Zones, rounds and streak reset" to `kit/README.md` with the example from design section 1.6, and the new options in the "What is in the kit" table
     - _Requirements: 2.17_
-  - [ ] 2.7 End of task: kit tests, kit typecheck, app tests, app typecheck, commit "2: kit streak reset and candle out lines"
+  - [x] 2.7 End of task: kit tests, kit typecheck, app tests, app typecheck, commit "2: kit streak reset and candle out lines"
 
-- [ ] 3. [MUST] Dev only debug tools and the production bundle check (Req 20.1 to 20.7)
-  - [ ] 3.1 Create `src/debug/devTools.ts` as the only importer of `ui/Debug.ts` and `ui/debug.css`; move the T and Shift+T scrub and the `?cam=` handler out of `main.ts` into it; add `window.__player` (the `PlayerController`) and `?perf=1` with `window.__perf` (rolling fps and draw calls)
+- [-] 3. [MUST] Dev only debug tools and the production bundle check (Req 20.1 to 20.7)
+  - [x] 3.1 Create `src/debug/devTools.ts` as the only importer of `ui/Debug.ts` and `ui/debug.css`; move the T and Shift+T scrub and the `?cam=` handler out of `main.ts` into it; add `window.__player` (the `PlayerController`) and `?perf=1` with `window.__perf` (rolling fps and draw calls)
     - In `main.ts`, load it only through `await import('./debug/devTools')` inside `if (import.meta.env.DEV)`, with a type only import of `DevTools`
     - Give new debug DOM elements the class prefix `hlk-debug`
     - _Requirements: 20.1, 20.2, 20.3, 20.4_
-  - [ ] 3.2 Add `playwright-core` to the `devDependencies` of `apps/hollowmere` with `npm install --save-dev playwright-core --workspace apps/hollowmere`; it is used only from `scripts/` and drives the installed Chrome with `channel: 'chrome'`
+  - [x] 3.2 Add `playwright-core` to the `devDependencies` of `apps/hollowmere` with `npm install --save-dev playwright-core --workspace apps/hollowmere`; it is used only from `scripts/` and drives the installed Chrome with `channel: 'chrome'`
     - _Requirements: 20.6_
-  - [ ] 3.3 Write `apps/hollowmere/scripts/check-prod-bundle.mjs` and the `check:prod` script in `apps/hollowmere/package.json` (design section 9.2)
+  - [x] 3.3 Write `apps/hollowmere/scripts/check-prod-bundle.mjs` and the `check:prod` script in `apps/hollowmere/package.json` (design section 9.2)
     - Build to a temp folder with Vite's JS API, scan every `.js` and `.css` file for `__player`, `debug-overlay`, `hlk-debug`, `__perf` and `playwright`, and exit 1 on any match
     - Serve the output with `vite preview`, open it with `playwright-core` in Chrome, check `typeof window.__player === 'undefined'`, press F3 and check that no `#debug-overlay` exists
     - _Requirements: 20.4, 20.5, 20.6_
-  - [ ] 3.4 Create `src/kitBoundary.test.ts` with its first rule: no file in `src/` imports `playwright` or `playwright-core`
+  - [x] 3.4 Create `src/kitBoundary.test.ts` with its first rule: no file in `src/` imports `playwright` or `playwright-core`
     - _Requirements: 20.3_
-  - [ ] 3.5 Run `npm run check:prod --workspace apps/hollowmere` and confirm it passes (it fails today on `debug-overlay`, so record the before and after result in the task notes)
+  - [x] 3.5 Run `npm run check:prod --workspace apps/hollowmere` and confirm it passes (it fails today on `debug-overlay`, so record the before and after result in the task notes)
     - _Requirements: 20.5, 20.6_
-  - [ ] 3.6 End of task: app tests, app typecheck, commit "3: dev only debug tools and bundle check"
+    - Task notes:
+      - Before (read-only evidence, no before-run): the committed `main.ts` at HEAD statically imports `Debug` from `./ui/Debug` (line 26) and runs `new Debug(renderer, hud)` (line 65) in every build. The earlier production build in `apps/hollowmere/dist` contains `debug-overlay` in both `assets/index-C-yCN_Jf.js` (`this.root.id="debug-overlay"`) and `assets/index-CX1a8ZCY.css` (`#debug-overlay{...}`). The bundle scan would have failed on `debug-overlay`.
+      - After: `npm run check:prod --workspace apps/hollowmere` exits 0. It scanned 2 `.js` and `.css` files for `__player`, `__game`, `debug-overlay`, `hlk-debug`, `__perf` and `playwright` and found none. In Chrome on the preview server `window.__player` is undefined and F3 shows no `#debug-overlay`. Final line: `check:prod passed`.
+  - [-] 3.6 End of task: app tests, app typecheck, commit "3: dev only debug tools and bundle check"
 
 - [ ] 4. [MUST] Showcase pack, pack loading, loading and error screens (Req 3.1 to 3.7, 1.2) Visual
   - [ ] 4.1 Write `src/content/showcase-fractions.json`: 14 questions as in the table of design section 2 (8 multiple choice with 4 at difficulty 1, 2 numeric, 2 order, 2 match), the four fraction skills, a `distractorReasons` entry for every distractor, sources from OpenStax *Prealgebra 2e* chapter 4 (CC BY 4.0)
