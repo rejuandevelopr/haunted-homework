@@ -1,6 +1,45 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { STREAK_BONUS_FROM as KIT_STREAK_BONUS_FROM } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
-import { escapeHtml, renderHudMarkup } from './hudMarkup';
-import { clampWax, healthLabel, MAX_WAX, MOCK_HUD_STATE, waxPercent } from './hudModel';
+import { escapeHtml, HUD_HOOKS, hudHookSelector, renderHudMarkup } from './hudMarkup';
+import {
+  BOSS_SEGMENTS,
+  clampBossSegments,
+  clampWax,
+  formatScore,
+  healthLabel,
+  type HudState,
+  MAX_WAX,
+  MOCK_HUD_STATE,
+  ordersDone,
+  ordersProgressText,
+  sameStrings,
+  STREAK_BONUS_FROM,
+  STREAK_FILL_MAX,
+  STREAK_MARKER_FILL,
+  STREAK_MARKER_PERCENT,
+  streakFill,
+  streakFillPercent,
+  waxPercent,
+  ZONE_GOALS,
+} from './hudModel';
+import { ZONES } from '../rules/zones';
+
+const UI_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+/** Removes block and line comments, so a doc comment may mention a word the code must not use. */
+function stripComments(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+}
+
+/** The opening tag of the element with a hook. */
+function tagOf(html: string, hook: string): string {
+  const match = new RegExp(`<[^>]*data-hud="${hook}"[^>]*>`).exec(html);
+  if (!match) throw new Error(`no element with hook ${hook}`);
+  return match[0];
+}
 
 describe('HUD health label (kit labels)', () => {
   it('shows the kit label for the wax in the state, at each kit threshold', () => {
@@ -41,24 +80,151 @@ describe('wax helpers', () => {
   });
 });
 
+describe('streak fill (requirement 17.4)', () => {
+  it('fills a tenth per streak step and is full from STREAK_FILL_MAX', () => {
+    expect(STREAK_FILL_MAX).toBe(10);
+    expect(streakFill(0)).toBe(0);
+    expect(streakFill(3)).toBeCloseTo(0.3);
+    expect(streakFill(9)).toBeCloseTo(0.9);
+    expect(streakFill(10)).toBe(1);
+    expect(streakFill(25)).toBe(1);
+  });
+
+  it('treats negative and NaN streaks as empty', () => {
+    expect(streakFill(-2)).toBe(0);
+    expect(streakFill(Number.NaN)).toBe(0);
+  });
+
+  it('turns the fill into a whole percentage', () => {
+    expect(streakFillPercent(0)).toBe(0);
+    expect(streakFillPercent(4)).toBe(40);
+    expect(streakFillPercent(10)).toBe(100);
+    expect(streakFillPercent(99)).toBe(100);
+  });
+
+  it('puts the bonus marker at the kit STREAK_BONUS_FROM', () => {
+    expect(STREAK_BONUS_FROM).toBe(KIT_STREAK_BONUS_FROM);
+    expect(STREAK_MARKER_FILL).toBe(KIT_STREAK_BONUS_FROM / STREAK_FILL_MAX);
+    expect(STREAK_MARKER_FILL).toBe(streakFill(KIT_STREAK_BONUS_FROM));
+    expect(STREAK_MARKER_PERCENT).toBe(30);
+  });
+});
+
+describe('HUD text helpers', () => {
+  it('writes the orders progress as "done of quota", never above the quota', () => {
+    expect(ordersProgressText(2, 3)).toBe('2 of 3');
+    expect(ordersProgressText(0, 2)).toBe('0 of 2');
+    expect(ordersProgressText(5, 3)).toBe('3 of 3');
+    expect(ordersProgressText(-1, 3)).toBe('0 of 3');
+    expect(ordersProgressText(Number.NaN, 3)).toBe('0 of 3');
+  });
+
+  it('marks the orders done only when a positive quota is reached', () => {
+    expect(ordersDone(2, 3)).toBe(false);
+    expect(ordersDone(3, 3)).toBe(true);
+    expect(ordersDone(4, 3)).toBe(true);
+    expect(ordersDone(0, 0)).toBe(false);
+  });
+
+  it('formats the score with thousands separators', () => {
+    expect(formatScore(0)).toBe('0');
+    expect(formatScore(1450)).toBe('1,450');
+    expect(formatScore(1234567)).toBe('1,234,567');
+    expect(formatScore(-20)).toBe('0');
+    expect(formatScore(Number.POSITIVE_INFINITY)).toBe('0');
+  });
+
+  it('clamps boss segments to 0..3', () => {
+    expect(BOSS_SEGMENTS).toBe(3);
+    expect(clampBossSegments(2)).toBe(2);
+    expect(clampBossSegments(9)).toBe(3);
+    expect(clampBossSegments(-1)).toBe(0);
+  });
+
+  it('compares hint lists by content', () => {
+    const hints = ['WASD to walk'];
+    expect(sameStrings(hints, hints)).toBe(true);
+    expect(sameStrings(['a', 'b'], ['a', 'b'])).toBe(true);
+    expect(sameStrings(['a'], ['a', 'b'])).toBe(false);
+    expect(sameStrings(['a', 'b'], ['a', 'c'])).toBe(false);
+    expect(sameStrings([], [])).toBe(true);
+  });
+});
+
 describe('renderHudMarkup', () => {
   const html = renderHudMarkup(MOCK_HUD_STATE);
 
-  it('shows the four HUD areas', () => {
-    expect(html).toContain('hud-orders');
-    expect(html).toContain('hud-health');
-    expect(html).toContain('hud-abilities');
-    expect(html).toContain('hud-ammo');
+  it('shows every HUD area of the gameplay layout (requirement 17.1, 17.8)', () => {
+    for (const area of ['hud-orders', 'hud-scroll', 'hud-health', 'hud-streak', 'hud-score', 'hud-subtitle']) {
+      expect(html).toContain(`class="${area}`);
+    }
   });
 
-  it('shows the mock orders, funny health label, abilities and ammo', () => {
-    expect(html).toContain('ORDERS');
-    expect(html).toContain('Relight the street lamps');
+  it('has every data-hud hook exactly once', () => {
+    for (const name of HUD_HOOKS) {
+      expect(html.split(`data-hud="${name}"`).length - 1, name).toBe(1);
+      expect(hudHookSelector(name)).toBe(`[data-hud="${name}"]`);
+    }
+  });
+
+  it('exposes the question scroll as a polite live region (requirement 17.9)', () => {
+    const scroll = tagOf(html, 'question-scroll');
+    expect(scroll).toContain('role="status"');
+    expect(scroll).toContain('aria-live="polite"');
+    expect(html).toContain('>Which is bigger than 2/3?<');
+  });
+
+  it('shows the mock orders, health, streak and score', () => {
+    expect(html).toContain('>ORDERS<');
+    expect(html).toContain('>Shoot the ghost with the right answer<');
+    expect(html).toContain('>1 of 3<');
     expect(html).toContain('STEADY FLAME');
     expect(html).toContain('width:65%');
+    expect(html).toContain('>STREAK<');
+    expect(tagOf(html, 'streak-count')).toBeTruthy();
+    expect(html).toContain('>1,450<');
     for (const ability of MOCK_HUD_STATE.abilities) expect(html).toContain(`>${ability.key}<`);
-    expect(html).toContain('hud-ammo-current">18<');
-    expect(html).toContain('/ 24');
+  });
+
+  it('fills the streak bar from the streak and shows the bonus marker (requirement 17.4)', () => {
+    expect(tagOf(html, 'streak-fill')).toContain(`width:${streakFillPercent(MOCK_HUD_STATE.streak)}%`);
+    expect(tagOf(renderHudMarkup({ ...MOCK_HUD_STATE, streak: 0 }), 'streak-fill')).toContain('width:0%');
+    expect(tagOf(renderHudMarkup({ ...MOCK_HUD_STATE, streak: 12 }), 'streak-fill')).toContain('width:100%');
+    const marker = tagOf(html, 'streak-marker');
+    expect(marker).toContain(`left:${STREAK_MARKER_PERCENT}%`);
+    expect(marker).not.toContain(' hidden');
+  });
+
+  it('hides the boss bar, crosshair, subtitle, rematch tag and empty hints by default', () => {
+    for (const name of ['boss', 'crosshair', 'subtitle', 'rematch', 'orders-hints'] as const) {
+      expect(tagOf(html, name), name).toContain(' hidden');
+    }
+  });
+
+  it('shows the boss bar with broken segments, the rematch tag, hints and a subtitle when set', () => {
+    const state: HudState = {
+      ...MOCK_HUD_STATE,
+      orders: { ...MOCK_HUD_STATE.orders, done: 3, hints: ['WASD to walk', 'Mouse or arrow keys to aim'] },
+      question: { prompt: 'What is 1/2 of 8?', rematch: true },
+      boss: 1,
+      crosshair: true,
+      subtitle: 'Mortimer: try again.',
+    };
+    const out = renderHudMarkup(state);
+    for (const name of ['boss', 'crosshair', 'subtitle', 'rematch', 'orders-hints'] as const) {
+      expect(tagOf(out, name), name).not.toContain(' hidden');
+    }
+    expect(out.split('hud-boss-segment is-broken').length - 1).toBe(2);
+    expect(tagOf(out, 'boss-segments')).toContain('aria-valuenow="1"');
+    expect(tagOf(out, 'orders-goal-row')).toContain('is-done');
+    expect(out).toContain('>WASD to walk<');
+    expect(out).toContain('>Mortimer: try again.<');
+  });
+
+  it('has no ammo readout (requirement 17.2)', () => {
+    expect(html).not.toMatch(/ammo/i);
+    expect(html).not.toContain('LANTERN OIL');
+    expect(MOCK_HUD_STATE).not.toHaveProperty('ammo');
   });
 
   it('writes no raw colors: paint comes from palette classes and CSS variables', () => {
@@ -69,14 +235,47 @@ describe('renderHudMarkup', () => {
   it('escapes text from the state', () => {
     const risky = renderHudMarkup({
       ...MOCK_HUD_STATE,
-      orders: { title: '<b>"x"</b>', items: [{ text: '<img src=x onerror=alert(1)>', done: false }] },
+      orders: { title: '<b>"x"</b>', goal: '<img src=x onerror=alert(1)>', done: 0, quota: 2, hints: ['<i>h</i>'] },
+      question: { prompt: '<script>alert(1)</script>', rematch: false },
+      subtitle: '<u>s</u>',
     });
     expect(risky).not.toContain('<img');
     expect(risky).not.toContain('<b>');
+    expect(risky).not.toContain('<script>');
+    expect(risky).not.toContain('<i>');
+    expect(risky).not.toContain('<u>');
     expect(risky).toContain('&lt;img');
   });
 
   it('escapeHtml handles all five special characters', () => {
     expect(escapeHtml(`&<>"'`)).toBe('&amp;&lt;&gt;&quot;&#39;');
+  });
+});
+
+describe('Hud source and stylesheet', () => {
+  it('writes innerHTML only once, for the skeleton (requirement 17.7)', () => {
+    const code = stripComments(readFileSync(path.join(UI_DIR, 'Hud.ts'), 'utf8'));
+    expect(code.split('innerHTML').length - 1).toBe(1);
+    expect(code).not.toMatch(/insertAdjacentHTML|outerHTML/);
+  });
+
+  it('uses palette variables for every color and the HUD fonts (requirement 17.10)', () => {
+    const css = stripComments(readFileSync(path.join(UI_DIR, 'hud.css'), 'utf8'));
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/\b(?:rgb|rgba|hsl|hsla)\(/i);
+    expect(css).toContain("'Special Elite'");
+    expect(css).toContain("'Barlow Condensed'");
+  });
+});
+
+describe('ZONE_GOALS', () => {
+  it('gives every zone a goal line for the orders box (requirement 12.6)', () => {
+    expect(Object.keys(ZONE_GOALS).sort()).toEqual(ZONES.map((zone) => zone.id).sort());
+    for (const zone of ZONES) {
+      const goal = ZONE_GOALS[zone.id];
+      expect(goal.trim().length).toBeGreaterThan(0);
+      // The goal shares one line with "2 of 3", so it stays short.
+      expect(goal.length).toBeLessThanOrEqual(45);
+    }
   });
 });

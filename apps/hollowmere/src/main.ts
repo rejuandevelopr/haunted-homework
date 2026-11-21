@@ -58,7 +58,8 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   const overlay = new Scene();
   const renderer = new Renderer(container, scene, camera, { overlay });
 
-  // Static HUD mockup over the canvas. One root element, so screenshot mode can hide it.
+  // The HUD over the canvas. `Game` writes it every frame through its change only setters.
+  // One root element, so screenshot mode can hide it.
   const hud = new Hud();
 
   // Fog, ambient and the key light (moon at night, sun at sunrise). Their colors,
@@ -163,6 +164,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
 
   game = new Game({
     pack,
+    hud,
     player,
     renderer,
     world: {

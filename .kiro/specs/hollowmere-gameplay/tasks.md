@@ -207,20 +207,28 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - In headless Chrome the pointer lock is refused, so Play showed "Click to aim with the mouse" and the run kept going, as required by 4.3. Console had 0 errors and 0 warnings.
   - [x] 8.9 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "8: title, settings and pause menus"
 
-- [ ] 9. [MUST] Gameplay HUD rework (Req 17.1 to 17.10) Visual
-  - [ ] 9.1 Remove `ammo` from `HudState` and the ammo readout from `hudMarkup.ts`; update `hud.test.ts` to assert it is gone
+- [~] 9. [MUST] Gameplay HUD rework (Req 17.1 to 17.10) Visual
+  - [x] 9.1 Remove `ammo` from `HudState` and the ammo readout from `hudMarkup.ts`; update `hud.test.ts` to assert it is gone
     - _Requirements: 17.2_
-  - [ ] 9.2 Build the HUD markup once with `data-hud` hooks and add the change only setters of design section 7 (`setOrders`, `setQuestion`, `setWax`, `setStreak`, `setScore`, `setBoss`, `setCrosshair`, `setSubtitle`); the question scroll is `role="status"` with `aria-live="polite"`
+  - [x] 9.2 Build the HUD markup once with `data-hud` hooks and add the change only setters of design section 7 (`setOrders`, `setQuestion`, `setWax`, `setStreak`, `setScore`, `setBoss`, `setCrosshair`, `setSubtitle`); the question scroll is `role="status"` with `aria-live="polite"`
     - _Requirements: 17.1, 17.3, 17.5, 17.6, 17.7, 17.8, 17.9, 17.10_
-  - [ ] 9.3 Streak fill in `hudModel.ts` (`STREAK_FILL_MAX = 10`, marker at `STREAK_BONUS_FROM`)
+  - [x] 9.3 Streak fill in `hudModel.ts` (`STREAK_FILL_MAX = 10`, marker at `STREAK_BONUS_FROM`)
     - _Requirements: 17.4_
-  - [ ] 9.4 Property test: the streak meter fill tracks the session streak
+  - [x] 9.4 Property test: the streak meter fill tracks the session streak
     - **Property 34: The streak meter fill tracks the session streak**
     - **Validates: Requirements 17.4**
-  - [ ] 9.5 `Game` writes the HUD from `SessionHost.state` and the candle, with no strings built unless a value changed
+  - [x] 9.5 `Game` writes the HUD from `SessionHost.state` and the candle, with no strings built unless a value changed
     - _Requirements: 1.5, 17.7, 19.4_
-  - [ ] 9.6 Visual: screenshot in Market Street, compared with `gameplay.jpg` (orders top left, scroll top center, candle bottom left, streak bottom center, score bottom right, subtitle band)
-  - [ ] 9.7 End of task: app tests, app typecheck, commit "9: gameplay HUD"
+  - [x] 9.6 Visual: screenshot in Market Street, compared with `gameplay.jpg` (orders top left, scroll top center, candle bottom left, streak bottom center, score bottom right, subtitle band)
+    - Task notes (screenshots in `.shots/9-before.png`, `9-before-subtitle.png`, `9-after.png`, `9-after-subtitle.png`, all 1920x1080, taken with the Playwright MCP tools at `?screen=play&seed=7`; task 14 is not done, so the existing street stands in for Market Street and Zone 1 progress shows):
+      - Layout vs `gameplay.jpg`: question scroll top center, candle health bottom left, streak meter bottom center and score with the lantern icon bottom right match the concept. The orders box top left is not in the concept (it comes from game-design.md); its pumpkin tag with the zone name ("Graveyard Gate") reads as a heading above the goal row, so it stays.
+      - Fixed: the lock hint ("Click to aim with the mouse", `index.html`, 18% from the bottom) sat under the subtitle band (band 822 to 912 px, hint 842 to 886 px). The hint moved to 32% from the bottom (690 to 734 px), clear of a subtitle of up to 3 lines.
+      - Fixed: the ability row was part of the centered group, so the streak meter sat about 177 px left of center. The row now hangs off the meter's right edge (absolute), and the meter is centered (762 to 1158 px). At 1280x720 the abilities still end about 100 px before the score.
+      - Fixed: the REMATCH tag was a flex child of the scroll and made the scroll grow by one line when shown. It now sits on the scroll's top edge, so the scroll keeps its size; the top center block moved down to the same 2.4 unit margin as the orders box, and the gap under the boss bar grew so the tag never touches it.
+      - Fixed: the streak bonus marker was an ink tick on the ink-night track and could not be seen. It is now a bone tick with ink sides, readable on the empty track and on the pumpkin fill.
+      - Left as is: the concept's jagged parchment edges, melting candle with drips and the wider candle frame (flat CSS shapes, palette only); the streak count next to the STREAK tag (not in the concept, kept for 17.4); the look test skeleton in the street until task 18; no wisps, blaster or skeleton gameplay yet (tasks 10 onward).
+      - Subtitle and REMATCH state: no dev hook exists for them, so for `9-after-subtitle.png` the subtitle text and the REMATCH tag were set on the HUD elements through `browser_evaluate` (screenshot only, no production or debug code added). Console had 0 errors and 0 warnings.
+  - [-] 9.7 End of task: app tests, app typecheck, commit "9: gameplay HUD"
 
 - [ ] 10. [MUST] Lantern Blaster, crosshair and keyboard aiming (Req 5.1 to 5.8) Visual, Budget
   - [ ] 10.1 `src/entities/models/blasterModel.ts`: `buildBlasterModel(materials)` returning `root`, `muzzle`, `chambers` and `hull`, built from low poly shapes with the shared toon material, palette colors and an inverted hull outline (see design "Replaceable models")

@@ -14,6 +14,8 @@ import type { Settings } from '../rules/settings';
 import { simScale } from '../rules/timeScale';
 import { resetForZone, createCandle } from '../rules/candle';
 import { ZONES } from '../rules/zones';
+import type { Hud } from '../ui/Hud';
+import { ZONE_GOALS } from '../ui/hudModel';
 import { InputRouter, type InputRouterHost } from './InputRouter';
 import { SessionHost } from './SessionHost';
 
@@ -46,9 +48,19 @@ export interface TitleCamera {
   update(seconds: number): void;
 }
 
+/**
+ * The change only HUD setters `Game` writes every frame. Each setter returns early when its value
+ * is the one it last wrote, so a frame with no change writes nothing and builds no strings.
+ */
+export type GameHud = Pick<
+  Hud,
+  'setOrders' | 'setQuestion' | 'setWax' | 'setStreak' | 'setScore' | 'setBoss' | 'setCrosshair' | 'setSubtitle'
+>;
+
 export interface GameContext {
   /** A pack that passed `validatePack`. */
   readonly pack: QuestionPack;
+  readonly hud: GameHud;
   readonly player: Pick<PlayerController, 'update'>;
   readonly renderer: Pick<Renderer, 'render'>;
   readonly world: WorldViews;
@@ -72,6 +84,7 @@ export class Game {
   readonly router: InputRouter;
 
   private readonly pack: QuestionPack;
+  private readonly hud: GameHud;
   private readonly player: GameContext['player'];
   private readonly renderer: GameContext['renderer'];
   private readonly world: WorldViews;
@@ -95,6 +108,7 @@ export class Game {
 
   constructor(context: GameContext) {
     this.pack = context.pack;
+    this.hud = context.hud;
     this.player = context.player;
     this.renderer = context.renderer;
     this.world = context.world;
@@ -212,6 +226,34 @@ export class Game {
     resetForZone(this.candle);
     this.cardLock = cardLockRules.createCardLock();
     this.blaster = blasterRules.createBlaster();
+    // The HUD shows the new run at once, before the next frame.
+    this.syncHud();
+  }
+
+  /**
+   * Writes the HUD from the session (score, streak, current question), the candle and the zone
+   * progress (requirements 1.5, 17.7). It passes primitives and fixed strings straight to the change
+   * only setters, so it allocates nothing and builds no strings (requirement 19.4). Before the first
+   * run there is no session, and the HUD is hidden behind the title, so nothing is written.
+   */
+  private syncHud(): void {
+    if (!this.host.started) return;
+    const hud = this.hud;
+    const session = this.host.state;
+    const progress = this.runProgress;
+    const zone = ZONES[progress.zoneIndex];
+    // Control hints for Zone 1 come with task 15.
+    hud.setOrders(zone.name, ZONE_GOALS[zone.id], progress.correctInZone, zone.quota);
+    const current = session.current;
+    if (current === null) hud.setQuestion('', false);
+    else hud.setQuestion(current.question.prompt, current.comeback);
+    hud.setWax(this.candle.wax);
+    hud.setStreak(session.streak);
+    hud.setScore(session.score);
+    // The boss bar comes with the Bell Tower (task 26), subtitles with the narrator.
+    hud.setBoss(null);
+    hud.setCrosshair(this.screenState.name === 'playing');
+    hud.setSubtitle(null);
   }
 
   /**
@@ -241,7 +283,8 @@ export class Game {
     // 9. dawn: `timeOfDay` blend (SHOULD).
     // 10. views: the world animates.
     this.world.update(simDt, this.elapsed);
-    // 11. hud: change only writes (task 9).
+    // 11. hud: change only writes.
+    this.syncHud();
     // 12. render.
     this.renderer.render(realDt);
     // 13. dev: only when the dev tools are loaded.

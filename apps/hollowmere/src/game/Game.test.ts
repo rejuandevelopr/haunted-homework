@@ -1,15 +1,80 @@
-import { validatePack, type QuestionPack } from '@hlk/kit';
+import { MAX_WAX, validatePack, type QuestionPack } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
 import showcaseJson from '../content/showcase-fractions.json';
 import { DEFAULT_SETTINGS, type Settings } from '../rules/settings';
-import { Game, MAX_FRAME_SECONDS, type GameContext } from './Game';
+import { ZONES } from '../rules/zones';
+import { ZONE_GOALS } from '../ui/hudModel';
+import { Game, MAX_FRAME_SECONDS, type GameContext, type GameHud } from './Game';
 
 const validated = validatePack(showcaseJson);
 if (!validated.ok) throw new Error('the showcase pack must be valid');
 const pack: QuestionPack = validated.pack;
 
+/** What the fake HUD was last told, per setter, and how many setter calls it got. */
+interface HudRecord {
+  orders: unknown[] | null;
+  question: unknown[] | null;
+  wax: number | null;
+  streak: number | null;
+  score: number | null;
+  boss: number | null | undefined;
+  crosshair: boolean | null;
+  subtitle: string | null | undefined;
+  calls: number;
+}
+
+function fakeHud(): { hud: GameHud; seen: HudRecord } {
+  const seen: HudRecord = {
+    orders: null,
+    question: null,
+    wax: null,
+    streak: null,
+    score: null,
+    boss: undefined,
+    crosshair: null,
+    subtitle: undefined,
+    calls: 0,
+  };
+  const hud: GameHud = {
+    setOrders: (title, goal, done, quota, hints) => {
+      seen.calls += 1;
+      seen.orders = hints === undefined ? [title, goal, done, quota] : [title, goal, done, quota, hints];
+    },
+    setQuestion: (prompt, rematch) => {
+      seen.calls += 1;
+      seen.question = [prompt, rematch];
+    },
+    setWax: (wax) => {
+      seen.calls += 1;
+      seen.wax = wax;
+    },
+    setStreak: (streak) => {
+      seen.calls += 1;
+      seen.streak = streak;
+    },
+    setScore: (score) => {
+      seen.calls += 1;
+      seen.score = score;
+    },
+    setBoss: (segments) => {
+      seen.calls += 1;
+      seen.boss = segments;
+    },
+    setCrosshair: (visible) => {
+      seen.calls += 1;
+      seen.crosshair = visible;
+    },
+    setSubtitle: (text) => {
+      seen.calls += 1;
+      seen.subtitle = text;
+    },
+  };
+  return { hud, seen };
+}
+
 interface Harness {
   game: Game;
+  hud: HudRecord;
   calls: string[];
   worldDts: number[];
   playerDts: number[];
@@ -30,8 +95,10 @@ function makeGame(overrides: Partial<GameContext> = {}): Harness {
   const placed = { count: 0 };
   const seeds: number[] = [];
   let seedCounter = 100;
+  const { hud, seen } = fakeHud();
   const game = new Game({
     pack,
+    hud,
     player: {
       update: (dt) => {
         calls.push('player');
@@ -73,7 +140,7 @@ function makeGame(overrides: Partial<GameContext> = {}): Harness {
     dev: { freeCamera: false, endFrame: () => calls.push('dev') },
     ...overrides,
   });
-  return { game, calls, worldDts, playerDts, titleTimes, seeds, locks, placed, saved };
+  return { game, hud: seen, calls, worldDts, playerDts, titleTimes, seeds, locks, placed, saved };
 }
 
 /** A game that is in Zone 1 with the title behind it. */
@@ -207,6 +274,76 @@ describe('Game frame', () => {
     game.start();
     game.frame(0.05);
     expect(titleTimes).toEqual([]);
+  });
+});
+
+/** The right option of the current multiple choice question (Zone 1 asks only those). */
+function rightOption(game: Game): number {
+  const question = game.host.state.current?.question;
+  if (question?.type !== 'multipleChoice') throw new Error('expected a multiple choice question');
+  return question.correctIndex;
+}
+
+describe('Game HUD', () => {
+  it('writes nothing before the first run', () => {
+    const { game, hud } = makeGame();
+    game.start();
+    game.frame(0.016);
+    expect(hud.calls).toBe(0);
+  });
+
+  it('shows the new run at once: Zone 1 orders, the session question, a full candle, streak and score 0', () => {
+    const { game, hud } = makePlaying();
+    const zone = ZONES[0];
+    expect(hud.orders).toEqual([zone.name, ZONE_GOALS[zone.id], 0, zone.quota]);
+    expect(hud.question).toEqual([game.host.state.current?.question.prompt, false]);
+    expect(hud.wax).toBe(MAX_WAX);
+    expect(hud.streak).toBe(0);
+    expect(hud.score).toBe(0);
+    expect(hud.boss).toBeNull();
+    expect(hud.crosshair).toBe(true);
+    expect(hud.subtitle).toBeNull();
+  });
+
+  it('follows the session on the next frame after an answer, with the rematch tag on a comeback', () => {
+    const { game, hud } = makePlaying();
+    // A wrong answer comes back after two more answers (the kit comeback gap).
+    const wrong = (rightOption(game) + 1) % 2;
+    game.host.answer(wrong, ZONES[0].types);
+    game.host.answer(rightOption(game), ZONES[0].types);
+    game.host.answer(rightOption(game), ZONES[0].types);
+    game.frame(0.016);
+    const state = game.host.state;
+    expect(state.current?.comeback).toBe(true);
+    expect(hud.question).toEqual([state.current?.question.prompt, true]);
+    expect(hud.streak).toBe(state.streak);
+    expect(hud.streak).toBe(2);
+    expect(hud.score).toBe(state.score);
+    expect(hud.score).toBeGreaterThan(0);
+  });
+
+  it('hides the crosshair while paused and shows it again in play', () => {
+    const { game, hud } = makePlaying();
+    escape(game);
+    game.frame(0.016);
+    expect(hud.crosshair).toBe(false);
+    escape(game);
+    game.frame(0.016);
+    expect(hud.crosshair).toBe(true);
+  });
+
+  it('a restart puts the HUD back to the start of the run', () => {
+    const { game, hud } = makePlaying();
+    game.host.answer(rightOption(game), ZONES[0].types);
+    game.frame(0.016);
+    expect(hud.streak).toBe(1);
+    escape(game);
+    game.requestRestart();
+    game.confirmRestart();
+    expect(hud.streak).toBe(0);
+    expect(hud.score).toBe(0);
+    expect(hud.wax).toBe(MAX_WAX);
+    expect(hud.question).toEqual([game.host.state.current?.question.prompt, false]);
   });
 });
 

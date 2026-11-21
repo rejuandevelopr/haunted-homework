@@ -1,8 +1,10 @@
 /*
- * HUD (look test mockup). One root element, #hud, layered over the canvas.
+ * Gameplay HUD. One root element, #hud, layered over the canvas.
  * Every color is a palette variable (--hlk-<token>), set on #hud by Hud.ts from
- * palette.ts. Layout follows docs/concept/gameplay.jpg: orders top left, candle
- * health bottom left, abilities bottom center, ammo bottom right.
+ * palette.ts. Layout follows docs/concept/gameplay.jpg: orders top left, question
+ * scroll top center, candle health bottom left, streak meter (with the ability row)
+ * bottom center, score bottom right, subtitles above the bottom center.
+ * There is no ammo readout.
  */
 
 #hud {
@@ -20,8 +22,9 @@
   color: var(--hlk-ink);
 }
 
-#hud[hidden] {
-  display: none;
+#hud[hidden],
+#hud [hidden] {
+  display: none !important;
 }
 
 #hud *,
@@ -79,6 +82,20 @@
 #hud .fill-ink { fill: var(--hlk-ink); }
 #hud .no-fill { fill: none; }
 #hud .ink-stroke { stroke: var(--hlk-ink); stroke-width: 3; }
+#hud .ink-stroke-wide { stroke: var(--hlk-ink); stroke-width: 5; }
+#hud .bone-stroke { stroke: var(--hlk-bone); stroke-width: 2.5; }
+
+/* Big outlined numbers (bold condensed sans): bone fill with an ink outline, readable on any background. */
+#hud .hud-num {
+  font-family: var(--hud-font-num);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--hlk-bone);
+  -webkit-text-stroke: calc(var(--hud-unit) * 0.3) var(--hlk-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 calc(var(--hud-unit) * 0.25) 0 var(--hlk-ink);
+  white-space: nowrap;
+}
 
 /* ---------- Orders box, top left ---------- */
 
@@ -99,11 +116,9 @@
   transform: rotate(-2deg);
 }
 
-#hud .hud-order-list {
+#hud .hud-order-box {
   width: 100%;
-  margin: 0;
   padding: calc(var(--hud-unit) * 1.1) calc(var(--hud-unit) * 1.3);
-  list-style: none;
   display: flex;
   flex-direction: column;
   gap: calc(var(--hud-unit) * 0.8);
@@ -114,6 +129,7 @@
 }
 
 #hud .hud-order {
+  margin: 0;
   display: flex;
   align-items: flex-start;
   gap: calc(var(--hud-unit) * 0.9);
@@ -121,6 +137,41 @@
   font-size: calc(var(--hud-unit) * 1.45);
   line-height: 1.25;
   color: var(--hlk-ink);
+}
+
+#hud .hud-order-text {
+  flex: 1;
+}
+
+#hud .hud-order-progress {
+  flex: none;
+  font-family: var(--hud-font-num);
+  font-weight: 800;
+  font-size: calc(var(--hud-unit) * 1.8);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* Control hints (Zone 1), a dashed rule under the goal. */
+#hud .hud-hints {
+  margin: 0;
+  padding: calc(var(--hud-unit) * 0.7) 0 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--hud-unit) * 0.4);
+  border-top: calc(var(--hud-unit) * 0.18) dashed var(--hlk-ink);
+}
+
+#hud .hud-hint {
+  font-family: var(--hud-font-text);
+  font-size: calc(var(--hud-unit) * 1.3);
+  line-height: 1.25;
+  color: var(--hlk-ink);
+}
+
+#hud .hud-hint::before {
+  content: '\2192\00a0';
 }
 
 #hud .hud-checkbox {
@@ -144,9 +195,127 @@
   background: var(--hlk-slime);
 }
 
-#hud .hud-order.is-done > span:last-child {
+#hud .hud-order.is-done .hud-order-text {
   text-decoration: line-through;
   text-decoration-thickness: calc(var(--hud-unit) * 0.18);
+}
+
+/* ---------- Top center: boss bar and question scroll ---------- */
+
+#hud .hud-top {
+  position: absolute;
+  top: calc(var(--hud-unit) * 2.4);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(var(--hud-unit) * 48), 42vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Room for the REMATCH tag that sits on the scroll's top edge, below the boss bar. */
+  gap: calc(var(--hud-unit) * 2);
+}
+
+/* The question scroll: a curled parchment with rolled ends and dark ink text. */
+#hud .hud-scroll {
+  position: relative;
+  width: 100%;
+  min-height: calc(var(--hud-unit) * 9);
+  padding: calc(var(--hud-unit) * 1.6) calc(var(--hud-unit) * 4.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--hud-unit) * 0.5);
+  background: var(--hlk-bone);
+  border: var(--hud-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 0.6);
+  box-shadow:
+    0 calc(var(--hud-unit) * 0.35) 0 var(--hlk-ink),
+    0 0 calc(var(--hud-unit) * 3) var(--hlk-candle);
+}
+
+/* Rolled ends: a mist shaded roll at each side, with an ink outline. */
+#hud .hud-scroll::before,
+#hud .hud-scroll::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--hud-unit) * -0.8);
+  bottom: calc(var(--hud-unit) * -0.8);
+  width: calc(var(--hud-unit) * 2.4);
+  background: linear-gradient(90deg, var(--hlk-mist), var(--hlk-bone) 45%, var(--hlk-mist));
+  border: var(--hud-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 1.2);
+}
+
+#hud .hud-scroll::before {
+  left: calc(var(--hud-unit) * -1.2);
+  transform: rotate(-3deg);
+}
+
+#hud .hud-scroll::after {
+  right: calc(var(--hud-unit) * -1.2);
+  transform: rotate(3deg);
+}
+
+#hud .hud-scroll.is-empty {
+  visibility: hidden;
+}
+
+#hud .hud-scroll-text {
+  margin: 0;
+  font-family: var(--hud-font-num);
+  font-weight: 800;
+  font-size: calc(var(--hud-unit) * 3);
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: var(--hlk-ink);
+  overflow-wrap: anywhere;
+}
+
+/* The REMATCH tag sits on the top edge of the scroll, so showing it never changes the scroll's size. */
+#hud .hud-rematch {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-2deg);
+  background: var(--hlk-pumpkin);
+  font-size: calc(var(--hud-unit) * 1.6);
+}
+
+/* The Pumpkin Warden bar: three shell segments that crack one per phase. */
+#hud .hud-boss {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--hud-unit) * 0.5);
+}
+
+#hud .hud-boss-name {
+  background: var(--hlk-pumpkin);
+  font-size: calc(var(--hud-unit) * 1.8);
+}
+
+#hud .hud-boss-bar {
+  display: flex;
+  gap: calc(var(--hud-unit) * 0.4);
+  padding: calc(var(--hud-unit) * 0.35);
+  background: var(--hlk-ink-night);
+  border: var(--hud-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 1.2);
+  box-shadow: 0 calc(var(--hud-unit) * 0.25) 0 var(--hlk-ink);
+}
+
+#hud .hud-boss-segment {
+  width: calc(var(--hud-unit) * 9);
+  height: calc(var(--hud-unit) * 1.8);
+  background: var(--hlk-pumpkin);
+  border: calc(var(--hud-unit) * 0.2) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 0.9);
+}
+
+#hud .hud-boss-segment.is-broken {
+  background: var(--hlk-night-navy);
 }
 
 /* ---------- Candle health, bottom left ---------- */
@@ -199,14 +368,87 @@
   border-right: calc(var(--hud-unit) * 0.2) solid var(--hlk-ink);
 }
 
-/* ---------- Abilities, bottom center ---------- */
+/* ---------- Bottom center: streak meter with the ability row next to it ---------- */
 
-#hud .hud-abilities {
+/* The group is sized by the streak meter alone, so the meter sits on the screen center;
+   the ability row hangs off its right edge. */
+#hud .hud-bottom-center {
   position: absolute;
   left: 50%;
   bottom: calc(var(--hud-unit) * 2.4);
   transform: translateX(-50%);
-  margin: 0;
+  display: flex;
+  align-items: flex-end;
+}
+
+#hud .hud-streak {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--hud-unit) * 0.6);
+}
+
+#hud .hud-badge-streak {
+  width: calc(var(--hud-unit) * 6.6);
+  height: calc(var(--hud-unit) * 6.6);
+}
+
+#hud .hud-badge-streak .hud-icon {
+  width: 80%;
+  height: 80%;
+}
+
+#hud .hud-streak-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--hud-unit) * 0.5);
+  padding-bottom: calc(var(--hud-unit) * 0.4);
+}
+
+#hud .hud-streak-head {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--hud-unit) * 0.8);
+}
+
+#hud .hud-streak-label {
+  font-size: calc(var(--hud-unit) * 1.9);
+  transform: rotate(-1.5deg);
+}
+
+#hud .hud-streak-count {
+  font-size: calc(var(--hud-unit) * 3);
+}
+
+#hud .hud-streak-bar {
+  width: calc(var(--hud-unit) * 20);
+  height: calc(var(--hud-unit) * 2);
+}
+
+#hud .hud-streak-fill {
+  height: 100%;
+  background: var(--hlk-pumpkin);
+  border-right: calc(var(--hud-unit) * 0.2) solid var(--hlk-ink);
+}
+
+/* The bonus marker: a bone tick with ink sides across the bar, centered on the inline `left` the
+   markup sets at STREAK_BONUS_FROM / STREAK_FILL_MAX. Bone reads on both the empty track and the fill. */
+#hud .hud-streak-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--hud-unit) * 0.5);
+  transform: translateX(-50%);
+  background: var(--hlk-bone);
+  border-left: calc(var(--hud-unit) * 0.12) solid var(--hlk-ink);
+  border-right: calc(var(--hud-unit) * 0.12) solid var(--hlk-ink);
+}
+
+#hud .hud-abilities {
+  position: absolute;
+  left: 100%;
+  bottom: 0;
+  margin: 0 0 0 calc(var(--hud-unit) * 2.4);
   padding: 0;
   list-style: none;
   display: flex;
@@ -259,55 +501,72 @@
   white-space: nowrap;
 }
 
-/* ---------- Ammo, bottom right ---------- */
+/* ---------- Score, bottom right ---------- */
 
-#hud .hud-ammo {
+#hud .hud-score {
   position: absolute;
   right: calc(var(--hud-unit) * 2.4);
   bottom: calc(var(--hud-unit) * 2.4);
   display: flex;
   align-items: flex-end;
-  gap: calc(var(--hud-unit) * 0.8);
-  flex-direction: row-reverse;
+  gap: calc(var(--hud-unit) * 0.6);
 }
 
-#hud .hud-badge-ammo {
-  width: calc(var(--hud-unit) * 6.6);
-  height: calc(var(--hud-unit) * 6.6);
+#hud .hud-score-label {
+  font-size: calc(var(--hud-unit) * 3);
 }
 
-#hud .hud-ammo-main {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: calc(var(--hud-unit) * 0.3);
-  padding-bottom: calc(var(--hud-unit) * 0.2);
+#hud .hud-score-value {
+  font-size: calc(var(--hud-unit) * 3.6);
+  font-variant-numeric: tabular-nums;
 }
 
-#hud .hud-ammo-label {
-  font-size: calc(var(--hud-unit) * 1.7);
-  transform: rotate(1.5deg);
+#hud .hud-score-icon {
+  display: block;
+  width: calc(var(--hud-unit) * 3.8);
+  height: calc(var(--hud-unit) * 3.8);
+  transform: rotate(8deg);
 }
 
-#hud .hud-ammo-count {
-  display: flex;
-  align-items: baseline;
-  gap: calc(var(--hud-unit) * 0.5);
-  font-family: var(--hud-font-num);
-  font-weight: 800;
-  line-height: 1;
+#hud .hud-score-icon .hud-icon {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- Subtitle band, above the bottom center ---------- */
+
+#hud .hud-subtitle {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--hud-unit) * 11.5);
+  transform: translateX(-50%);
+  max-width: min(calc(var(--hud-unit) * 60), 56vw);
+  margin: 0;
+  padding: calc(var(--hud-unit) * 0.6) calc(var(--hud-unit) * 1.4);
+  background: var(--hlk-ink-night);
   color: var(--hlk-bone);
-  /* Ink outline around the numbers so they read on any background. */
-  -webkit-text-stroke: calc(var(--hud-unit) * 0.3) var(--hlk-ink);
-  paint-order: stroke fill;
-  text-shadow: 0 calc(var(--hud-unit) * 0.25) 0 var(--hlk-ink);
+  border: var(--hud-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 0.5);
+  font-family: var(--hud-font-text);
+  font-size: calc(var(--hud-unit) * 1.7);
+  line-height: 1.3;
+  text-align: center;
 }
 
-#hud .hud-ammo-current {
-  font-size: calc(var(--hud-unit) * 5);
+/* ---------- Crosshair, screen center ---------- */
+
+#hud .hud-crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--hud-unit) * 3);
+  height: calc(var(--hud-unit) * 3);
+  transform: translate(-50%, -50%);
 }
 
-#hud .hud-ammo-max {
-  font-size: calc(var(--hud-unit) * 2.6);
-  color: var(--hlk-mist);
+#hud .hud-crosshair svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }

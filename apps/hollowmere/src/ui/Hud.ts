@@ -1,7 +1,20 @@
 import { PALETTE_TOKENS, paletteHex } from '../render/palette';
 import './hud.css';
-import { renderHudMarkup } from './hudMarkup';
-import { type HudState, MOCK_HUD_STATE } from './hudModel';
+import { type HudHook, hudHookSelector, ORDERS_CHECK, renderHudMarkup } from './hudMarkup';
+import {
+  BOSS_SEGMENTS,
+  clampBossSegments,
+  clampWax,
+  formatScore,
+  healthLabel,
+  type HudState,
+  MOCK_HUD_STATE,
+  ordersDone,
+  ordersProgressText,
+  sameStrings,
+  streakFillPercent,
+  waxPercent,
+} from './hudModel';
 
 /** CSS variable name for a palette token, for example `--hlk-night-navy`. */
 export function paletteCssVar(token: string): string {
@@ -13,13 +26,57 @@ function cssHex(token: Parameters<typeof paletteHex>[0]): string {
   return `#${paletteHex(token).toString(16).padStart(6, '0')}`;
 }
 
+const NO_HINTS: readonly string[] = [];
+
 /**
  * The HUD: plain HTML and CSS layered over the canvas. Everything lives under one
  * root element, so screenshot mode can hide the whole HUD with `setVisible(false)`.
- * The look test shows a static mockup; `render` redraws it from a new state.
+ *
+ * The markup is built once. The constructor keeps references to the `data-hud` hooks,
+ * and every setter compares with the value it last wrote and returns early when it is
+ * the same, so a per frame sync writes nothing and builds no strings (requirement 17.7).
+ * Text from the pack is only ever set with `textContent`.
  */
 export class Hud {
   readonly root: HTMLElement;
+
+  private readonly ordersTitle: HTMLElement;
+  private readonly ordersGoalRow: HTMLElement;
+  private readonly ordersCheck: HTMLElement;
+  private readonly ordersGoal: HTMLElement;
+  private readonly ordersProgress: HTMLElement;
+  private readonly ordersHints: HTMLElement;
+  private readonly boss: HTMLElement;
+  private readonly bossSegments: HTMLElement;
+  private readonly questionScroll: HTMLElement;
+  private readonly question: HTMLElement;
+  private readonly rematch: HTMLElement;
+  private readonly waxLabel: HTMLElement;
+  private readonly waxBar: HTMLElement;
+  private readonly waxFill: HTMLElement;
+  private readonly streakCount: HTMLElement;
+  private readonly streakFill: HTMLElement;
+  private readonly score: HTMLElement;
+  private readonly crosshair: HTMLElement;
+  private readonly subtitle: HTMLElement;
+
+  // The last written values. `undefined` means "never written", so the first call always writes.
+  private lastTitle: string | undefined;
+  private lastGoal: string | undefined;
+  private lastDone: number | undefined;
+  private lastQuota: number | undefined;
+  private lastHints: readonly string[] | undefined;
+  private lastPrompt: string | undefined;
+  private lastRematch: boolean | undefined;
+  private lastWax: number | undefined;
+  private lastWaxPercent: number | undefined;
+  private lastWaxLabel: string | undefined;
+  private lastStreak: number | undefined;
+  private lastStreakFill: number | undefined;
+  private lastScore: number | undefined;
+  private lastBoss: number | null | undefined;
+  private lastCrosshair: boolean | undefined;
+  private lastSubtitle: string | null | undefined;
 
   constructor(parent: HTMLElement = document.body, state: HudState = MOCK_HUD_STATE) {
     this.root = document.createElement('div');
@@ -30,13 +87,162 @@ export class Hud {
     for (const token of PALETTE_TOKENS) {
       this.root.style.setProperty(paletteCssVar(token), cssHex(token));
     }
+    // The only innerHTML write: the skeleton, once. Everything after goes through the setters.
+    this.root.innerHTML = renderHudMarkup(state);
+
+    this.ordersTitle = this.hook('orders-title');
+    this.ordersGoalRow = this.hook('orders-goal-row');
+    this.ordersCheck = this.hook('orders-check');
+    this.ordersGoal = this.hook('orders-goal');
+    this.ordersProgress = this.hook('orders-progress');
+    this.ordersHints = this.hook('orders-hints');
+    this.boss = this.hook('boss');
+    this.bossSegments = this.hook('boss-segments');
+    this.questionScroll = this.hook('question-scroll');
+    this.question = this.hook('question');
+    this.rematch = this.hook('rematch');
+    this.waxLabel = this.hook('wax-label');
+    this.waxBar = this.hook('wax-bar');
+    this.waxFill = this.hook('wax-fill');
+    this.streakCount = this.hook('streak-count');
+    this.streakFill = this.hook('streak-fill');
+    this.score = this.hook('score');
+    this.crosshair = this.hook('crosshair');
+    this.subtitle = this.hook('subtitle');
+
+    // Seed the caches, so later calls with the same values return early.
     this.render(state);
     parent.appendChild(this.root);
   }
 
-  /** Redraws the HUD from a state. Not for the render loop: it rebuilds the markup. */
+  private hook(name: HudHook): HTMLElement {
+    const element = this.root.querySelector<HTMLElement>(hudHookSelector(name));
+    if (!element) throw new Error(`HUD markup is missing the "${name}" hook`);
+    return element;
+  }
+
+  /** Applies a whole state through the change only setters. Does not rebuild the markup. */
   render(state: HudState): void {
-    this.root.innerHTML = renderHudMarkup(state);
+    const { orders } = state;
+    this.setOrders(orders.title, orders.goal, orders.done, orders.quota, orders.hints);
+    this.setQuestion(state.question.prompt, state.question.rematch);
+    this.setWax(state.wax);
+    this.setStreak(state.streak);
+    this.setScore(state.score);
+    this.setBoss(state.boss);
+    this.setCrosshair(state.crosshair);
+    this.setSubtitle(state.subtitle);
+  }
+
+  /** The orders box: title, zone goal with "2 of 3", and control hints (Zone 1). Empty hints hide the list. */
+  setOrders(title: string, goal: string, done: number, quota: number, hints: readonly string[] = NO_HINTS): void {
+    if (title !== this.lastTitle) {
+      this.lastTitle = title;
+      this.ordersTitle.textContent = title;
+    }
+    if (goal !== this.lastGoal) {
+      this.lastGoal = goal;
+      this.ordersGoal.textContent = goal;
+    }
+    if (done !== this.lastDone || quota !== this.lastQuota) {
+      this.lastDone = done;
+      this.lastQuota = quota;
+      this.ordersProgress.textContent = ordersProgressText(done, quota);
+      const isDone = ordersDone(done, quota);
+      this.ordersGoalRow.classList.toggle('is-done', isDone);
+      this.ordersCheck.textContent = isDone ? ORDERS_CHECK : '';
+    }
+    if (this.lastHints === undefined || !sameStrings(hints, this.lastHints)) {
+      this.lastHints = hints;
+      this.ordersHints.replaceChildren();
+      for (const hint of hints) {
+        const item = document.createElement('li');
+        item.className = 'hud-hint';
+        item.textContent = hint;
+        this.ordersHints.appendChild(item);
+      }
+      this.ordersHints.hidden = hints.length === 0;
+    }
+  }
+
+  /** The question scroll (a polite live region). An empty prompt hides the parchment. */
+  setQuestion(prompt: string, rematch: boolean): void {
+    if (prompt !== this.lastPrompt) {
+      this.lastPrompt = prompt;
+      this.question.textContent = prompt;
+      this.questionScroll.classList.toggle('is-empty', prompt === '');
+    }
+    if (rematch !== this.lastRematch) {
+      this.lastRematch = rematch;
+      this.rematch.hidden = !rematch;
+    }
+  }
+
+  /** The candle: bar width from `waxPercent`, label from the kit `healthLabel`. */
+  setWax(wax: number): void {
+    if (Object.is(wax, this.lastWax)) return;
+    this.lastWax = wax;
+    const percent = waxPercent(wax);
+    if (percent !== this.lastWaxPercent) {
+      this.lastWaxPercent = percent;
+      this.waxFill.style.width = `${percent}%`;
+      this.waxBar.setAttribute('aria-valuenow', String(percent));
+    }
+    const label = healthLabel(clampWax(wax));
+    if (label !== this.lastWaxLabel) {
+      this.lastWaxLabel = label;
+      this.waxLabel.textContent = label;
+    }
+  }
+
+  /**
+   * The streak meter: the count, and the bar filled by `streakFillPercent` (full at
+   * `STREAK_FILL_MAX`). The bonus marker at `STREAK_BONUS_FROM` is static, set in the markup.
+   */
+  setStreak(streak: number): void {
+    if (Object.is(streak, this.lastStreak)) return;
+    this.lastStreak = streak;
+    this.streakCount.textContent = String(streak);
+    const percent = streakFillPercent(streak);
+    if (percent !== this.lastStreakFill) {
+      this.lastStreakFill = percent;
+      this.streakFill.style.width = `${percent}%`;
+    }
+  }
+
+  setScore(score: number): void {
+    if (Object.is(score, this.lastScore)) return;
+    this.lastScore = score;
+    this.score.textContent = formatScore(score);
+  }
+
+  /** The Pumpkin Warden bar: segments left (0 to 3), or null to hide it. */
+  setBoss(segmentsLeft: number | null): void {
+    const left = segmentsLeft === null ? null : clampBossSegments(segmentsLeft);
+    if (left === this.lastBoss) return;
+    this.lastBoss = left;
+    this.boss.hidden = left === null;
+    if (left === null) return;
+    const segments = this.bossSegments.children;
+    for (let i = 0; i < BOSS_SEGMENTS && i < segments.length; i++) {
+      segments[i]?.classList.toggle('is-broken', i >= left);
+    }
+    this.bossSegments.setAttribute('aria-valuenow', String(left));
+  }
+
+  setCrosshair(visible: boolean): void {
+    if (visible === this.lastCrosshair) return;
+    this.lastCrosshair = visible;
+    this.crosshair.hidden = !visible;
+  }
+
+  /** The subtitle band above the bottom center. Null or empty hides it. */
+  setSubtitle(text: string | null): void {
+    const value = text === '' ? null : text;
+    if (value === this.lastSubtitle) return;
+    this.lastSubtitle = value;
+    this.subtitle.textContent = value ?? '';
+    this.subtitle.hidden = value === null;
   }
 
   get visible(): boolean {

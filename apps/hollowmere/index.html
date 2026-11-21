@@ -16,7 +16,8 @@
       #app { position: fixed; inset: 0; }
       canvas { display: block; }
       #lock-hint {
-        position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%);
+        /* Above the HUD subtitle band (about 168 px from the bottom at 1080p, up to 3 lines). */
+        position: fixed; left: 50%; bottom: 32%; transform: translateX(-50%);
         padding: 10px 18px; border: 3px solid #0E0F14; border-radius: 6px;
         background: #EDE3CF; color: #0E0F14;
         font: 18px "Special Elite", "Courier New", monospace; text-align: center;

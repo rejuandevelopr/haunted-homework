@@ -1,10 +1,61 @@
-import { clampWax, healthLabel, type HudAbility, type HudState, waxPercent } from './hudModel';
+import {
+  BOSS_SEGMENTS,
+  clampBossSegments,
+  clampWax,
+  formatScore,
+  healthLabel,
+  type HudAbility,
+  type HudState,
+  ordersDone,
+  ordersProgressText,
+  STREAK_MARKER_PERCENT,
+  streakFillPercent,
+  waxPercent,
+} from './hudModel';
 
 /**
- * Builds the HUD markup as a string. Pure, so tests can run in node without a DOM.
+ * Builds the HUD markup as a string, once, when the HUD is created. Pure, so tests can
+ * run in node without a DOM. Every element the game updates carries a stable
+ * `data-hud` hook; `Hud` queries the hooks once and from then on only sets
+ * `textContent`, style, attributes or classes on them (requirement 17.7).
  * Colors are never written here: every fill and stroke is a CSS class that reads a
  * palette variable (see hud.css).
  */
+
+/** Every `data-hud` hook in the markup. Each appears exactly once. */
+export const HUD_HOOKS = [
+  'orders-title',
+  'orders-goal-row',
+  'orders-check',
+  'orders-goal',
+  'orders-progress',
+  'orders-hints',
+  'boss',
+  'boss-segments',
+  'question-scroll',
+  'question',
+  'rematch',
+  'wax-label',
+  'wax-bar',
+  'wax-fill',
+  'streak-count',
+  'streak-fill',
+  'streak-marker',
+  'score',
+  'crosshair',
+  'subtitle',
+] as const;
+
+export type HudHook = (typeof HUD_HOOKS)[number];
+
+/** The CSS selector of a hook, for `querySelector`. */
+export function hudHookSelector(hook: HudHook): string {
+  return `[data-hud="${hook}"]`;
+}
+
+function hook(name: HudHook): string {
+  return `data-hud="${name}"`;
+}
 
 const ESCAPES: Readonly<Record<string, string>> = {
   '&': '&amp;',
@@ -18,6 +69,9 @@ export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
 }
 
+/** The check mark shown in the orders checkbox once the zone goal is reached. */
+export const ORDERS_CHECK = '\u2713';
+
 const ICON_OPEN = '<svg class="hud-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">';
 
 /** Cartoon icons on a 48 x 48 grid, thick ink strokes, palette classes only. */
@@ -30,14 +84,73 @@ const ABILITY_ICONS: Readonly<Record<HudAbility['icon'], string>> = {
   shield: `${ICON_OPEN}<path class="fill-mist ink-stroke" d="M24 5l15 5v12c0 10-6 17-15 21C15 39 9 32 9 22V10z"/><path class="fill-bone ink-stroke" d="M24 14c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z"/></svg>`,
 };
 
+/** A flame badge with a small ghost in it: the streak meter. */
+const STREAK_ICON =
+  `${ICON_OPEN}` +
+  `<path class="fill-pumpkin ink-stroke" d="M24 3c3 7 14 12 14 26a14 14 0 0 1-28 0c0-7 4-11 7-15 1 4 3 6 5 6-2-7-1-12 2-17z"/>` +
+  `<path class="fill-bone ink-stroke" d="M17 41V29a7 7 0 0 1 14 0v12l-3.5-2.5L24 41l-3.5-2.5z"/>` +
+  `<circle class="fill-ink" cx="21.5" cy="29.5" r="1.5"/><circle class="fill-ink" cx="26.5" cy="29.5" r="1.5"/>` +
+  `</svg>`;
+
+/** A small brass lantern next to the score. */
+const SCORE_ICON =
+  `${ICON_OPEN}` +
+  `<path class="no-fill ink-stroke" d="M18 11a6 6 0 0 1 12 0"/>` +
+  `<rect class="fill-pumpkin ink-stroke" x="15" y="10" width="18" height="6" rx="2"/>` +
+  `<rect class="fill-candle ink-stroke" x="14" y="16" width="20" height="22" rx="4"/>` +
+  `<path class="fill-pumpkin ink-stroke" d="M24 21c2 3 4 5 4 8a4 4 0 0 1-8 0c0-3 2-5 4-8z"/>` +
+  `<rect class="fill-pumpkin ink-stroke" x="15" y="38" width="18" height="5" rx="2"/>` +
+  `</svg>`;
+
+function hidden(isHidden: boolean): string {
+  return isHidden ? ' hidden' : '';
+}
+
 function renderOrders(state: HudState): string {
-  const items = state.orders.items
-    .map(
-      (item) =>
-        `<li class="hud-order${item.done ? ' is-done' : ''}"><span class="hud-checkbox" aria-hidden="true">${item.done ? '&#10003;' : ''}</span><span>${escapeHtml(item.text)}</span></li>`,
-    )
-    .join('');
-  return `<section class="hud-orders" aria-label="Orders"><h2 class="hud-tag hud-orders-title">${escapeHtml(state.orders.title)}</h2><ul class="hud-order-list">${items}</ul></section>`;
+  const { title, goal, done, quota, hints } = state.orders;
+  const isDone = ordersDone(done, quota);
+  const hintItems = hints.map((hint) => `<li class="hud-hint">${escapeHtml(hint)}</li>`).join('');
+  return (
+    `<section class="hud-orders" aria-label="Orders">` +
+    `<h2 class="hud-tag hud-orders-title" ${hook('orders-title')}>${escapeHtml(title)}</h2>` +
+    `<div class="hud-order-box">` +
+    `<p class="hud-order${isDone ? ' is-done' : ''}" ${hook('orders-goal-row')}>` +
+    `<span class="hud-checkbox" aria-hidden="true" ${hook('orders-check')}>${isDone ? ORDERS_CHECK : ''}</span>` +
+    `<span class="hud-order-text" ${hook('orders-goal')}>${escapeHtml(goal)}</span>` +
+    `<span class="hud-order-progress" ${hook('orders-progress')}>${ordersProgressText(done, quota)}</span>` +
+    `</p>` +
+    `<ul class="hud-hints" ${hook('orders-hints')}${hidden(hints.length === 0)}>${hintItems}</ul>` +
+    `</div></section>`
+  );
+}
+
+function renderBoss(state: HudState): string {
+  const left = state.boss === null ? BOSS_SEGMENTS : clampBossSegments(state.boss);
+  let segments = '';
+  for (let i = 0; i < BOSS_SEGMENTS; i++) {
+    segments += `<span class="hud-boss-segment${i < left ? '' : ' is-broken'}"></span>`;
+  }
+  return (
+    `<section class="hud-boss" ${hook('boss')}${hidden(state.boss === null)}>` +
+    `<div class="hud-tag hud-boss-name">THE PUMPKIN WARDEN</div>` +
+    `<div class="hud-boss-bar" role="meter" aria-label="Pumpkin Warden shell" aria-valuemin="0" aria-valuemax="${BOSS_SEGMENTS}" aria-valuenow="${left}" ${hook('boss-segments')}>${segments}</div>` +
+    `</section>`
+  );
+}
+
+function renderQuestion(state: HudState): string {
+  const { prompt, rematch } = state.question;
+  // The scroll is a polite live region, so a new prompt is read out without interrupting (requirement 17.9).
+  return (
+    `<section class="hud-scroll${prompt === '' ? ' is-empty' : ''}" role="status" aria-live="polite" aria-atomic="true" ${hook('question-scroll')}>` +
+    `<span class="hud-tag hud-rematch" ${hook('rematch')}${hidden(!rematch)}>REMATCH</span>` +
+    `<p class="hud-scroll-text" ${hook('question')}>${escapeHtml(prompt)}</p>` +
+    `</section>`
+  );
+}
+
+function renderTop(state: HudState): string {
+  return `<div class="hud-top">${renderBoss(state)}${renderQuestion(state)}</div>`;
 }
 
 function renderHealth(state: HudState): string {
@@ -53,10 +166,25 @@ function renderHealth(state: HudState): string {
     `<section class="hud-health" aria-label="Candle health">` +
     `<div class="hud-badge hud-badge-candle">${badge}</div>` +
     `<div class="hud-health-main">` +
-    `<div class="hud-tag hud-health-label">${escapeHtml(healthLabel(wax))}</div>` +
-    `<div class="hud-bar" role="meter" aria-label="Candle wax" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">` +
-    `<div class="hud-bar-fill" style="width:${percent}%"></div></div>` +
+    `<div class="hud-tag hud-health-label" ${hook('wax-label')}>${escapeHtml(healthLabel(wax))}</div>` +
+    `<div class="hud-bar" role="meter" aria-label="Candle wax" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" ${hook('wax-bar')}>` +
+    `<div class="hud-bar-fill" style="width:${percent}%" ${hook('wax-fill')}></div></div>` +
     `</div></section>`
+  );
+}
+
+function renderStreak(state: HudState): string {
+  // The fill grows to full at STREAK_FILL_MAX; the marker shows where the kit streak bonus starts (requirement 17.4).
+  return (
+    `<section class="hud-streak" aria-label="Streak">` +
+    `<div class="hud-badge hud-badge-streak">${STREAK_ICON}</div>` +
+    `<div class="hud-streak-main">` +
+    `<div class="hud-streak-head"><span class="hud-tag hud-streak-label">STREAK</span>` +
+    `<span class="hud-num hud-streak-count" ${hook('streak-count')}>${state.streak}</span></div>` +
+    `<div class="hud-bar hud-streak-bar" aria-hidden="true">` +
+    `<div class="hud-streak-fill" style="width:${streakFillPercent(state.streak)}%" ${hook('streak-fill')}></div>` +
+    `<span class="hud-streak-marker" style="left:${STREAK_MARKER_PERCENT}%" ${hook('streak-marker')}></span>` +
+    `</div></div></section>`
   );
 }
 
@@ -74,27 +202,50 @@ function renderAbilities(state: HudState): string {
   return `<ul class="hud-abilities" aria-label="Abilities">${slots}</ul>`;
 }
 
-function renderAmmo(state: HudState): string {
-  const { current, max } = state.ammo;
-  const lantern =
-    `<svg class="hud-icon" viewBox="0 0 48 64" aria-hidden="true" focusable="false">` +
-    `<path class="ink-stroke no-fill" d="M17 12c0-6 14-6 14 0"/>` +
-    `<path class="fill-ink ink-stroke" d="M12 14h24l-3 6H15z"/>` +
-    `<path class="fill-pumpkin ink-stroke" d="M15 20h18l3 22H12z"/>` +
-    `<path class="fill-candle ink-stroke" d="M24 25c3 4 6 6 6 10a6 6 0 0 1-12 0c0-4 3-6 6-10z"/>` +
-    `<path class="fill-ink ink-stroke" d="M10 42h28l-3 8H13z"/>` +
-    `</svg>`;
+function renderBottomCenter(state: HudState): string {
+  // The ability row sits next to the streak meter (requirement 22.9).
+  return `<div class="hud-bottom-center">${renderStreak(state)}${renderAbilities(state)}</div>`;
+}
+
+function renderScore(state: HudState): string {
   return (
-    `<section class="hud-ammo" aria-label="Ammo">` +
-    `<div class="hud-badge hud-badge-ammo">${lantern}</div>` +
-    `<div class="hud-ammo-main">` +
-    `<div class="hud-tag hud-ammo-label">LANTERN OIL</div>` +
-    `<div class="hud-ammo-count"><span class="hud-ammo-current">${current}</span><span class="hud-ammo-max">/ ${max}</span></div>` +
-    `</div></section>`
+    `<section class="hud-score" aria-label="Score">` +
+    `<span class="hud-num hud-score-label">SCORE:</span>` +
+    `<span class="hud-num hud-score-value" ${hook('score')}>${formatScore(state.score)}</span>` +
+    `<span class="hud-score-icon">${SCORE_ICON}</span>` +
+    `</section>`
   );
 }
 
-/** The inside of the HUD root element. */
+function renderCrosshair(state: HudState): string {
+  return (
+    `<div class="hud-crosshair" aria-hidden="true" ${hook('crosshair')}${hidden(!state.crosshair)}>` +
+    `<svg viewBox="0 0 32 32" focusable="false">` +
+    `<circle class="no-fill ink-stroke-wide" cx="16" cy="16" r="9"/><circle class="no-fill bone-stroke" cx="16" cy="16" r="9"/>` +
+    `<circle class="fill-bone ink-stroke" cx="16" cy="16" r="2"/>` +
+    `</svg></div>`
+  );
+}
+
+function renderSubtitle(state: HudState): string {
+  const text = state.subtitle ?? '';
+  return `<p class="hud-subtitle" ${hook('subtitle')}${hidden(text === '')}>${escapeHtml(text)}</p>`;
+}
+
+/**
+ * The inside of the HUD root element, built once: orders top left, question scroll top
+ * center (with the boss bar above it), candle health bottom left, streak meter bottom
+ * center, score bottom right, a subtitle band above the bottom center and the crosshair.
+ * The Lantern Blaster has unlimited shots, so there is no ammo readout.
+ */
 export function renderHudMarkup(state: HudState): string {
-  return renderOrders(state) + renderHealth(state) + renderAbilities(state) + renderAmmo(state);
+  return (
+    renderOrders(state) +
+    renderTop(state) +
+    renderHealth(state) +
+    renderBottomCenter(state) +
+    renderScore(state) +
+    renderSubtitle(state) +
+    renderCrosshair(state)
+  );
 }
