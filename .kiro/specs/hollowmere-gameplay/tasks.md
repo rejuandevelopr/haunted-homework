@@ -207,7 +207,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - In headless Chrome the pointer lock is refused, so Play showed "Click to aim with the mouse" and the run kept going, as required by 4.3. Console had 0 errors and 0 warnings.
   - [x] 8.9 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "8: title, settings and pause menus"
 
-- [~] 9. [MUST] Gameplay HUD rework (Req 17.1 to 17.10) Visual
+- [x] 9. [MUST] Gameplay HUD rework (Req 17.1 to 17.10) Visual
   - [x] 9.1 Remove `ammo` from `HudState` and the ammo readout from `hudMarkup.ts`; update `hud.test.ts` to assert it is gone
     - _Requirements: 17.2_
   - [x] 9.2 Build the HUD markup once with `data-hud` hooks and add the change only setters of design section 7 (`setOrders`, `setQuestion`, `setWax`, `setStreak`, `setScore`, `setBoss`, `setCrosshair`, `setSubtitle`); the question scroll is `role="status"` with `aria-live="polite"`
@@ -228,7 +228,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Fixed: the streak bonus marker was an ink tick on the ink-night track and could not be seen. It is now a bone tick with ink sides, readable on the empty track and on the pumpkin fill.
       - Left as is: the concept's jagged parchment edges, melting candle with drips and the wider candle frame (flat CSS shapes, palette only); the streak count next to the STREAK tag (not in the concept, kept for 17.4); the look test skeleton in the street until task 18; no wisps, blaster or skeleton gameplay yet (tasks 10 onward).
       - Subtitle and REMATCH state: no dev hook exists for them, so for `9-after-subtitle.png` the subtitle text and the REMATCH tag were set on the HUD elements through `browser_evaluate` (screenshot only, no production or debug code added). Console had 0 errors and 0 warnings.
-  - [-] 9.7 End of task: app tests, app typecheck, commit "9: gameplay HUD"
+  - [x] 9.7 End of task: app tests, app typecheck, commit "9: gameplay HUD"
 
 - [ ] 10. [MUST] Lantern Blaster, crosshair and keyboard aiming (Req 5.1 to 5.8) Visual, Budget
   - [ ] 10.1 `src/entities/models/blasterModel.ts`: `buildBlasterModel(materials)` returning `root`, `muzzle`, `chambers` and `hull`, built from low poly shapes with the shared toon material, palette colors and an inverted hull outline (see design "Replaceable models")

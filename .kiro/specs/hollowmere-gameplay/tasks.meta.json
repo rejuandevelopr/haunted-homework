@@ -67,6 +67,10 @@
     "7.4 Property test: input during the card never fires a shot": {
       "status": "passed",
       "lastRunTimestamp": 1795202207687
+    },
+    "9.4 Property test: the streak meter fill tracks the session streak": {
+      "status": "passed",
+      "lastRunTimestamp": 1795288677416
     }
   },
   "executionHistory": {
@@ -453,6 +457,97 @@
         "executionId": "fca39906-cd21-4685-a456-7e824a146161",
         "chatSessionId": "sess_38fd0bf5-fc36-4adb-9c02-edf307cf7ca7",
         "timestamp": 1795203647754
+      }
+    ],
+    "9.1 Remove `ammo` from `HudState` and the ammo readout from `hudMarkup.ts`; update `hud.test.ts` to assert it is gone": [
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795287897698
+      },
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795287982494
+      }
+    ],
+    "9.2 Build the HUD markup once with `data-hud` hooks and add the change only setters of design section 7 (`setOrders`, `setQuestion`, `setWax`, `setStreak`, `setScore`, `setBoss`, `setCrosshair`, `setSubtitle`); the question scroll is `role=\"status\"` with `aria-live=\"polite\"`": [
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795287987078
+      },
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795288453787
+      }
+    ],
+    "9.3 Streak fill in `hudModel.ts` (`STREAK_FILL_MAX = 10`, marker at `STREAK_BONUS_FROM`)": [
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795288457913
+      },
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795288603148
+      }
+    ],
+    "9.4 Property test: the streak meter fill tracks the session streak": [
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795288606988
+      },
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795288695024
+      }
+    ],
+    "9.5 `Game` writes the HUD from `SessionHost.state` and the candle, with no strings built unless a value changed": [
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795288702430
+      },
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795289051329
+      }
+    ],
+    "9.6 Visual: screenshot in Market Street, compared with `gameplay.jpg` (orders top left, scroll top center, candle bottom left, streak bottom center, score bottom right, subtitle band)": [
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795289060425
+      },
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795289346528
+      }
+    ],
+    "9.7 End of task: app tests, app typecheck, commit \"9: gameplay HUD\"": [
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795289351018
+      },
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795289451556
+      }
+    ],
+    "9. [MUST] Gameplay HUD rework (Req 17.1 to 17.10) Visual": [
+      {
+        "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
+        "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
+        "timestamp": 1795289451622
       }
     ]
   }
