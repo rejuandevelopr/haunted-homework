@@ -553,6 +553,88 @@
   text-align: center;
 }
 
+/* ---------- Explanation card, above the subtitle band ---------- */
+
+/* A parchment card after a wrong answer. It sits in the HUD layer, so the world slows down behind it
+   and the street and the split wisps stay in view. The heading tag hangs on its top edge. */
+#hud .hud-card {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--hud-unit) * 10.5);
+  transform: translateX(-50%);
+  width: min(calc(var(--hud-unit) * 48), 62vw);
+  padding: calc(var(--hud-unit) * 2.4) calc(var(--hud-unit) * 2.2) calc(var(--hud-unit) * 1.4);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(var(--hud-unit) * 0.8);
+  background: var(--hlk-bone);
+  color: var(--hlk-ink);
+  border: var(--hud-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 0.6);
+  box-shadow:
+    0 calc(var(--hud-unit) * 0.35) 0 var(--hlk-ink),
+    0 0 calc(var(--hud-unit) * 3) var(--hlk-candle);
+}
+
+#hud .hud-card-heading {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -55%) rotate(-2deg);
+  background: var(--hlk-blood-candy);
+  color: var(--hlk-bone);
+  font-size: calc(var(--hud-unit) * 2.6);
+}
+
+#hud .hud-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--hud-unit) * 0.9);
+}
+
+#hud .hud-card-feedback,
+#hud .hud-card-explanation {
+  margin: 0;
+  font-family: var(--hud-font-text);
+  font-size: calc(var(--hud-unit) * 1.6);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+#hud .hud-card-explanation {
+  padding-top: calc(var(--hud-unit) * 0.8);
+  border-top: calc(var(--hud-unit) * 0.18) dashed var(--hlk-ink);
+}
+
+/* The right answer on a slime band, so the lesson is the first thing the eye finds. */
+#hud .hud-card-answer {
+  margin: 0;
+  padding: calc(var(--hud-unit) * 0.6) calc(var(--hud-unit) * 1.1);
+  background: var(--hlk-slime);
+  border: var(--hud-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 0.4);
+  font-family: var(--hud-font-num);
+  font-weight: 800;
+  font-size: calc(var(--hud-unit) * 2.2);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+#hud .hud-card-prompt {
+  margin: 0;
+  align-self: center;
+  padding: calc(var(--hud-unit) * 0.3) calc(var(--hud-unit) * 1.2);
+  background: var(--hlk-pumpkin);
+  border: var(--hud-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--hud-unit) * 0.4);
+  font-family: var(--hud-font-num);
+  font-weight: 800;
+  font-size: calc(var(--hud-unit) * 1.9);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
 /* ---------- Crosshair, screen center ---------- */
 
 #hud .hud-crosshair {

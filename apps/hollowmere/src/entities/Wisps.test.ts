@@ -221,6 +221,73 @@ describe('Wisps', () => {
     }
   });
 
+  it('a correct shot removes the shot wisp, fades the others away and ends the targets (requirement 7.2)', () => {
+    const { wisps } = make();
+    showFour(wisps);
+    wisps.update(0.1);
+    const set = createTargetSet();
+    wisps.writeTargets(set);
+    const bodyOf2 = 2 * 2;
+    const out = { x: 0, y: 0, z: 0 };
+    expect(wisps.resolveCorrect(2, out)).toBe(true);
+    expect(out.x).toBeCloseTo(set.x[bodyOf2]!, 6);
+    expect(out.y).toBeCloseTo(set.y[bodyOf2]!, 6);
+    expect(out.z).toBeCloseTo(set.z[bodyOf2]!, 6);
+    // The question is answered: no second shot, no targets.
+    expect(wisps.resolveCorrect(1, out)).toBe(false);
+    expect(wisps.resolveWrong(1, out)).toBe(false);
+    set.count = 0;
+    wisps.writeTargets(set);
+    expect(set.count).toBe(0);
+
+    const matrix = new Matrix4();
+    const scaleOf = (i: number): number => {
+      wisps.bodies.getMatrixAt(i, matrix);
+      return new Vector3().setFromMatrixScale(matrix).x;
+    };
+    wisps.update(0.15);
+    expect(scaleOf(2)).toBe(0);
+    expect(scaleOf(0)).toBeGreaterThan(0);
+    expect(scaleOf(0)).toBeLessThan(1);
+    wisps.update(0.2);
+    for (const i of [0, 1, 3]) expect(scaleOf(i)).toBe(0);
+  });
+
+  it('a wrong shot turns the wisp red and splits it into two that slide apart (requirement 8.1)', () => {
+    const { wisps, camera } = make();
+    camera.position.set(0, 1.6, 0);
+    showFour(wisps);
+    wisps.update(0.1);
+    const out = { x: 0, y: 0, z: 0 };
+    expect(wisps.resolveWrong(1, out)).toBe(true);
+    expect(wisps.bodies.count).toBe(OPTIONS.length + 1);
+    // Two red instances (the shot wisp and its twin), the others stay slime.
+    const colors = wisps.bodies.instanceColor!;
+    expect(colors.getX(1)).toBeGreaterThan(colors.getZ(1));
+    expect(colors.getX(OPTIONS.length)).toBe(colors.getX(1));
+    expect(colors.getY(0)).toBeGreaterThan(colors.getX(0));
+
+    const position = new Vector3();
+    const matrix = new Matrix4();
+    const distanceApart = (): number => {
+      wisps.bodies.getMatrixAt(1, matrix);
+      position.setFromMatrixPosition(matrix);
+      const a = position.clone();
+      wisps.bodies.getMatrixAt(OPTIONS.length, matrix);
+      position.setFromMatrixPosition(matrix);
+      return a.distanceTo(position);
+    };
+    wisps.update(0);
+    expect(distanceApart()).toBeCloseTo(0, 5);
+    wisps.update(0.5);
+    expect(distanceApart()).toBeGreaterThan(0.5);
+    // The next question starts from slime again.
+    showFour(wisps);
+    expect(wisps.bodies.count).toBe(OPTIONS.length);
+    expect(colors.getY(1)).toBeGreaterThan(colors.getX(1));
+    expect(wisps.resolveWrong(9, out)).toBe(false);
+  });
+
   it('rejects more options than a multiple choice question can have', () => {
     const { wisps } = make();
     const options = Array.from({ length: MAX_ANSWER_WISPS + 1 }, (_, i) => String(i));

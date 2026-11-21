@@ -260,7 +260,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Left as is: the concept's brown wood (palette rule: dark wood is night-navy, so the stock reads as a dark silhouette at night), the concept's second hand at the far right, the rounder hand-drawn shapes (code built low poly placeholder for the planned Blender model), and the mitten reads grey-bone in the moon shadow. The HUD ability row overlaps the lower blaster, as in the concept. No tracer or muzzle flash yet (VFX are tasks 12 and 31). The headless Chrome here runs at about 10 fps, so arrow key turning per second is slower there (frames are clamped to `MAX_DELTA`); the property test covers the rate. Console: 0 errors, 0 warnings.
   - [x] 10.10 End of task: app tests, app typecheck, commit "10: lantern blaster and aiming"
 
-- [~] 11. [MUST] Answer Wisps, sign atlas and world parchment (Req 6.1 to 6.7, 7.7) Visual, Budget
+- [x] 11. [MUST] Answer Wisps, sign atlas and world parchment (Req 6.1 to 6.7, 7.7) Visual, Budget
   - [x] 11.1 `src/rules/signLayout.ts` (`SIGN_MIN_TEXT_METERS = 0.19`, `minTextHeightMeters`, `fitSign` with an injected `measure`)
     - _Requirements: 6.3_
   - [x] 11.2 Property test: signs show the kit marker at a readable size
@@ -297,9 +297,9 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Budget (`?perf=1`, spawn pose, `drawCallsMax` over 3 s): first question with 4 wisps 162, `__wisps.show(0)` 158, `show(1)` 162, `show(5)` 162, the same as 11.7. The new body parts are merged into the one instanced body geometry, so they add no draw call. `update` is unchanged and allocates nothing.
       - `src/rules/wispPath.property.test.ts`: the property test now has an explicit 30 000 ms timeout (it took 3.8 s in the full parallel run); the property is unchanged.
       - Console: 0 errors, 0 warnings on every capture load after the edits settled (the dev server's hot reloads in between logged errors from half finished edits only).
-  - [-] 11.9 End of task: app tests, app typecheck, commit "11: answer wisps and parchment"
+  - [x] 11.9 End of task: app tests, app typecheck, commit "11: answer wisps and parchment"
 
-- [ ] 12. [MUST] Correct burst, wrong split and the explanation card (Req 7.1 to 7.6, 8.1 to 8.10) Visual
+- [-] 12. [MUST] Correct burst, wrong split and the explanation card (Req 7.1 to 7.6, 8.1 to 8.10) Visual
   - [ ] 12.1 `src/entities/Vfx.ts`: one fixed pool of 256 instanced flat sprites in the overlay scene (candy, puffy smoke, flash)
     - _Requirements: 7.2, 19.5_
   - [ ] 12.2 Correct: wisp burst into light and candy, other wisps fade, progress +1, HUD from the session, next question after 0.6 s
@@ -312,6 +312,14 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - **Property 29: The explanation card teaches the right answer**
     - **Validates: Requirements 8.3, 8.10**
   - [ ] 12.6 Visual: screenshot of a correct burst and of the explanation card (Playwright MCP), compared with `gameplay.jpg` for HUD style
+    - Task notes (screenshots `.shots/12-before.png`, `12-burst.png`, `12-burst2.png`, `12-card.png`, `12-card-early.png`, `12-after.png`, 1920x1080, Playwright MCP at `?screen=play&seed=1`; the wisp was shot with the digit keys and each screenshot was taken inside the same `browser_run_code_unsafe` call as the key press, because the headless Chrome here renders at about 1.5 fps, so game time runs slowly there; task 14 is not done, so the look test street stands in for the Graveyard Gate):
+      - Correct burst (`12-burst.png`, `12-burst2.png`): digit 2 shoots the "2/4" wisp. A candle flash star pops where it was, puffy bone and mist smoke clouds with an ink rim follow, and wrapped candy in pumpkin, candle, slime, bone and mist sprays out and falls. The other three wisps shrink away within 0.3 s. The orders box reads "1 of 2", the streak "1", the score 100 and the streak bar fills, all from the session. The next question ("What is 1/2 + 1/4?") shows about 0.6 s after the shot.
+      - Wrong answer (`12-card.png`, `12-after.png`): the "1/4" wisp turns blood-candy red and splits into two red wisps that slide apart, with a red flash and puffs. The card shows at once: a blood-candy "Not quite!" tag on the top edge, the distractor reason, a dashed rule, the explanation, the right answer on a slime band ("Right answer: 2/4") and, after the lock, the pumpkin "Press any key to continue" tag. A key press before the lock changed nothing; after it the card closed and the next question showed. Console: 0 errors, 0 warnings.
+      - Matches `gameplay.jpg` for HUD style: bone parchment with ink outline and candle glow (same as the question scroll), pumpkin tag, Special Elite for the lesson text and the bold condensed sans for the tags and the answer, palette variables only.
+      - Fixed: in the first pass the card sat in the screen middle and hid the wisps and the split. It now sits lower (bottom 10.5 units, smaller text), so the red twins and the other wisps stay in view above it, and it ends just above the streak meter.
+      - Fixed: the candy was too small to read at 6 m (about 30 px). It is now 0.42 to 0.56 m, about 50 px at 1080p.
+      - Left as is: the concept has no card or burst, so layout and shapes follow the HUD and the art-style VFX list. The smoke is one cloud shape that grows and fades, not a drawn flipbook (noted in `ASSETS.md`). The card covers the signs of the wisps behind it while it shows. The narrator roast line comes with the narrator task.
+      - Not done on purpose (later tasks): zone completion and the zone transition after the quota (task 14), the results screen after the last zone (task 16), wax loss for a wrong answer (task 13), the skeleton collapse (task 18). Until then an answer after the quota only shows the next question.
   - [ ] 12.7 End of task: app tests, app typecheck, commit "12: correct and wrong answer feedback"
 
 - [ ] 13. [MUST] Candle health in play: wrong answer wax and the relight (Req 11.1 to 11.11) Visual

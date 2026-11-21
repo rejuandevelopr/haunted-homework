@@ -9,6 +9,7 @@ import { PlayerInput } from './entities/PlayerInput';
 import { LOOK_SENSITIVITY } from './entities/playerMath';
 import { TitleFlyThrough } from './entities/TitleFlyThrough';
 import { loadSignFont } from './entities/SignAtlas';
+import { Vfx } from './entities/Vfx';
 import { Wisps } from './entities/Wisps';
 import { loadScrollFont, WorldScroll } from './entities/WorldScroll';
 import { CameraAim } from './game/CameraAim';
@@ -38,6 +39,7 @@ import { NIGHT, TimeOfDay } from './render/timeOfDay';
 import { FOG_GLOW_UNIFORMS, HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
 import type { DevTools } from './debug/devTools';
 import { createSafeStorage, loadSettings, saveSettings } from './rules/storage';
+import { ExplanationCard } from './ui/ExplanationCard';
 import { Hud } from './ui/Hud';
 import { Menus } from './ui/screens/Menus';
 
@@ -120,6 +122,14 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   const embers = new Embers(level.lightAnchors);
   overlay.add(embers);
 
+  // The comic sprites of a correct burst and a wrong puff: one pool, one instanced draw, in the overlay
+  // (no ink lines on sprites). Empty until an answer is given.
+  const vfx = new Vfx();
+  overlay.add(vfx.object);
+
+  // The explanation card lives in the HUD layer, so it stays outside the simulation time scale.
+  const card = new ExplanationCard(hud.root);
+
   // The Lantern Blaster at the bottom right, lit like the street around it, and the shot: the camera
   // ray against the targets, stopped by the street's colliders.
   const blaster = new Blaster(camera, buildBlasterModel(createBlasterMaterials()), { hemisphere, keyLight });
@@ -145,6 +155,10 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   renderer.webgl.initTexture(wisps.atlas.texture);
   renderer.webgl.initTexture(worldScroll.texture);
   for (const mesh of warmMeshes) mesh.visible = false;
+  // The sprite shader too: compile it with one sprite shown, then empty the pool again.
+  vfx.puffWrong(0, 0, 0);
+  renderer.webgl.compile(overlay, camera);
+  vfx.clear();
 
   // The play area for the shadow map: the box around every layout entry, so the whole
   // street casts and receives shadows. The frustum is fitted to it.
@@ -217,6 +231,8 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     aim,
     wisps,
     presenter,
+    vfx,
+    card,
     renderer,
     world: {
       update(simDt, elapsed) {

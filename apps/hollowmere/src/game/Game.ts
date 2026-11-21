@@ -2,19 +2,21 @@
 // state and the per frame rule structs, and it runs `frame` in the fixed order of the design "Frame loop".
 // This is the skeleton: later tasks fill in the numbered stages (hitscan and answers, HUD, candle effects,
 // skeletons, zone worlds, boss, dawn) without changing the order.
-import type { CurrentQuestion, QuestionPack } from '@hlk/kit';
+import { checkAnswer, type AnswerResponse, type CurrentQuestion, type QuestionPack } from '@hlk/kit';
 import type { DevTools } from '../debug/devTools';
 import type { PlayerController } from '../entities/PlayerController';
 import type { Renderer } from '../render/Renderer';
 import * as blasterRules from '../rules/blaster';
 import * as cardLockRules from '../rules/explanationLock';
-import { startRun as startRunProgress, type RunProgress } from '../rules/progress';
+import { applyAnswer, startRun as startRunProgress, typesForNextPick, type RunProgress } from '../rules/progress';
 import { INITIAL_SCREEN, reduce, type ScreenEvent, type ScreenName, type ScreenState } from '../rules/screenFlow';
 import type { Settings } from '../rules/settings';
 import { simScale } from '../rules/timeScale';
 import { resetForZone, createCandle } from '../rules/candle';
 import { ZONES } from '../rules/zones';
 import { createTargetSet, type TargetSet } from '../rules/hitscan';
+import type { WispPoint } from '../rules/wispPath';
+import { buildCardContent, type CardContent } from '../ui/answerText';
 import type { Hud } from '../ui/Hud';
 import { ZONE_GOALS } from '../ui/hudModel';
 import { InputRouter, type InputRouterHost } from './InputRouter';
@@ -24,6 +26,9 @@ import { presentAnchorFor } from './zoneAnchors';
 
 /** A frame longer than this (a background tab, a breakpoint) counts as this long. */
 export const MAX_FRAME_SECONDS = 0.1;
+
+/** Simulation seconds the burst of a correct answer plays before the next question shows (requirement 7.6). */
+export const NEXT_QUESTION_DELAY = 0.6;
 
 /** Views that animate with the world: sky, embers, lantern lights, the preview skeleton. */
 export interface WorldViews {
@@ -86,6 +91,30 @@ export interface GameWisps {
   writeTargets(targets: TargetSet): void;
   /** Removes every wisp. */
   hide(): void;
+  /** The right wisp was shot: it is gone and the others fade. Writes where it was to `out`. False for no such wisp. */
+  resolveCorrect(option: number, out: WispPoint): boolean;
+  /** A wrong wisp was shot: it turns red and splits in two. Writes where it was to `out`. False for no such wisp. */
+  resolveWrong(option: number, out: WispPoint): boolean;
+}
+
+/** The comic VFX pool (`entities/Vfx.ts`). */
+export interface GameVfx {
+  /** Light and candy at a point (a correct answer). */
+  burstCorrect(x: number, y: number, z: number): void;
+  /** A red flash and puffs at a point (a wrong answer). */
+  puffWrong(x: number, y: number, z: number): void;
+  /** Moves the sprites on simulation time. */
+  update(simDt: number): void;
+  /** Removes every sprite. */
+  clear(): void;
+}
+
+/** The explanation card (`ui/ExplanationCard.ts`), in the HUD layer. */
+export interface GameCard {
+  show(content: CardContent): void;
+  /** The dismiss lock is over (change only, so a per frame call is free). */
+  setReady(ready: boolean): void;
+  hide(): void;
 }
 
 /** The question presenter (`game/QuestionPresenter.ts`): the prompt, the Rematch tag and the mechanic view. */
@@ -96,6 +125,8 @@ export interface GamePresenter {
   present(current: CurrentQuestion | null, anchor: PresentAnchor): void;
   /** Hides the question and its mechanic (back to the title). */
   clear(): void;
+  /** The kit response a hit on target `kind` with reference `ref` gives, or null when the hit completes no answer. */
+  onHit(kind: number, ref: number): AnswerResponse | null;
 }
 
 export interface GameContext {
@@ -112,6 +143,10 @@ export interface GameContext {
    * question is presented); without it, the frame's HUD sync writes them from the session.
    */
   readonly presenter?: GamePresenter;
+  /** The comic VFX pool. Optional, so tests without a scene can leave it out. */
+  readonly vfx?: GameVfx;
+  /** The explanation card. Optional, so tests without a DOM can leave it out. */
+  readonly card?: GameCard;
   readonly renderer: Pick<Renderer, 'render'>;
   readonly world: WorldViews;
   readonly titleCamera: TitleCamera;
@@ -162,6 +197,13 @@ export class Game {
   private readonly aim: GameAim;
   private readonly wisps: GameWisps | null;
   private readonly presenter: GamePresenter | null;
+  private readonly vfx: GameVfx | null;
+  private readonly card: GameCard | null;
+
+  /** Where the last shot wisp was, for the burst. Written in place, so a shot allocates no point. */
+  private readonly shotAt: WispPoint = { x: 0, y: 0, z: 0 };
+  /** Simulation seconds until the next question shows after a correct answer. 0 when none is waiting. */
+  private nextQuestionIn = 0;
 
   /**
    * Every shootable sphere of this frame (design 3.10). Views clear it and write their spheres in the
@@ -199,6 +241,8 @@ export class Game {
     this.aim = context.aim;
     this.wisps = context.wisps ?? null;
     this.presenter = context.presenter ?? null;
+    this.vfx = context.vfx ?? null;
+    this.card = context.card ?? null;
 
     const routerHost: InputRouterHost = {
       screen: () => this.screenState.name,
@@ -292,8 +336,9 @@ export class Game {
   quitToTitle(): void {
     if (this.screenState.name !== 'paused') return;
     this.titleClock = 0;
-    // The title flies through the street: no question and no wisps behind the menu.
+    // The title flies through the street: no question, wisps, sprites or card behind the menu.
     this.presenter?.clear();
+    this.clearFeedback();
     this.dispatch({ type: 'quitToTitle' });
   }
 
@@ -321,6 +366,7 @@ export class Game {
     this.cardLock = cardLockRules.createCardLock();
     this.blaster = blasterRules.createBlaster();
     this.targets.count = 0;
+    this.clearFeedback();
     this.wisps?.hide();
     this.shotCount = 0;
     this.lastHit = -1;
@@ -377,9 +423,11 @@ export class Game {
     // 1. input: the router applies held arrow keys to the player (requirement 5.6). The router only
     // holds them in play and drops them on blur, and the player only turns on simulation time.
     this.player.setTurnInput(this.router.turnYaw, this.router.turnPitch);
-    // 2. lock: the card lock and the blaster cooldown count real time.
-    cardLockRules.step(this.cardLock, realDt);
+    // 2. lock: the card lock and the blaster cooldown count real time. The lock waits while the pause
+    // menu covers the card, so a pause never gives a free dismissal (requirements 8.5, 8.9).
+    if (this.screenState.name === 'explanation') cardLockRules.step(this.cardLock, realDt);
     blasterRules.step(this.blaster, realDt);
+    this.card?.setReady(cardLockRules.canDismiss(this.cardLock));
     // 3. scale: everything below that moves in the world runs on simulation time.
     const simDt = realDt * simScale(this.screenState.name, this.settings);
     // 4. player. On the title screen (and settings opened from it) the camera flies through the street instead.
@@ -399,7 +447,16 @@ export class Game {
     // 7. boss: seed volleys (task 26).
     // 8. candle: `candle.step` and its effects (task 13).
     // 9. dawn: `timeOfDay` blend (SHOULD).
-    // 10. views: the world animates; the blaster follows the camera and plays its recoil.
+    // 10. views: the world animates; the sprites fly; the blaster follows the camera and plays its recoil.
+    // The burst of a correct answer plays on simulation time, then the next question shows (requirement 7.6).
+    if (this.nextQuestionIn > 0) {
+      this.nextQuestionIn -= simDt;
+      if (this.nextQuestionIn <= 0) {
+        this.nextQuestionIn = 0;
+        this.presentCurrent();
+      }
+    }
+    this.vfx?.update(simDt);
     this.world.update(simDt, this.elapsed);
     this.weapon.setVisible(showsWeapon(this.screenState));
     this.weapon.update(realDt);
@@ -450,11 +507,55 @@ export class Game {
     this.shoot(target);
   }
 
-  /** One accepted shot: the recoil, then the hit. Wisps, puzzles and skeletons react from task 11 on. */
+  /**
+   * One accepted shot: the recoil, then the hit. A hit on an answer target gives the kit a response
+   * (requirement 7.1). Puzzles and skeletons react in later tasks.
+   */
   private shoot(target: number): void {
     this.shotCount += 1;
     this.lastHit = target;
     this.weapon.recoil();
+    if (target < 0 || target >= this.targets.count || this.presenter === null) return;
+    const response = this.presenter.onHit(this.targets.kind[target]!, this.targets.ref[target]!);
+    if (response !== null) this.answer(response);
+  }
+
+  /**
+   * Gives the kit the player's answer and reacts to the result (design "Answer flow"). The kit log
+   * entry is the source of truth for correctness (requirement 1.4); `checkAnswer` only picks the type
+   * filter of the next question, and both run the same kit function, so they agree. Runs on a shot, so
+   * it may allocate.
+   */
+  private answer(response: AnswerResponse): void {
+    const current = this.host.state.current;
+    if (current === null) return;
+    const question = current.question;
+    const types = typesForNextPick(this.runProgress, checkAnswer(question, response).correct);
+    const entry = this.host.answer(response, types);
+    // Only an answer in quota counts for the zone (requirement 7.3). Zone and level completion follow in tasks 14 and 16.
+    this.runProgress = applyAnswer(this.runProgress, entry.correct).progress;
+    // Wisps are answered by option index; the other mechanics bring their own views.
+    const option = typeof response === 'number' ? response : -1;
+    const at = this.shotAt;
+
+    if (entry.correct) {
+      // The shot wisp bursts into light and candy, the others fade, and the next question follows (requirements 7.2, 7.6).
+      if (this.wisps?.resolveCorrect(option, at)) this.vfx?.burstCorrect(at.x, at.y, at.z);
+      this.nextQuestionIn = NEXT_QUESTION_DELAY;
+      return;
+    }
+    // The shot wisp turns red and splits, and the card shows at once (requirements 8.1, 8.2, 8.10).
+    if (this.wisps?.resolveWrong(option, at)) this.vfx?.puffWrong(at.x, at.y, at.z);
+    cardLockRules.show(this.cardLock);
+    this.card?.show(buildCardContent(question, entry.feedback));
+    this.dispatch({ type: 'wrongAnswer' });
+  }
+
+  /** Removes the sprites, the card and a waiting next question (a new run, back to the title). */
+  private clearFeedback(): void {
+    this.nextQuestionIn = 0;
+    this.vfx?.clear();
+    this.card?.hide();
   }
 
   private onKeypad(_key: string): void {
@@ -463,7 +564,11 @@ export class Game {
 
   /** Any key or click on the card. The lock decides whether the card closes (requirements 8.5, 8.9). */
   private onCardDismiss(): void {
-    if (cardLockRules.tryDismiss(this.cardLock)) this.dispatch({ type: 'dismissCard' });
+    if (!cardLockRules.tryDismiss(this.cardLock)) return;
+    // Hide the card, back to normal speed, and the next question (requirement 8.7).
+    this.card?.hide();
+    this.dispatch({ type: 'dismissCard' });
+    this.presentCurrent();
   }
 
   private onPause(): void {

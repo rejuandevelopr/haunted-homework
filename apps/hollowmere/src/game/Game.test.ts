@@ -1,8 +1,10 @@
 import { MAX_WAX, validatePack, type QuestionPack } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
 import showcaseJson from '../content/showcase-fractions.json';
+import { TargetKind } from '../rules/hitscan';
 import { DEFAULT_SETTINGS, type Settings } from '../rules/settings';
 import { ZONES } from '../rules/zones';
+import type { CardContent } from '../ui/answerText';
 import { ZONE_GOALS } from '../ui/hudModel';
 import { Game, MAX_FRAME_SECONDS, type GameContext, type GameHud, type GamePresenter } from './Game';
 import { presentAnchorFor } from './zoneAnchors';
@@ -251,6 +253,8 @@ describe('Game frame', () => {
         hide: () => {
           seen.hides += 1;
         },
+        resolveCorrect: () => false,
+        resolveWrong: () => false,
       },
     });
     expect(seen.hides).toBe(1);
@@ -277,6 +281,7 @@ describe('Game frame', () => {
       clear: () => {
         seen.clears += 1;
       },
+      onHit: () => null,
     };
     const { game, hud, seeds } = makePlaying({ presenter });
     expect(seen.begins).toEqual(seeds);
@@ -683,5 +688,204 @@ describe('Game Lantern Blaster', () => {
     game.startRun(9);
     expect(game.shots).toBe(0);
     expect(game.lastShotTarget).toBe(-1);
+  });
+});
+
+/** A game with fakes for the wisps, the presenter, the VFX pool and the card, to follow an answer end to end. */
+function makeAnswering(overrides: Partial<GameContext> = {}) {
+  const seen = {
+    resolved: [] as string[],
+    bursts: [] as number[][],
+    puffs: [] as number[][],
+    presented: 0,
+    card: [] as string[],
+    cardContent: null as CardContent | null,
+    cardReady: false,
+    cardHides: 0,
+  };
+  const harness = makePlaying({
+    wisps: {
+      update: () => undefined,
+      // Four wisps, one target each, with the option index as the reference.
+      writeTargets: (targets) => {
+        for (let i = 0; i < 4; i++) {
+          targets.kind[i] = TargetKind.Wisp;
+          targets.ref[i] = i;
+        }
+        targets.count = 4;
+      },
+      hide: () => undefined,
+      resolveCorrect: (option, out) => {
+        seen.resolved.push('correct:' + String(option));
+        out.x = 1;
+        out.y = 2;
+        out.z = 3;
+        return true;
+      },
+      resolveWrong: (option, out) => {
+        seen.resolved.push('wrong:' + String(option));
+        out.x = 4;
+        out.y = 5;
+        out.z = 6;
+        return true;
+      },
+    },
+    presenter: {
+      begin: () => undefined,
+      present: () => {
+        seen.presented += 1;
+      },
+      clear: () => undefined,
+      onHit: (kind, ref) => (kind === TargetKind.Wisp ? ref : null),
+    },
+    vfx: {
+      burstCorrect: (x, y, z) => seen.bursts.push([x, y, z]),
+      puffWrong: (x, y, z) => seen.puffs.push([x, y, z]),
+      update: () => undefined,
+      clear: () => undefined,
+    },
+    card: {
+      show: (content) => {
+        seen.card.push('show');
+        seen.cardContent = content;
+      },
+      setReady: (ready) => {
+        seen.cardReady = ready;
+      },
+      hide: () => {
+        seen.cardHides += 1;
+      },
+    },
+    ...overrides,
+  });
+  // One frame lets the wisps write their targets.
+  harness.game.frame(0.016);
+  return { ...harness, seen };
+}
+
+function wrongOption(game: Game): number {
+  return (rightOption(game) + 1) % 2;
+}
+
+describe('Game answers', () => {
+  it('a correct shot bursts the wisp, counts for the zone and the session, and shows the next question after 0.6 s', () => {
+    const { game, weapon, seen, hud } = makeAnswering();
+    const right = rightOption(game);
+    weapon.hit = right;
+    click(game);
+
+    expect(seen.resolved).toEqual(['correct:' + String(right)]);
+    expect(seen.bursts).toEqual([[1, 2, 3]]);
+    expect(game.progress.correctInZone).toBe(1);
+    expect(game.progress.quotaAnswers).toBe(1);
+    expect(game.host.state.streak).toBe(1);
+    expect(game.screen).toBe('playing');
+    game.frame(0.016);
+    expect(hud.streak).toBe(1);
+    expect(hud.score).toBeGreaterThan(0);
+    expect(hud.orders?.[2]).toBe(1);
+
+    // The burst plays; the next question waits for 0.6 s of simulation time.
+    const before = seen.presented;
+    for (let i = 0; i < 5; i++) game.frame(0.1);
+    expect(seen.presented).toBe(before);
+    game.frame(0.1);
+    game.frame(0.1);
+    expect(seen.presented).toBe(before + 1);
+  });
+
+  it('the burst does not run while paused', () => {
+    const { game, weapon, seen } = makeAnswering();
+    weapon.hit = rightOption(game);
+    click(game);
+    const before = seen.presented;
+    escape(game);
+    for (let i = 0; i < 20; i++) game.frame(0.1);
+    expect(seen.presented).toBe(before);
+    escape(game);
+    for (let i = 0; i < 8; i++) game.frame(0.1);
+    expect(seen.presented).toBe(before + 1);
+  });
+
+  it('a wrong shot splits the wisp and shows the card at once, with the lesson, and the world slows to 20 percent', () => {
+    const { game, weapon, seen, worldDts } = makeAnswering();
+    const question = game.host.state.current?.question;
+    if (question?.type !== 'multipleChoice') throw new Error('expected a multiple choice question');
+    weapon.hit = wrongOption(game);
+    click(game);
+
+    expect(seen.resolved).toEqual(['wrong:' + String(wrongOption(game))]);
+    expect(seen.puffs).toEqual([[4, 5, 6]]);
+    expect(game.screen).toBe('explanation');
+    expect(seen.card).toEqual(['show']);
+    expect(seen.cardContent?.rightAnswer).toBe('Right answer: ' + question.options[question.correctIndex]);
+    expect(seen.cardContent?.feedback.length).toBeGreaterThan(0);
+    expect(game.progress.correctInZone).toBe(0);
+    expect(game.host.state.streak).toBe(0);
+
+    game.frame(0.1);
+    expect(worldDts.at(-1)).toBeCloseTo(0.02, 9);
+  });
+
+  it('runs the world at normal speed under the card in relaxed mode', () => {
+    const { game, weapon, worldDts } = makeAnswering({ settings: { ...DEFAULT_SETTINGS, relaxed: true } });
+    weapon.hit = wrongOption(game);
+    click(game);
+    expect(game.screen).toBe('explanation');
+    game.frame(0.1);
+    expect(worldDts.at(-1)).toBeCloseTo(0.1, 9);
+  });
+
+  it('ignores keys and clicks for 1.5 real seconds, then shows the prompt, and a press closes the card without a shot', () => {
+    const { game, weapon, seen } = makeAnswering();
+    weapon.hit = wrongOption(game);
+    click(game);
+    const shots = game.shots;
+    const presented = seen.presented;
+
+    key(game, 'KeyA', 'a');
+    click(game);
+    expect(game.screen).toBe('explanation');
+    for (let i = 0; i < 14; i++) game.frame(0.1);
+    expect(seen.cardReady).toBe(false);
+    key(game, 'Space', ' ');
+    expect(game.screen).toBe('explanation');
+
+    game.frame(0.1);
+    game.frame(0.1);
+    expect(seen.cardReady).toBe(true);
+    key(game, 'Space', ' ');
+    expect(game.screen).toBe('playing');
+    expect(seen.cardHides).toBeGreaterThanOrEqual(1);
+    expect(seen.presented).toBe(presented + 1);
+    // Neither the locked presses nor the dismissing one fired the blaster.
+    expect(game.shots).toBe(shots);
+  });
+
+  it('the lock waits while the pause menu covers the card', () => {
+    const { game, weapon, seen } = makeAnswering();
+    weapon.hit = wrongOption(game);
+    click(game);
+    escape(game);
+    expect(game.screen).toBe('paused');
+    for (let i = 0; i < 30; i++) game.frame(0.1);
+    escape(game);
+    expect(game.screen).toBe('explanation');
+    game.frame(0.016);
+    expect(seen.cardReady).toBe(false);
+    key(game, 'KeyA', 'a');
+    expect(game.screen).toBe('explanation');
+  });
+
+  it('a restart removes the card and a waiting question', () => {
+    const { game, weapon, seen } = makeAnswering();
+    weapon.hit = wrongOption(game);
+    click(game);
+    const hides = seen.cardHides;
+    escape(game);
+    game.requestRestart();
+    game.confirmRestart();
+    expect(game.screen).toBe('playing');
+    expect(seen.cardHides).toBeGreaterThan(hides);
   });
 });

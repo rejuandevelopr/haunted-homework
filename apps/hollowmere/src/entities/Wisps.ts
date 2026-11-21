@@ -226,6 +226,29 @@ export function createWispSignMaterial(atlas: SignAtlas): MeshBasicMaterial {
 
 const UP = new Vector3(0, 1, 0);
 
+/** What happened to the shown wisps: nothing yet, a correct shot (burst and fade), or a wrong one (red split). */
+const Resolution = { None: 0, Correct: 1, Wrong: 2 } as const;
+type Resolution = (typeof Resolution)[keyof typeof Resolution];
+
+/** The wisps that were not shot shrink away over this many simulation seconds after a correct shot. */
+export const FADE_SECONDS = 0.3;
+/** The two red wisps of a wrong shot slide apart over this many simulation seconds, to `SPLIT_DISTANCE` each. */
+export const SPLIT_SECONDS = 0.25;
+export const SPLIT_DISTANCE = 0.55;
+
+/** Quick start, soft stop: 0 to 1 over `t` from 0 to 1 (clamped). */
+function easeOut(t: number): number {
+  const u = t < 0 ? 0 : t > 1 ? 1 : t;
+  return 1 - (1 - u) * (1 - u);
+}
+
+/** A point in world space. A three.js `Vector3` fits. */
+export interface WispOrigin {
+  x: number;
+  y: number;
+  z: number;
+}
+
 export class Wisps {
   /** Add this to the world scene. */
   readonly object = new Group();
@@ -249,6 +272,11 @@ export class Wisps {
   private active = 0;
   /** Simulation seconds since the question was presented. */
   private clock = 0;
+  /** The shot that answered this question (requirements 7.2, 8.1), and the option it hit. */
+  private resolution: Resolution = Resolution.None;
+  private resolvedOption = -1;
+  /** Simulation seconds since the shot. */
+  private resolveClock = 0;
 
   private readonly point = new Vector3();
   private readonly at = new Vector3();
@@ -327,7 +355,12 @@ export class Wisps {
       return;
     }
     const slime = paletteColor(BODY_TOKEN);
+    this.resolution = Resolution.None;
+    this.resolvedOption = -1;
+    this.resolveClock = 0;
     for (let i = 0; i < WISP_SIGN_CAPACITY; i++) {
+      // Every slot goes back to slime, including the slot the red twin of a wrong shot used.
+      this.bodies.setColorAt(i, slime);
       if (i >= n) {
         this.atlas.clearSlot(i);
         continue;
@@ -338,7 +371,6 @@ export class Wisps {
       this.signRadius[i] = (layout.widthMeters + layout.heightMeters) / 4;
       signSlotUv(i, layout.widthPx, layout.heightPx, this.uv);
       this.signUv.setXYZW(i, this.uv.offsetU, this.uv.offsetV, this.uv.scaleU, this.uv.scaleV);
-      this.bodies.setColorAt(i, slime);
     }
     this.rowCount = planWispSlots(options.area, WISP_FIGURE, this.signWidth, this.signHeight, n, this.slots);
     for (let i = 0; i < n; i++) {
@@ -363,6 +395,9 @@ export class Wisps {
     this.active = 0;
     this.rowCount = 0;
     this.clock = 0;
+    this.resolution = Resolution.None;
+    this.resolvedOption = -1;
+    this.resolveClock = 0;
     this.bodies.count = 0;
     this.signs.count = 0;
     this.bodies.visible = false;
@@ -376,25 +411,40 @@ export class Wisps {
   update(simDt: number): void {
     const n = this.active;
     if (n === 0) return;
-    if (simDt > 0) this.clock += simDt;
+    if (simDt > 0) {
+      this.clock += simDt;
+      if (this.resolution !== Resolution.None) this.resolveClock += simDt;
+    }
     const cam = this.camera.position;
     const point = this.point;
+    const resolution = this.resolution;
+    const resolved = this.resolvedOption;
+    // After a correct shot the others shrink away; after a wrong one the shot wisp slides apart.
+    const fade = resolution === Resolution.Correct ? Math.max(0, 1 - this.resolveClock / FADE_SECONDS) : 1;
+    const split = resolution === Resolution.Wrong ? easeOut(this.resolveClock / SPLIT_SECONDS) * SPLIT_DISTANCE : 0;
     for (let i = 0; i < n; i++) {
       sampleWispPath(this.paths[i]!, this.clock, point);
       const yaw = Math.atan2(cam.x - point.x, cam.z - point.z);
       this.turn.setFromAxisAngle(UP, yaw);
-      this.size.set(1, 1, 1);
+      // The shot wisp of a correct answer is gone (the burst replaces it); the others fade out.
+      const scale = resolution === Resolution.Correct ? (i === resolved ? 0 : fade) : 1;
+      // The shot wisp of a wrong answer is the left red twin; the right twin is the extra body after the last wisp.
+      const wrongTwin = resolution === Resolution.Wrong && i === resolved;
+      const side = wrongTwin ? -split : 0;
+      point.x += Math.cos(yaw) * side;
+      point.z -= Math.sin(yaw) * side;
+      this.size.set(scale, scale, scale);
       this.matrix.compose(point, this.turn, this.size);
       this.bodies.setMatrixAt(i, this.matrix);
 
       const w = this.signWidth[i]!;
       const h = this.signHeight[i]!;
       this.at.set(
-        point.x + Math.sin(yaw) * SIGN_FORWARD,
-        point.y - SIGN_TOP_BELOW - h / 2,
-        point.z + Math.cos(yaw) * SIGN_FORWARD,
+        point.x + Math.sin(yaw) * SIGN_FORWARD * scale,
+        point.y - (SIGN_TOP_BELOW + h / 2) * scale,
+        point.z + Math.cos(yaw) * SIGN_FORWARD * scale,
       );
-      this.size.set(w, h, 1);
+      this.size.set(w * scale, h * scale, scale);
       this.matrix.compose(this.at, this.turn, this.size);
       this.signs.setMatrixAt(i, this.matrix);
 
@@ -405,9 +455,69 @@ export class Wisps {
       this.signPos[k] = this.at.x;
       this.signPos[k + 1] = this.at.y;
       this.signPos[k + 2] = this.at.z;
+
+      if (wrongTwin) {
+        // The right twin: the same drift point, the other way.
+        point.x += Math.cos(yaw) * split * 2;
+        point.z -= Math.sin(yaw) * split * 2;
+        this.size.set(1, 1, 1);
+        this.matrix.compose(point, this.turn, this.size);
+        this.bodies.setMatrixAt(n, this.matrix);
+      }
     }
     this.bodies.instanceMatrix.needsUpdate = true;
     this.signs.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * The player shot the right wisp (requirement 7.2): that wisp is gone (the caller bursts light and
+   * candy at `out`) and the other wisps shrink away. The wisps stop being targets at once.
+   *
+   * @param option The option index of the wisp that was hit.
+   * @param out Receives the world position of the shot wisp.
+   * @returns False when there is no such wisp or the question was already answered.
+   */
+  resolveCorrect(option: number, out: WispOrigin): boolean {
+    if (!this.canResolve(option, out)) return false;
+    this.resolution = Resolution.Correct;
+    this.resolvedOption = option;
+    this.resolveClock = 0;
+    return true;
+  }
+
+  /**
+   * The player shot a wrong wisp (requirement 8.1): it turns blood-candy red and splits into two red wisps
+   * that slide apart. The other wisps keep drifting until the next question is shown. The wisps stop being
+   * targets at once.
+   *
+   * @param option The option index of the wisp that was hit.
+   * @param out Receives the world position of the shot wisp.
+   * @returns False when there is no such wisp or the question was already answered.
+   */
+  resolveWrong(option: number, out: WispOrigin): boolean {
+    if (!this.canResolve(option, out)) return false;
+    const red = paletteColor('blood-candy');
+    this.bodies.setColorAt(option, red);
+    // The twin takes the slot after the last wisp, so the instance range stays contiguous.
+    this.bodies.setColorAt(this.active, red);
+    if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
+    this.bodies.count = this.active + 1;
+    this.resolution = Resolution.Wrong;
+    this.resolvedOption = option;
+    this.resolveClock = 0;
+    // Place the twins now, so the first frame after the shot already shows both.
+    this.update(0);
+    return true;
+  }
+
+  /** True when the wisps show, none was shot yet and `option` is one of them. Writes its position to `out`. */
+  private canResolve(option: number, out: WispOrigin): boolean {
+    if (this.resolution !== Resolution.None || !Number.isInteger(option) || option < 0 || option >= this.active) return false;
+    const k = option * 3;
+    out.x = this.bodyPos[k]!;
+    out.y = this.bodyPos[k + 1]!;
+    out.z = this.bodyPos[k + 2]!;
+    return true;
   }
 
   /**
@@ -416,6 +526,8 @@ export class Wisps {
    * Allocation free.
    */
   writeTargets(set: TargetSet): void {
+    // A shot question has no targets left: the answer is given.
+    if (this.resolution !== Resolution.None) return;
     const n = this.active;
     for (let i = 0; i < n; i++) {
       if (set.count + 2 > MAX_TARGETS) return;
