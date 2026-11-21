@@ -559,6 +559,81 @@
         "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
         "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
         "timestamp": 1795290288250
+      },
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795291694931
+      }
+    ],
+    "10.1 `src/entities/models/blasterModel.ts`: `buildBlasterModel(materials)` returning `root`, `muzzle`, `chambers` and `hull`, built from low poly shapes with the shared toon material, palette colors and an inverted hull outline (see design \"Replaceable models\")": [
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795291709541
+      }
+    ],
+    "10.2 `src/entities/Blaster.ts`: places the model bottom right, recoil 0.12 s on every shot, chamber glow; uses only the named parts": [
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795291711049
+      }
+    ],
+    "10.3 `Renderer`: optional `viewmodel` scene drawn by one extra `RenderPass` that clears depth only": [
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795291711788
+      }
+    ],
+    "10.4 Shot: `blaster.tryFire`, wall distance from `MeshBVH.raycastFirst` on the zone colliders, `hitscan.firstHit` over the `TargetSet`; crosshair shown while playing": [
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795291713286
+      }
+    ],
+    "10.5 `PlayerController.setTurnInput` and `TURN_RATE = Math.PI / 2`; arrow keys in `PlayerInput`; digit keys 1 to 8 fire at `nthFromLeft`": [
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795291714802
+      }
+    ],
+    "10.6 Property test: arrow keys turn at 90 degrees per second": [
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795291715546
+      }
+    ],
+    "10.7 Add the Lantern Blaster and hand to `ASSETS.md` as self made, code built placeholder for a planned Blender model": [
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795291716789
+      }
+    ],
+    "10.8 Budget: record draw calls in Market Street before and after (the viewmodel adds 2)": [
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795291717299
+      }
+    ],
+    "10.9 Visual: screenshot in Market Street, compared with the blaster in `gameplay.jpg`": [
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795291718788
+      }
+    ],
+    "10.10 End of task: app tests, app typecheck, commit \"10: lantern blaster and aiming\"": [
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795291719492
       }
     ]
   }
