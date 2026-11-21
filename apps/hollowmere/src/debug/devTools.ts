@@ -1,5 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import type { PlayerController } from '../entities/PlayerController';
+import { MAX_ANSWER_WISPS, type WispsShowOptions } from '../entities/Wisps';
+import { presentAnchorFor } from '../game/zoneAnchors';
 import { TIME_OF_DAY_SCRUB_RATE, type TimeOfDay } from '../render/timeOfDay';
 import type { Renderer } from '../render/Renderer';
 import { Debug, type DebugHud } from '../ui/Debug';
@@ -20,7 +22,16 @@ declare global {
     __player?: PlayerController;
     /** Dev only, with `?perf=1`: rolling fps and draw call numbers. */
     __perf?: PerfSnapshot & { reset(): void };
+    /** Dev only: shows `n` placeholder answer wisps (0 hides them), for the wisp draw call budget. */
+    __wisps?: { readonly count: number; show(n: number): void };
   }
+}
+
+/** The Answer Wisps as the dev tools use them (`entities/Wisps.ts`). */
+export interface DevWisps {
+  readonly count: number;
+  show(options: WispsShowOptions): void;
+  hide(): void;
 }
 
 /** What the dev tools need from the game. */
@@ -30,6 +41,18 @@ export interface DevToolsContext {
   readonly player: PlayerController;
   readonly camera: PerspectiveCamera;
   readonly timeOfDay: TimeOfDay;
+  readonly wisps: DevWisps;
+}
+
+/**
+ * `n` placeholder option texts for `window.__wisps.show(n)`, clamped to 0 to `MAX_ANSWER_WISPS`
+ * (a fraction is rounded down).
+ */
+export function devWispOptions(n: number): string[] {
+  const count = Number.isFinite(n) ? Math.max(0, Math.min(MAX_ANSWER_WISPS, Math.floor(n))) : 0;
+  const options: string[] = [];
+  for (let i = 0; i < count; i++) options.push(String(i + 1) + '/' + String(i + 2));
+  return options;
 }
 
 /** What `main.ts` gets back. */
@@ -77,13 +100,30 @@ export function parseSeedParam(value: string | null): number | null {
 }
 
 export function installDevTools(context: DevToolsContext): DevTools {
-  const { renderer, hud, player, camera, timeOfDay } = context;
+  const { renderer, hud, player, camera, timeOfDay, wisps } = context;
   const params = new URLSearchParams(window.location.search);
 
   // F3 shows fps and draw calls; P hides the HUD and downloads a PNG (P again shows the HUD).
   const debug = new Debug(renderer, hud);
 
   window.__player = player;
+
+  // window.__wisps.show(n) replaces the shown wisps with n placeholder wisps at the Zone 1 anchor, so
+  // the draw calls with 1 and with 5 wisps can be compared at the same pose (requirement 19.6).
+  window.__wisps = {
+    get count() {
+      return wisps.count;
+    },
+    show(n: number): void {
+      const options = devWispOptions(n);
+      if (options.length === 0) {
+        wisps.hide();
+        return;
+      }
+      const anchor = presentAnchorFor(0);
+      wisps.show({ options, seed: 1, area: anchor.wispArea, maxSpeed: anchor.wispMaxSpeed, highContrast: false });
+    },
+  };
 
   // ?cam=x,y,z,yawDeg,pitchDeg places the camera (for look review screenshots).
   // The camera then stays where it is, so it can float anywhere.

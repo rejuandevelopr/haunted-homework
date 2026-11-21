@@ -4,7 +4,8 @@ import showcaseJson from '../content/showcase-fractions.json';
 import { DEFAULT_SETTINGS, type Settings } from '../rules/settings';
 import { ZONES } from '../rules/zones';
 import { ZONE_GOALS } from '../ui/hudModel';
-import { Game, MAX_FRAME_SECONDS, type GameContext, type GameHud } from './Game';
+import { Game, MAX_FRAME_SECONDS, type GameContext, type GameHud, type GamePresenter } from './Game';
+import { presentAnchorFor } from './zoneAnchors';
 
 const validated = validatePack(showcaseJson);
 if (!validated.ok) throw new Error('the showcase pack must be valid');
@@ -236,6 +237,62 @@ describe('Game frame', () => {
     const { game, calls } = makePlaying();
     game.frame(0.016);
     expect(calls).toEqual(['player', 'world', 'render', 'dev']);
+  });
+
+  it('drifts the wisps on simulation time and lets them write their targets after the set is cleared, and a new run hides them', () => {
+    const seen = { updates: [] as number[], countAtWrite: [] as number[], hides: 0 };
+    const { game } = makePlaying({
+      wisps: {
+        update: (dt) => seen.updates.push(dt),
+        writeTargets: (targets) => {
+          seen.countAtWrite.push(targets.count);
+          targets.count += 2;
+        },
+        hide: () => {
+          seen.hides += 1;
+        },
+      },
+    });
+    expect(seen.hides).toBe(1);
+    game.frame(0.016);
+    game.frame(0.016);
+    expect(seen.updates).toEqual([0.016, 0.016]);
+    expect(seen.countAtWrite).toEqual([0, 0]);
+    expect(game.targets.count).toBe(2);
+    escape(game);
+    game.frame(0.016);
+    expect(seen.updates[2]).toBe(0);
+    game.startRun(9);
+    expect(seen.hides).toBe(2);
+  });
+
+  it('presents the first question of every run with the zone anchor, and clears it on the way to the title', () => {
+    const seen = { begins: [] as number[], presented: [] as unknown[], anchors: [] as unknown[], clears: 0 };
+    const presenter: GamePresenter = {
+      begin: (seed) => seen.begins.push(seed),
+      present: (current, anchor) => {
+        seen.presented.push(current);
+        seen.anchors.push(anchor);
+      },
+      clear: () => {
+        seen.clears += 1;
+      },
+    };
+    const { game, hud, seeds } = makePlaying({ presenter });
+    expect(seen.begins).toEqual(seeds);
+    expect(seen.presented).toEqual([game.host.state.current]);
+    expect(seen.anchors).toEqual([presentAnchorFor(0)]);
+    // The presenter owns the prompt: the frame's HUD sync leaves it alone.
+    game.host.answer(rightOption(game), ZONES[0].types);
+    game.frame(0.016);
+    expect(hud.question).toBeNull();
+
+    escape(game);
+    game.quitToTitle();
+    expect(seen.clears).toBe(1);
+    game.play();
+    expect(seen.begins).toEqual(seeds);
+    expect(seen.presented).toHaveLength(2);
   });
 
   it('clamps a long frame', () => {

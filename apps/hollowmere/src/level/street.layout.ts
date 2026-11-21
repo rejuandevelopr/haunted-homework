@@ -39,6 +39,18 @@ export const STREET_LENGTH = STREET.startZ - STREET.endZ;
 export const SPAWN: Vec3 = [0, 1.6, STREET.startZ - 2];
 
 /**
+ * Where answer wisps drift in this street (the `wispArea` of a zone world, design 6.1): 7 m in
+ * front of the spawn, so sign text stays readable, between the facades with 0.6 m to spare on each
+ * side. The heads float at eye height and the signs they hold hang at chest height, so from the
+ * spawn view the signs stay above the blaster at the bottom right. Depth drift stays small, so signs
+ * side by side keep their gap on screen.
+ */
+export const STREET_WISP_AREA = { x: 0, z: SPAWN[2] - 7, halfWidth: 3.9, halfDepth: 0.5, y: 1.6 } as const;
+
+/** Center of the world parchment (the `scrollAnchor` of a zone world): high over the street, past the wisps. */
+export const STREET_SCROLL_ANCHOR: Vec3 = [0, 5.6, SPAWN[2] - 14];
+
+/**
  * Where the player center may walk: the street between the ground floor facades,
  * from the graveyard gate to the street end. The controller keeps the capsule inside.
  */

@@ -75,6 +75,14 @@
     "10.6 Property test: arrow keys turn at 90 degrees per second": {
       "status": "passed",
       "lastRunTimestamp": 1795291309536
+    },
+    "11.2 Property test: signs show the kit marker at a readable size": {
+      "status": "passed",
+      "lastRunTimestamp": 1795292979691
+    },
+    "11.4 Property test: wisps never exceed the zone drift speed": {
+      "status": "passed",
+      "lastRunTimestamp": 1795295024323
     }
   },
   "executionHistory": {
@@ -634,6 +642,109 @@
         "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
         "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
         "timestamp": 1795291719492
+      }
+    ],
+    "11.1 `src/rules/signLayout.ts` (`SIGN_MIN_TEXT_METERS = 0.19`, `minTextHeightMeters`, `fitSign` with an injected `measure`)": [
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795292643011
+      },
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795292878104
+      }
+    ],
+    "11.2 Property test: signs show the kit marker at a readable size": [
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795292881914
+      },
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795293005226
+      }
+    ],
+    "11.3 Wisp drift path as a pure function in `src/rules/wispPath.ts` (seeded Lissajous inside the wisp area, capped at the zone speed)": [
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795293009104
+      },
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795293212177
+      }
+    ],
+    "11.4 Property test: wisps never exceed the zone drift speed": [
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795293218416
+      },
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795293320403
+      }
+    ],
+    "11.5 `src/entities/Wisps.ts`: one instanced body mesh (capacity 16) and one instanced sign mesh (capacity 8) reading slots of one 2048 x 1024 canvas atlas; `drawSign` with the `answerMarker` shape, default and high contrast styles (border 6 px and 14 px); signs face the camera; wisps stay until one is shot": [
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795293325137
+      },
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795294183997
+      }
+    ],
+    "11.6 `src/entities/WorldScroll.ts` and `src/game/QuestionPresenter.ts` for `multipleChoice`: present the question, set the world parchment and the HUD scroll with `textContent`, show \"Rematch\" when `current.comeback`": [
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795294188544
+      },
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795295070757
+      }
+    ],
+    "11.7 Budget: draw calls with 1 wisp and with 5 wisps differ by at most 2 (requirement 19.6); record both": [
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795295075633
+      },
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795295331734
+      }
+    ],
+    "11.8 Visual: screenshot in Market Street with 4 wisps, compared with `gameplay.jpg` (ghosts with lantern signs, shape markers, parchment)": [
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795295336343
+      },
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795296402090
+      }
+    ],
+    "11.9 End of task: app tests, app typecheck, commit \"11: answer wisps and parchment\"": [
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795296406558
       }
     ]
   }

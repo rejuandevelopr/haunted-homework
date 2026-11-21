@@ -260,24 +260,44 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Left as is: the concept's brown wood (palette rule: dark wood is night-navy, so the stock reads as a dark silhouette at night), the concept's second hand at the far right, the rounder hand-drawn shapes (code built low poly placeholder for the planned Blender model), and the mitten reads grey-bone in the moon shadow. The HUD ability row overlaps the lower blaster, as in the concept. No tracer or muzzle flash yet (VFX are tasks 12 and 31). The headless Chrome here runs at about 10 fps, so arrow key turning per second is slower there (frames are clamped to `MAX_DELTA`); the property test covers the rate. Console: 0 errors, 0 warnings.
   - [x] 10.10 End of task: app tests, app typecheck, commit "10: lantern blaster and aiming"
 
-- [ ] 11. [MUST] Answer Wisps, sign atlas and world parchment (Req 6.1 to 6.7, 7.7) Visual, Budget
-  - [ ] 11.1 `src/rules/signLayout.ts` (`SIGN_MIN_TEXT_METERS = 0.19`, `minTextHeightMeters`, `fitSign` with an injected `measure`)
+- [~] 11. [MUST] Answer Wisps, sign atlas and world parchment (Req 6.1 to 6.7, 7.7) Visual, Budget
+  - [x] 11.1 `src/rules/signLayout.ts` (`SIGN_MIN_TEXT_METERS = 0.19`, `minTextHeightMeters`, `fitSign` with an injected `measure`)
     - _Requirements: 6.3_
-  - [ ] 11.2 Property test: signs show the kit marker at a readable size
+  - [x] 11.2 Property test: signs show the kit marker at a readable size
     - **Property 27: Signs show the kit marker at a readable size**
     - **Validates: Requirements 6.2, 6.3**
-  - [ ] 11.3 Wisp drift path as a pure function in `src/rules/wispPath.ts` (seeded Lissajous inside the wisp area, capped at the zone speed)
+  - [x] 11.3 Wisp drift path as a pure function in `src/rules/wispPath.ts` (seeded Lissajous inside the wisp area, capped at the zone speed)
     - _Requirements: 13.3_
-  - [ ] 11.4 Property test: wisps never exceed the zone drift speed
+  - [x] 11.4 Property test: wisps never exceed the zone drift speed
     - **Property 28: Wisps never exceed the zone drift speed**
     - **Validates: Requirements 13.3, 31.2**
-  - [ ] 11.5 `src/entities/Wisps.ts`: one instanced body mesh (capacity 16) and one instanced sign mesh (capacity 8) reading slots of one 2048 x 1024 canvas atlas; `drawSign` with the `answerMarker` shape, default and high contrast styles (border 6 px and 14 px); signs face the camera; wisps stay until one is shot
+  - [x] 11.5 `src/entities/Wisps.ts`: one instanced body mesh (capacity 16) and one instanced sign mesh (capacity 8) reading slots of one 2048 x 1024 canvas atlas; `drawSign` with the `answerMarker` shape, default and high contrast styles (border 6 px and 14 px); signs face the camera; wisps stay until one is shot
     - _Requirements: 6.1, 6.2, 6.4, 6.6, 6.7_
-  - [ ] 11.6 `src/entities/WorldScroll.ts` and `src/game/QuestionPresenter.ts` for `multipleChoice`: present the question, set the world parchment and the HUD scroll with `textContent`, show "Rematch" when `current.comeback`
+  - [x] 11.6 `src/entities/WorldScroll.ts` and `src/game/QuestionPresenter.ts` for `multipleChoice`: present the question, set the world parchment and the HUD scroll with `textContent`, show "Rematch" when `current.comeback`
     - _Requirements: 6.5, 7.7, 3.6_
-  - [ ] 11.7 Budget: draw calls with 1 wisp and with 5 wisps differ by at most 2 (requirement 19.6); record both
-  - [ ] 11.8 Visual: screenshot in Market Street with 4 wisps, compared with `gameplay.jpg` (ghosts with lantern signs, shape markers, parchment)
-  - [ ] 11.9 End of task: app tests, app typecheck, commit "11: answer wisps and parchment"
+  - [x] 11.7 Budget: draw calls with 1 wisp and with 5 wisps differ by at most 2 (requirement 19.6); record both
+    - Task notes (task 14 is not done, so the existing street stands in for Market Street; `?screen=play&seed=1&perf=1`, spawn pose, `window.__perf.drawCallsMax` over 3 s after 0.5 s to settle, Playwright Chrome at 1920x1080; the wisp count was forced with the new dev only hook `window.__wisps.show(n)` in `src/debug/devTools.ts`, which shows `n` placeholder wisps at the Zone 1 anchor; the world parchment stays shown in every row):
+      - 0 wisps (`show(0)`): 158 draw calls. The baseline of 10.8 was 156; the world parchment (task 11.6, one mesh) adds 2, one in the RenderPass and one in the NormalPass.
+      - 1 wisp: 162 draw calls.
+      - 5 wisps: 162 draw calls. The difference from 1 wisp is 0 (limit 2). The first question of seed 1 (4 wisps) also gives 162.
+      - The wisps add 4 at any count: the body and sign instanced meshes, each drawn once in the RenderPass and once in the NormalPass. They cast no shadow, so the shadow map adds nothing. Far under the 280 fail line. Console: 0 errors, 0 warnings.
+  - [x] 11.8 Visual: screenshot in Market Street with 4 wisps, compared with `gameplay.jpg` (ghosts with lantern signs, shape markers, parchment)
+    - Task notes (screenshots in `.shots/11-before.png`, `11-pass1.png` to `11-pass5.png`, `11-after.png` and `11-high-contrast.png`, 1920x1080, Playwright MCP at `?screen=play&seed=1`, the first question with 4 options; task 14 is not done, so the look test street stands in for Market Street and Zone 1 progress shows; the lock hint was hidden with an injected style for the capture only; high contrast was set through the saved settings in `localStorage` and removed afterwards):
+      - Matches `gameplay.jpg`: four slime ghosts float side by side across the street at about eye height, each with a sign hanging under its face; every sign shows its kit shape marker (circle, square, triangle, diamond) in pumpkin with an ink outline next to the option text; no two signs overlap; the ghosts read by color and glow against the blue night; the question is on the HUD scroll at the top center and on the world parchment over the street.
+      - Font check: `document.fonts.check('96px "Special Elite"')` is true after load and the signs show the typewriter face, so the 0.69 cap height ratio of `signLayout.ts` holds (open point (b) of 11.5).
+      - Fixed: the body glow (1.9) clipped the green channel, so each ghost was a flat pale disc with a bloom halo and the face barely showed. `WISP_GLOW` is 1.35: the body keeps the slime hue and its toon band, and the lit side still blooms softly.
+      - Fixed: the face was two eye blobs sunk into the head and a mouth the sign covered. The eyes now sit on the surface (small tall ovals, as in the concept) with a smile from the lower half of a thin ink ring.
+      - Fixed: the sign covered the whole tail, so the ghost read as a ball on a card. The head grew from 0.32 to 0.36 m (hit radius 0.4 to 0.45 m), the sign hangs from the bottom of the head (`SIGN_TOP_BELOW` 0.6 r to 1 r), and a thin tail cone curls down to the right so its tip pokes out beside the sign, like the concept's tails. The tip reaches 0.69 m from the center, inside the slot plus `SLOT_GAP`, so it never reaches a neighbour's sign.
+      - Fixed: the sign was a bare card. An ink lantern cap (flat pyramid with a knob) now sits on its top edge, part of the instanced body mesh, so the sign reads as a lantern the ghost carries. Pass 2 and 3 also had a paw and pass 4 a lantern ring; under the smile the paw read as a chin and the ring as a frown, so both were removed.
+      - Fixed: with the lower signs, the right hand wisp's sign fell behind the blaster (pass 2). `STREET_WISP_AREA.y` went from 1.4 to 1.6 m: heads at eye height, signs at chest height, all four signs clear of the blaster from the spawn view.
+      - Fixed: the world parchment text was small on screen (the prompt lines about 135 px wide on a 240 px sheet) with wide empty margins. The plane grew from 4.4 x 2.2 m to 5.6 x 2.8 m, the text box from 720 to 800 px wide and the largest font from 88 to 112 px; the prompt lines are now about 225 px wide (about 1.6 times the size), still under the HUD scroll and above the wisps. The squeeze test in `worldScroll.test.ts` uses a wider stand in measure, because the old one now fits at the smallest size.
+      - Fixed (open point (a) of 11.5): `main.ts` compiles the hidden wisp and parchment shaders with `renderer.webgl.compile` and uploads both canvas textures with `initTexture` once at load, so the first question no longer compiles or uploads them.
+      - High contrast (`11-high-contrast.png`, requirement 6.4): bone signs with ink text, the 14 px ink border and the thicker marker outline; text and markers read clearly.
+      - Left as is: the concept's mint ghosts with flowing sheet bodies and little arms (code built low poly placeholder; the palette slime stays); the concept's small glowing candle colored lanterns (design 5.2 sets bone parchment signs, and sign text must stay at least 24 px, so the signs stay larger than the concept's lanterns); the candle rim light on the ghosts' right edges (the shared character rim of `toonMaterials.ts`); the world parchment's mist rolls (same as the HUD scroll from task 9) and the concept having only the HUD scroll (requirement 6.5 asks for both); the look test skeleton in the middle of the street, which can stand behind a wisp (task 18); no shot reactions yet (task 12).
+      - Budget (`?perf=1`, spawn pose, `drawCallsMax` over 3 s): first question with 4 wisps 162, `__wisps.show(0)` 158, `show(1)` 162, `show(5)` 162, the same as 11.7. The new body parts are merged into the one instanced body geometry, so they add no draw call. `update` is unchanged and allocates nothing.
+      - `src/rules/wispPath.property.test.ts`: the property test now has an explicit 30 000 ms timeout (it took 3.8 s in the full parallel run); the property is unchanged.
+      - Console: 0 errors, 0 warnings on every capture load after the edits settled (the dev server's hot reloads in between logged errors from half finished edits only).
+  - [-] 11.9 End of task: app tests, app typecheck, commit "11: answer wisps and parchment"
 
 - [ ] 12. [MUST] Correct burst, wrong split and the explanation card (Req 7.1 to 7.6, 8.1 to 8.10) Visual
   - [ ] 12.1 `src/entities/Vfx.ts`: one fixed pool of 256 instanced flat sprites in the overlay scene (candy, puffy smoke, flash)

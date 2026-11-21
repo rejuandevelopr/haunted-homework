@@ -8,8 +8,12 @@ import { PlayerController } from './entities/PlayerController';
 import { PlayerInput } from './entities/PlayerInput';
 import { LOOK_SENSITIVITY } from './entities/playerMath';
 import { TitleFlyThrough } from './entities/TitleFlyThrough';
+import { loadSignFont } from './entities/SignAtlas';
+import { Wisps } from './entities/Wisps';
+import { loadScrollFont, WorldScroll } from './entities/WorldScroll';
 import { CameraAim } from './game/CameraAim';
 import { Game } from './game/Game';
+import { QuestionPresenter } from './game/QuestionPresenter';
 import { randomSeed } from './game/SessionHost';
 import { buildColliders } from './level/colliders';
 import { parseLayout } from './level/layout';
@@ -17,6 +21,7 @@ import { buildLevel } from './level/SceneBuilder';
 import {
   SPAWN,
   STREET_COBBLES,
+  STREET_SCROLL_ANCHOR,
   STREET_LAYOUT,
   STREET_LAYOUT_BOUNDS,
   STREET_WALK_BOUNDS,
@@ -78,9 +83,12 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   // Every layout passes the parser before it reaches the scene builder.
   const layout = parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS);
   const assets = new AssetLoader();
+  // The sign font loads with the models, so the first answer signs are measured and drawn with it.
   const [level, skeleton] = await Promise.all([
     buildLevel(layout, assets, { cobbles: STREET_COBBLES }),
     EnemyPreview.load(assets),
+    loadSignFont(),
+    loadScrollFont(),
   ]);
   scene.add(level.root);
   // A flat warm pool on the street stones under every lantern, near or far, and a
@@ -118,6 +126,26 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   viewmodel.add(blaster.object);
   const aim = new CameraAim(camera, colliders.bvh);
 
+  // The Answer Wisps: two instanced meshes (bodies and signs) and the shared sign atlas. Hidden until
+  // a multiple choice question is presented.
+  const wisps = new Wisps(camera);
+  scene.add(wisps.object);
+
+  // The world parchment over the street: one plane with the prompt on a canvas texture, redrawn
+  // only when a question is presented. Hidden until then.
+  const worldScroll = new WorldScroll(camera);
+  worldScroll.placeAt(...STREET_SCROLL_ANCHOR);
+  scene.add(worldScroll.mesh);
+
+  // Warm up the hidden wisp and parchment meshes once at load: compile their shaders and upload their
+  // canvas textures now, so presenting the first question does not stall on it.
+  const warmMeshes = [wisps.bodies, wisps.signs, worldScroll.mesh];
+  for (const mesh of warmMeshes) mesh.visible = true;
+  renderer.webgl.compile(scene, camera);
+  renderer.webgl.initTexture(wisps.atlas.texture);
+  renderer.webgl.initTexture(worldScroll.texture);
+  for (const mesh of warmMeshes) mesh.visible = false;
+
   // The play area for the shadow map: the box around every layout entry, so the whole
   // street casts and receives shadows. The frustum is fitted to it.
   const shadowArea = level.bounds.clone();
@@ -140,7 +168,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   let dev: DevTools | null = null;
   if (import.meta.env.DEV) {
     const { installDevTools } = await import('./debug/devTools');
-    dev = installDevTools({ renderer, hud, player, camera, timeOfDay });
+    dev = installDevTools({ renderer, hud, player, camera, timeOfDay, wisps });
   }
 
   const storage = createSafeStorage();
@@ -173,12 +201,22 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     return seed;
   };
 
+  // Shows each question: the prompt on the world parchment and in the HUD scroll, and its wisps.
+  const presenter = new QuestionPresenter({
+    wisps,
+    scroll: worldScroll,
+    hud,
+    highContrast: () => game?.currentSettings.highContrast ?? settings.highContrast,
+  });
+
   game = new Game({
     pack,
     hud,
     player,
     weapon: blaster,
     aim,
+    wisps,
+    presenter,
     renderer,
     world: {
       update(simDt, elapsed) {
@@ -186,6 +224,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
         sky.update(elapsed);
         embers.update(elapsed);
         lanternLights.update(camera.position);
+        worldScroll.update();
       },
     },
     titleCamera: new TitleFlyThrough(camera),

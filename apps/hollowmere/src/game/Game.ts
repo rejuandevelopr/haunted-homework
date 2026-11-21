@@ -2,7 +2,7 @@
 // state and the per frame rule structs, and it runs `frame` in the fixed order of the design "Frame loop".
 // This is the skeleton: later tasks fill in the numbered stages (hitscan and answers, HUD, candle effects,
 // skeletons, zone worlds, boss, dawn) without changing the order.
-import type { QuestionPack } from '@hlk/kit';
+import type { CurrentQuestion, QuestionPack } from '@hlk/kit';
 import type { DevTools } from '../debug/devTools';
 import type { PlayerController } from '../entities/PlayerController';
 import type { Renderer } from '../render/Renderer';
@@ -18,7 +18,9 @@ import { createTargetSet, type TargetSet } from '../rules/hitscan';
 import type { Hud } from '../ui/Hud';
 import { ZONE_GOALS } from '../ui/hudModel';
 import { InputRouter, type InputRouterHost } from './InputRouter';
+import type { PresentAnchor } from './QuestionPresenter';
 import { SessionHost } from './SessionHost';
+import { presentAnchorFor } from './zoneAnchors';
 
 /** A frame longer than this (a background tab, a breakpoint) counts as this long. */
 export const MAX_FRAME_SECONDS = 0.1;
@@ -76,6 +78,26 @@ export interface GameAim {
   nthFromLeft(targets: TargetSet, n: number): number;
 }
 
+/** The Answer Wisps (`entities/Wisps.ts`). The question presenter shows them; `Game` drives them every frame. */
+export interface GameWisps {
+  /** Drifts the wisps on simulation time and turns them to the camera. */
+  update(simDt: number): void;
+  /** Appends the wisp hit spheres to the target set. */
+  writeTargets(targets: TargetSet): void;
+  /** Removes every wisp. */
+  hide(): void;
+}
+
+/** The question presenter (`game/QuestionPresenter.ts`): the prompt, the Rematch tag and the mechanic view. */
+export interface GamePresenter {
+  /** A new run with this seed: clears what was shown. */
+  begin(runSeed: number): void;
+  /** Shows the current question (or clears for null) with the zone's anchor. */
+  present(current: CurrentQuestion | null, anchor: PresentAnchor): void;
+  /** Hides the question and its mechanic (back to the title). */
+  clear(): void;
+}
+
 export interface GameContext {
   /** A pack that passed `validatePack`. */
   readonly pack: QuestionPack;
@@ -83,6 +105,13 @@ export interface GameContext {
   readonly player: Pick<PlayerController, 'update' | 'setTurnInput'>;
   readonly weapon: GameWeapon;
   readonly aim: GameAim;
+  /** The Answer Wisps. Optional, so tests without a scene can leave them out. */
+  readonly wisps?: GameWisps;
+  /**
+   * The question presenter. When set, it owns the HUD prompt and the Rematch tag (written when a
+   * question is presented); without it, the frame's HUD sync writes them from the session.
+   */
+  readonly presenter?: GamePresenter;
   readonly renderer: Pick<Renderer, 'render'>;
   readonly world: WorldViews;
   readonly titleCamera: TitleCamera;
@@ -131,6 +160,8 @@ export class Game {
   private readonly dev: GameContext['dev'];
   private readonly weapon: GameWeapon;
   private readonly aim: GameAim;
+  private readonly wisps: GameWisps | null;
+  private readonly presenter: GamePresenter | null;
 
   /**
    * Every shootable sphere of this frame (design 3.10). Views clear it and write their spheres in the
@@ -166,6 +197,8 @@ export class Game {
     this.dev = context.dev;
     this.weapon = context.weapon;
     this.aim = context.aim;
+    this.wisps = context.wisps ?? null;
+    this.presenter = context.presenter ?? null;
 
     const routerHost: InputRouterHost = {
       screen: () => this.screenState.name,
@@ -259,6 +292,8 @@ export class Game {
   quitToTitle(): void {
     if (this.screenState.name !== 'paused') return;
     this.titleClock = 0;
+    // The title flies through the street: no question and no wisps behind the menu.
+    this.presenter?.clear();
     this.dispatch({ type: 'quitToTitle' });
   }
 
@@ -286,10 +321,19 @@ export class Game {
     this.cardLock = cardLockRules.createCardLock();
     this.blaster = blasterRules.createBlaster();
     this.targets.count = 0;
+    this.wisps?.hide();
     this.shotCount = 0;
     this.lastHit = -1;
+    // The first question of the run, with its wisps and the world parchment.
+    this.presenter?.begin(seed);
+    this.presentCurrent();
     // The HUD shows the new run at once, before the next frame.
     this.syncHud();
+  }
+
+  /** Presents the session's current question at the current zone's anchor. Runs on events, not per frame. */
+  private presentCurrent(): void {
+    this.presenter?.present(this.host.state.current, presentAnchorFor(this.runProgress.zoneIndex));
   }
 
   /**
@@ -306,9 +350,13 @@ export class Game {
     const zone = ZONES[progress.zoneIndex];
     // Control hints for Zone 1 come with task 15.
     hud.setOrders(zone.name, ZONE_GOALS[zone.id], progress.correctInZone, zone.quota);
-    const current = session.current;
-    if (current === null) hud.setQuestion('', false);
-    else hud.setQuestion(current.question.prompt, current.comeback);
+    // With a presenter, the prompt changes when a question is presented (after the burst or the card),
+    // not when the session moves on.
+    if (this.presenter === null) {
+      const current = session.current;
+      if (current === null) hud.setQuestion('', false);
+      else hud.setQuestion(current.question.prompt, current.comeback);
+    }
     hud.setWax(this.candle.wax);
     hud.setStreak(session.streak);
     hud.setScore(session.score);
@@ -340,9 +388,13 @@ export class Game {
       this.titleClock += realDt;
       if (!this.dev?.freeCamera) this.titleCamera.update(this.titleClock);
     }
-    // 5. targets: the set is cleared, then wisps, puzzle objects, skeletons and the boss write their
-    // spheres into it (tasks 11, 19, 21, 25). Until then it stays empty and shots meet only walls.
+    // 5. targets: the set is cleared, then the wisps drift and write their spheres into it. Puzzle
+    // objects, skeletons and the boss follow (tasks 19, 21, 25).
     this.targets.count = 0;
+    if (this.wisps) {
+      this.wisps.update(simDt);
+      this.wisps.writeTargets(this.targets);
+    }
     // 6. enemies: enemy director, skeleton brains (task 18).
     // 7. boss: seed volleys (task 26).
     // 8. candle: `candle.step` and its effects (task 13).
