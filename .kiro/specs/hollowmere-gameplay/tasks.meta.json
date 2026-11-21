@@ -442,6 +442,18 @@
         "chatSessionId": "sess_50ef19e9-d867-40c2-8318-6935fcace118",
         "timestamp": 1795202354243
       }
+    ],
+    "8. [MUST] Title screen, settings, pause menu and restart confirmation (Req 4.1 to 4.8) Visual": [
+      {
+        "executionId": "fca39906-cd21-4685-a456-7e824a146161",
+        "chatSessionId": "sess_38fd0bf5-fc36-4adb-9c02-edf307cf7ca7",
+        "timestamp": 1795202673968
+      },
+      {
+        "executionId": "fca39906-cd21-4685-a456-7e824a146161",
+        "chatSessionId": "sess_38fd0bf5-fc36-4adb-9c02-edf307cf7ca7",
+        "timestamp": 1795203647754
+      }
     ]
   }
 }

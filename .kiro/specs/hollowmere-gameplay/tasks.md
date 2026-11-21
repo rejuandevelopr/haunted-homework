@@ -185,23 +185,27 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - _Requirements: 1.5, 1.8_
   - [x] 7.7 End of task: app tests, app typecheck, commit "7: session host, game loop and input router"
 
-- [ ] 8. [MUST] Title screen, settings, pause menu and restart confirmation (Req 4.1 to 4.8) Visual
-  - [ ] 8.1 Title screen: "HAUNTED HOMEWORK" in Creepster, the parchment tag "Tonight in Hollowmere: " plus the pack title (`textContent`), "Play" and "Settings" plank buttons; a camera fly through along a fixed spline in Market Street
+- [x] 8. [MUST] Title screen, settings, pause menu and restart confirmation (Req 4.1 to 4.8) Visual
+  - [x] 8.1 Title screen: "HAUNTED HOMEWORK" in Creepster, the parchment tag "Tonight in Hollowmere: " plus the pack title (`textContent`), "Play" and "Settings" plank buttons; a camera fly through along a fixed spline in Market Street
     - _Requirements: 4.1, 4.2, 3.6_
-  - [ ] 8.2 "Play" calls `PlayerInput.requestLock()` (new, returns a promise) and starts the run in Zone 1 (the existing street stands in until tasks 14 and 15 add the zone worlds); a refused lock shows "Click to aim with the mouse" and keyboard play still works
+  - [x] 8.2 "Play" calls `PlayerInput.requestLock()` (new, returns a promise) and starts the run in Zone 1 (the existing street stands in until tasks 14 and 15 add the zone worlds); a refused lock shows "Click to aim with the mouse" and keyboard play still works
     - _Requirements: 4.3_
-  - [ ] 8.3 Settings screen: sensitivity slider (0.25x to 3x, applied with `PlayerInput.setSensitivity`), "High contrast answer signs" switch, saved on every change; "Back" returns to the screen it came from
+  - [x] 8.3 Settings screen: sensitivity slider (0.25x to 3x, applied with `PlayerInput.setSensitivity`), "High contrast answer signs" switch, saved on every change; "Back" returns to the screen it came from
     - _Requirements: 4.7_
-  - [ ] 8.4 Pause menu on pointer lock loss, Escape, blur or hidden tab: "Resume", "Restart level", "Settings", "Quit to title"; the simulation scale is 0
+  - [x] 8.4 Pause menu on pointer lock loss, Escape, blur or hidden tab: "Resume", "Restart level", "Settings", "Quit to title"; the simulation scale is 0
     - _Requirements: 4.4_
-  - [ ] 8.5 Confirm restart: "Start the level again? This run will not be in the report." with "Restart" and "Keep playing"; confirm starts a new session with a new seed at Zone 1 with the candle full
+  - [x] 8.5 Confirm restart: "Start the level again? This run will not be in the report." with "Restart" and "Keep playing"; confirm starts a new session with a new seed at Zone 1 with the candle full
     - _Requirements: 4.5, 4.6_
-  - [ ] 8.6 Real `<button>` elements with `:focus-visible` outlines, focus moves to the first button when a screen opens
+  - [x] 8.6 Real `<button>` elements with `:focus-visible` outlines, focus moves to the first button when a screen opens
     - _Requirements: 4.8_
-  - [ ] 8.7 Add `?screen=title` to `devTools.ts`
+  - [x] 8.7 Add `?screen=title` to `devTools.ts`
     - _Requirements: 20.7_
-  - [ ] 8.8 Visual: title screenshot with `screen=title`, compared with `title.jpg`; pause menu screenshot through the Playwright MCP tools, compared with `gameplay.jpg` for style
-  - [ ] 8.9 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "8: title, settings and pause menus"
+  - [x] 8.8 Visual: title screenshot with `screen=title`, compared with `title.jpg`; pause menu screenshot through the Playwright MCP tools, compared with `gameplay.jpg` for style
+    - Task notes (screenshots in `.shots/8-after.png`, `8-play.png`, `8-pause.png`, `8-confirm.png`, `8-settings.png`, all 1920x1080):
+      - Title vs `title.jpg`: logo, parchment tag, Play and Settings planks match in layout and order. Fixed: the dark veil was too heavy over the street (lightened the top and bottom gradient); the focus ring is candle on the dark street and ink on parchment so it reads on both. Left as is: the concept's wood grain, jagged parchment edge, "Make a lesson" button and ghosts (palette only, no such button in the spec); the look test skeleton still idles in the street until task 18.
+      - Pause, confirm and settings vs `gameplay.jpg`: parchment panel with scroll rollers, ink outlines, bone and ink text, pumpkin primary plank, same fonts as the HUD tags. Fixed: an empty hint line left extra space at the bottom of the pause panel (now hidden while empty). The HUD behind the veil is still the old mockup until task 9.
+      - In headless Chrome the pointer lock is refused, so Play showed "Click to aim with the mouse" and the run kept going, as required by 4.3. Console had 0 errors and 0 warnings.
+  - [x] 8.9 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "8: title, settings and pause menus"
 
 - [ ] 9. [MUST] Gameplay HUD rework (Req 17.1 to 17.10) Visual
   - [ ] 9.1 Remove `ammo` from `HudState` and the ammo readout from `hudMarkup.ts`; update `hud.test.ts` to assert it is gone
