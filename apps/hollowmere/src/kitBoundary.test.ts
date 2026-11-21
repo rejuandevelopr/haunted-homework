@@ -1,9 +1,10 @@
 // Structure tests for the app boundary (design section 9 and "Testing strategy").
 // Each rule reads the source files under src/ and fails when a file breaks it.
-// Later tasks add rules below the shared helpers (5.9, 7.6, 13.3).
+// Later tasks add rules below the shared helpers.
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NARRATOR_LINES } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
 
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -242,5 +243,56 @@ describe('kit boundary: only SessionHost calls createSession or next (requiremen
     const users = files.filter((f) => usesSessionApi(f.text)).map((f) => f.relPath);
     // SessionHost must be on the list, so the rule cannot pass by matching nothing.
     expect(users).toEqual([SESSION_HOST]);
+  });
+});
+
+describe('kit boundary: no failure wording anywhere (requirement 11.11)', () => {
+  // The candle relights, so the player never sees a failure message. The phrases are matched ignoring case.
+  const FAILURE_WORDING = /game\s+over|you\s+died|you\s+lose/i;
+
+  /** Every .css file under src/, as source files. */
+  function listStyleFiles(dir: string, out: SourceFile[]): void {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'node_modules') continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) listStyleFiles(full, out);
+      else if (path.extname(entry.name) === '.css') {
+        out.push({ relPath: path.relative(SRC_DIR, full).split(path.sep).join('/'), text: readFileSync(full, 'utf8') });
+      }
+    }
+  }
+
+  /** Source, styles and the page markup (`index.html`). Content shown to the player comes from these. */
+  function listPlayerFacingFiles(): SourceFile[] {
+    const files = listSourceFiles();
+    listStyleFiles(SRC_DIR, files);
+    const indexPath = path.join(SRC_DIR, '..', 'index.html');
+    files.push({ relPath: '../index.html', text: readFileSync(indexPath, 'utf8') });
+    return files;
+  }
+
+  it('matcher detects the failure phrases in any case and spacing', () => {
+    for (const sample of ['GAME OVER', 'Game over', 'game  over', 'You died', 'you lose', 'YOU LOSE!', 'show game\nover']) {
+      expect(FAILURE_WORDING.test(sample), sample).toBe(true);
+    }
+  });
+
+  it('matcher ignores harmless text', () => {
+    for (const sample of ['the game is over there', 'you lost a candle', 'lose', 'a candle that went out']) {
+      expect(FAILURE_WORDING.test(sample), sample).toBe(false);
+    }
+  });
+
+  it('no source, style or markup text contains "game over", "you died" or "you lose"', () => {
+    const files = listPlayerFacingFiles();
+    expect(files.some((f) => f.relPath === '../index.html')).toBe(true);
+    expect(files.some((f) => f.relPath.endsWith('.css'))).toBe(true);
+    expect(filesMatching(files, FAILURE_WORDING)).toEqual([]);
+  });
+
+  it('no kit narrator line contains them either', () => {
+    for (const lines of Object.values(NARRATOR_LINES)) {
+      for (const line of lines) expect(FAILURE_WORDING.test(line), line).toBe(false);
+    }
   });
 });

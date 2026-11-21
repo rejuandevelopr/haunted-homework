@@ -59,6 +59,7 @@ export class Hud {
   private readonly score: HTMLElement;
   private readonly crosshair: HTMLElement;
   private readonly subtitle: HTMLElement;
+  private readonly dim: HTMLElement;
 
   // The last written values. `undefined` means "never written", so the first call always writes.
   private lastTitle: string | undefined;
@@ -77,6 +78,8 @@ export class Hud {
   private lastBoss: number | null | undefined;
   private lastCrosshair: boolean | undefined;
   private lastSubtitle: string | null | undefined;
+  /** The veil starts off: the markup has no `is-dim` class. */
+  private lastDim = false;
 
   constructor(parent: HTMLElement = document.body, state: HudState = MOCK_HUD_STATE) {
     this.root = document.createElement('div');
@@ -109,6 +112,7 @@ export class Hud {
     this.score = this.hook('score');
     this.crosshair = this.hook('crosshair');
     this.subtitle = this.hook('subtitle');
+    this.dim = this.hook('dim');
 
     // Seed the caches, so later calls with the same values return early.
     this.render(state);
@@ -243,6 +247,13 @@ export class Hud {
     this.lastSubtitle = value;
     this.subtitle.textContent = value ?? '';
     this.subtitle.hidden = value === null;
+  }
+
+  /** The candle out veil over the world, under the HUD. It fades in and snaps off at the relight. */
+  setDim(on: boolean): void {
+    if (on === this.lastDim) return;
+    this.lastDim = on;
+    this.dim.classList.toggle('is-dim', on);
   }
 
   get visible(): boolean {

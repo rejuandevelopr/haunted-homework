@@ -44,6 +44,7 @@ export const HUD_HOOKS = [
   'score',
   'crosshair',
   'subtitle',
+  'dim',
 ] as const;
 
 export type HudHook = (typeof HUD_HOOKS)[number];
@@ -232,14 +233,20 @@ function renderSubtitle(state: HudState): string {
   return `<p class="hud-subtitle" ${hook('subtitle')}${hidden(text === '')}>${escapeHtml(text)}</p>`;
 }
 
+/** The candle out veil. First in the markup, so every other HUD element draws above it. */
+function renderDim(): string {
+  return `<div class="hud-dim" aria-hidden="true" ${hook('dim')}></div>`;
+}
+
 /**
- * The inside of the HUD root element, built once: orders top left, question scroll top
+ * The inside of the HUD root element, built once: the candle out veil, orders top left, question scroll top
  * center (with the boss bar above it), candle health bottom left, streak meter bottom
  * center, score bottom right, a subtitle band above the bottom center and the crosshair.
  * The Lantern Blaster has unlimited shots, so there is no ammo readout.
  */
 export function renderHudMarkup(state: HudState): string {
   return (
+    renderDim() +
     renderOrders(state) +
     renderTop(state) +
     renderHealth(state) +

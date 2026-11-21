@@ -177,12 +177,13 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     NIGHT,
   );
 
-  // Dev only: F3 overlay, P screenshot mode, T time of day scrub, ?cam=, ?seed=, ?perf=1 and
-  // window.__player. Vite drops this branch and the chunk from production builds.
+  // Dev only: F3 overlay, P screenshot mode, T time of day scrub, ?cam=, ?seed=, ?perf=1,
+  // window.__player and window.__game. Vite drops this branch and the chunk from production builds.
   let dev: DevTools | null = null;
+  let game: Game | null = null;
   if (import.meta.env.DEV) {
     const { installDevTools } = await import('./debug/devTools');
-    dev = installDevTools({ renderer, hud, player, camera, timeOfDay, wisps });
+    dev = installDevTools({ renderer, hud, player, camera, timeOfDay, wisps, game: () => game });
   }
 
   const storage = createSafeStorage();
@@ -190,7 +191,6 @@ export async function startGame(pack: QuestionPack): Promise<void> {
 
   // The pointer lock hint shows in play while the mouse is not locked: the lock was refused, or the player
   // resumed with the keyboard (requirement 4.3). Keyboard play works either way.
-  let game: Game | null = null;
   let lockPending = false;
   const syncLockHint = (): void => {
     const playing = game?.screen === 'playing' || game?.screen === 'explanation';

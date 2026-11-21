@@ -24,7 +24,14 @@ declare global {
     __perf?: PerfSnapshot & { reset(): void };
     /** Dev only: shows `n` placeholder answer wisps (0 hides them), for the wisp draw call budget. */
     __wisps?: { readonly count: number; show(n: number): void };
+    /** Dev only: game helpers for scripted tests and screenshots. */
+    __game?: { setWax(n: number): void };
   }
+}
+
+/** What the dev tools use of the game (`game/Game.ts`). */
+export interface DevGame {
+  setWax(wax: number): void;
 }
 
 /** The Answer Wisps as the dev tools use them (`entities/Wisps.ts`). */
@@ -42,6 +49,8 @@ export interface DevToolsContext {
   readonly camera: PerspectiveCamera;
   readonly timeOfDay: TimeOfDay;
   readonly wisps: DevWisps;
+  /** The game, once it exists: the dev tools are installed before `Game` is built. */
+  readonly game: () => DevGame | null;
 }
 
 /**
@@ -100,13 +109,21 @@ export function parseSeedParam(value: string | null): number | null {
 }
 
 export function installDevTools(context: DevToolsContext): DevTools {
-  const { renderer, hud, player, camera, timeOfDay, wisps } = context;
+  const { renderer, hud, player, camera, timeOfDay, wisps, game } = context;
   const params = new URLSearchParams(window.location.search);
 
   // F3 shows fps and draw calls; P hides the HUD and downloads a PNG (P again shows the HUD).
   const debug = new Debug(renderer, hud);
 
   window.__player = player;
+
+  // window.__game.setWax(n) sets the candle wax. Taking it to 0 runs the candle out: the dim, the relight
+  // to 50 wax, the streak reset and the narrator line (requirements 11.5 to 11.8).
+  window.__game = {
+    setWax(n: number): void {
+      game()?.setWax(n);
+    },
+  };
 
   // window.__wisps.show(n) replaces the shown wisps with n placeholder wisps at the Zone 1 anchor, so
   // the draw calls with 1 and with 5 wisps can be compared at the same pose (requirement 19.6).

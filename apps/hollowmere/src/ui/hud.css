@@ -33,6 +33,27 @@
   box-sizing: border-box;
 }
 
+/* The candle out veil: ink-night over the world while the candle is out (at most 1 s). It fades in
+   quickly and snaps off at the relight, so the dim never lasts longer than the candle rule says. It is the
+   first child of #hud, so every HUD element, the subtitle included, draws above it. */
+#hud .hud-dim {
+  position: absolute;
+  inset: 0;
+  background: var(--hlk-ink-night);
+  opacity: 0;
+}
+
+#hud .hud-dim.is-dim {
+  opacity: 0.78;
+  transition: opacity 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hud .hud-dim.is-dim {
+    transition: none;
+  }
+}
+
 /* Parchment tag: bone with ink text and an ink outline. */
 #hud .hud-tag {
   margin: 0;

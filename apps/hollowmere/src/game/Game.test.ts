@@ -1,6 +1,7 @@
-import { MAX_WAX, validatePack, type QuestionPack } from '@hlk/kit';
+import { MAX_WAX, NARRATOR_LINES, validatePack, type QuestionPack } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
 import showcaseJson from '../content/showcase-fractions.json';
+import { DIM_SECONDS, RELIGHT_WAX } from '../rules/candle';
 import { TargetKind } from '../rules/hitscan';
 import { DEFAULT_SETTINGS, type Settings } from '../rules/settings';
 import { ZONES } from '../rules/zones';
@@ -23,6 +24,7 @@ interface HudRecord {
   boss: number | null | undefined;
   crosshair: boolean | null;
   subtitle: string | null | undefined;
+  dim: boolean | null;
   calls: number;
 }
 
@@ -36,6 +38,7 @@ function fakeHud(): { hud: GameHud; seen: HudRecord } {
     boss: undefined,
     crosshair: null,
     subtitle: undefined,
+    dim: null,
     calls: 0,
   };
   const hud: GameHud = {
@@ -70,6 +73,10 @@ function fakeHud(): { hud: GameHud; seen: HudRecord } {
     setSubtitle: (text) => {
       seen.calls += 1;
       seen.subtitle = text;
+    },
+    setDim: (on) => {
+      seen.calls += 1;
+      seen.dim = on;
     },
   };
   return { hud, seen };
@@ -887,5 +894,149 @@ describe('Game answers', () => {
     game.confirmRestart();
     expect(game.screen).toBe('playing');
     expect(seen.cardHides).toBeGreaterThan(hides);
+  });
+});
+
+/** Frames of 0.1 s until `seconds` have passed, plus one frame, so float rounding never leaves a tick short. */
+function runFor(game: Game, seconds: number): void {
+  const frames = Math.round(seconds / 0.1) + 1;
+  for (let i = 0; i < frames; i++) game.frame(0.1);
+}
+
+describe('Game candle', () => {
+  it('a wrong answer in Zone 1 takes no wax', () => {
+    const { game, weapon, hud } = makeAnswering();
+    weapon.hit = wrongOption(game);
+    click(game);
+    expect(game.screen).toBe('explanation');
+    game.frame(0.016);
+    expect(hud.wax).toBe(MAX_WAX);
+    expect(hud.dim).toBe(false);
+  });
+
+  it('setWax lowers the candle and the HUD follows on the next frame', () => {
+    const { game, hud } = makePlaying();
+    game.setWax(35);
+    game.frame(0.016);
+    expect(hud.wax).toBe(35);
+    expect(hud.dim).toBe(false);
+    game.setWax(90);
+    game.frame(0.016);
+    expect(hud.wax).toBe(90);
+  });
+
+  it('a candle out dims the screen for 1 s, then relights to 50 wax, resets the streak and shows one candleOut line', () => {
+    const { game, hud } = makePlaying();
+    game.host.answer(rightOption(game), ZONES[0].types);
+    game.host.answer(rightOption(game), ZONES[0].types);
+    const before = game.host.state;
+    expect(before.streak).toBe(2);
+
+    game.setWax(0);
+    // The streak resets at once; the dim shows on the next frame and the candle stays at 0 while it lasts.
+    expect(game.host.state.streak).toBe(0);
+    game.frame(0.1);
+    expect(hud.dim).toBe(true);
+    expect(hud.wax).toBe(0);
+    expect(NARRATOR_LINES.candleOut).toContain(hud.subtitle);
+
+    runFor(game, DIM_SECONDS);
+    expect(hud.dim).toBe(false);
+    expect(hud.wax).toBe(RELIGHT_WAX);
+
+    // Everything else stays: question, score, log, progress and the screen (requirement 11.10).
+    const after = game.host.state;
+    expect(after.current).toEqual(before.current);
+    expect(after.score).toBe(before.score);
+    expect(after.longestStreak).toBe(before.longestStreak);
+    expect(after.log).toEqual(before.log);
+    expect(game.screen).toBe('playing');
+    expect(game.progress).toEqual({ zoneIndex: 0, correctInZone: 0, quotaAnswers: 0, levelComplete: false });
+  });
+
+  it('the dim is on for no longer than 1 second of play', () => {
+    const { game, hud } = makePlaying();
+    game.setWax(0);
+    let dimFrames = 0;
+    for (let i = 0; i < 20; i++) {
+      game.frame(0.1);
+      if (hud.dim === true) dimFrames += 1;
+    }
+    expect(dimFrames).toBeGreaterThan(0);
+    expect(dimFrames * 0.1).toBeLessThanOrEqual(DIM_SECONDS + 1e-9);
+    expect(hud.dim).toBe(false);
+  });
+
+  it('a candle out while the card is shown waits for the card to be dismissed', () => {
+    const { game, weapon, hud } = makeAnswering();
+    weapon.hit = wrongOption(game);
+    click(game);
+    expect(game.screen).toBe('explanation');
+    game.setWax(0);
+    const streakAfterWrong = game.host.state.streak;
+    // The lock runs out and the card still shows: no dim yet, and the candle stays at 0 wax.
+    runFor(game, 1.6);
+    expect(game.screen).toBe('explanation');
+    expect(hud.dim).toBe(false);
+    expect(hud.wax).toBe(0);
+    expect(hud.subtitle).toBeNull();
+
+    key(game, 'Space', ' ');
+    expect(game.screen).toBe('playing');
+    game.frame(0.1);
+    expect(hud.dim).toBe(true);
+    expect(game.host.state.streak).toBe(streakAfterWrong);
+    expect(NARRATOR_LINES.candleOut).toContain(hud.subtitle);
+    runFor(game, DIM_SECONDS);
+    expect(hud.dim).toBe(false);
+    expect(hud.wax).toBe(RELIGHT_WAX);
+  });
+
+  it('the dim stands still under the pause menu', () => {
+    const { game, hud } = makePlaying();
+    game.setWax(0);
+    game.frame(0.1);
+    escape(game);
+    for (let i = 0; i < 30; i++) game.frame(0.1);
+    expect(hud.dim).toBe(true);
+    expect(hud.wax).toBe(0);
+    escape(game);
+    runFor(game, DIM_SECONDS);
+    expect(hud.dim).toBe(false);
+    expect(hud.wax).toBe(RELIGHT_WAX);
+  });
+
+  it('a restart gives a full candle, no dim and no subtitle', () => {
+    const { game, hud } = makePlaying();
+    game.setWax(0);
+    game.frame(0.1);
+    escape(game);
+    game.requestRestart();
+    game.confirmRestart();
+    expect(hud.wax).toBe(MAX_WAX);
+    expect(hud.dim).toBe(false);
+    expect(hud.subtitle).toBeNull();
+  });
+
+  it('the same seed gives the same candleOut line', () => {
+    const lineFor = (seed: number): string | null | undefined => {
+      const { game, hud } = makePlaying();
+      game.startRun(seed);
+      game.setWax(0);
+      game.frame(0.1);
+      return hud.subtitle;
+    };
+    expect(lineFor(7)).toBe(lineFor(7));
+  });
+
+  it('setWax does nothing before a run and ignores values that are not numbers', () => {
+    const { game, hud } = makeGame();
+    game.start();
+    game.setWax(0);
+    expect(hud.wax).toBeNull();
+    game.play();
+    game.setWax(Number.NaN);
+    game.frame(0.1);
+    expect(hud.wax).toBe(MAX_WAX);
   });
 });

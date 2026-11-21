@@ -2,6 +2,7 @@
 // `step` and `damage` write into it and return a small number. No DOM, no three.js, no allocation per call.
 // Zone rules and settings decide what damage reaches the candle (zone 1 and relaxed mode send none).
 import { MAX_WAX } from '@hlk/kit';
+import type { ZoneRule } from './zones';
 
 /** Wax after a relight (requirement 11.6). */
 export const RELIGHT_WAX = 50;
@@ -34,6 +35,14 @@ export type DamageSource = 'contact' | 'seed' | 'wrong';
 /** A full candle, lit, with no grace. */
 export function createCandle(): Candle {
   return { wax: MAX_WAX, phase: 'lit', dimLeft: 0, graceLeft: 0 };
+}
+
+/**
+ * Wax a wrong answer takes in a zone: 5 in Zones 2 to 4 and 0 in Zone 1 (requirements 11.2, 11.4).
+ * Relaxed mode takes none at all (requirement 27.3).
+ */
+export function wrongAnswerWax(zone: Pick<ZoneRule, 'wrongAnswerWax'>, relaxed: boolean): number {
+  return relaxed ? 0 : zone.wrongAnswerWax;
 }
 
 /** Zone start: full wax and lit (requirement 11.1). */

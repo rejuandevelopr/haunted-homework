@@ -2,7 +2,7 @@
 // state and the per frame rule structs, and it runs `frame` in the fixed order of the design "Frame loop".
 // This is the skeleton: later tasks fill in the numbered stages (hitscan and answers, HUD, candle effects,
 // skeletons, zone worlds, boss, dawn) without changing the order.
-import { checkAnswer, type AnswerResponse, type CurrentQuestion, type QuestionPack } from '@hlk/kit';
+import { checkAnswer, MAX_WAX, type AnswerResponse, type CurrentQuestion, type QuestionPack } from '@hlk/kit';
 import type { DevTools } from '../debug/devTools';
 import type { PlayerController } from '../entities/PlayerController';
 import type { Renderer } from '../render/Renderer';
@@ -12,7 +12,7 @@ import { applyAnswer, startRun as startRunProgress, typesForNextPick, type RunPr
 import { INITIAL_SCREEN, reduce, type ScreenEvent, type ScreenName, type ScreenState } from '../rules/screenFlow';
 import type { Settings } from '../rules/settings';
 import { simScale } from '../rules/timeScale';
-import { resetForZone, createCandle } from '../rules/candle';
+import * as candleRules from '../rules/candle';
 import { ZONES } from '../rules/zones';
 import { createTargetSet, type TargetSet } from '../rules/hitscan';
 import type { WispPoint } from '../rules/wispPath';
@@ -20,6 +20,7 @@ import { buildCardContent, type CardContent } from '../ui/answerText';
 import type { Hud } from '../ui/Hud';
 import { ZONE_GOALS } from '../ui/hudModel';
 import { InputRouter, type InputRouterHost } from './InputRouter';
+import { Narrator } from './Narrator';
 import type { PresentAnchor } from './QuestionPresenter';
 import { SessionHost } from './SessionHost';
 import { presentAnchorFor } from './zoneAnchors';
@@ -62,7 +63,15 @@ export interface TitleCamera {
  */
 export type GameHud = Pick<
   Hud,
-  'setOrders' | 'setQuestion' | 'setWax' | 'setStreak' | 'setScore' | 'setBoss' | 'setCrosshair' | 'setSubtitle'
+  | 'setOrders'
+  | 'setQuestion'
+  | 'setWax'
+  | 'setStreak'
+  | 'setScore'
+  | 'setBoss'
+  | 'setCrosshair'
+  | 'setSubtitle'
+  | 'setDim'
 >;
 
 /** The Lantern Blaster viewmodel (`entities/Blaster.ts`). */
@@ -173,6 +182,15 @@ function showsWeapon(state: ScreenState): boolean {
   }
 }
 
+/**
+ * Screens where the real time clocks of the candle dim and the subtitles run. They stop under the menus
+ * (pause, confirmation, settings), the title and the results, so a pause never skips a dim or a line.
+ * The zone fade counts: a dim that starts just before a zone ends is over by the time the next zone shows.
+ */
+function realClockRuns(name: ScreenName): boolean {
+  return name === 'playing' || name === 'explanation' || name === 'onboarding' || name === 'victory' || name === 'zoneTransition';
+}
+
 /** Screens that need the mouse cursor: the pointer lock is released when one opens. */
 function isMenuScreen(name: ScreenName): boolean {
   return name === 'title' || name === 'settings' || name === 'paused' || name === 'confirmRestart' || name === 'results';
@@ -220,7 +238,11 @@ export class Game {
   private screenState: ScreenState = INITIAL_SCREEN;
   private titleClock = 0;
   private runProgress: RunProgress = startRunProgress();
-  private readonly candle = createCandle();
+  private readonly candle = candleRules.createCandle();
+  /** Mortimer: the narrator generator and the subtitle queue. */
+  private readonly narrator = new Narrator();
+  /** The subtitle on screen, or null. Written in the frame when the queue changes. */
+  private subtitleText: string | null = null;
   private cardLock = cardLockRules.createCardLock();
   private blaster = blasterRules.createBlaster();
   private elapsed = 0;
@@ -362,7 +384,10 @@ export class Game {
     this.platform.placeAtStart();
     this.host.start(this.pack, seed, ZONES[0].types);
     this.runProgress = startRunProgress();
-    resetForZone(this.candle);
+    // Every zone starts with a full candle (requirement 11.1); the zone change of task 14 calls this too.
+    candleRules.resetForZone(this.candle);
+    this.narrator.begin(seed);
+    this.subtitleText = null;
     this.cardLock = cardLockRules.createCardLock();
     this.blaster = blasterRules.createBlaster();
     this.targets.count = 0;
@@ -406,10 +431,12 @@ export class Game {
     hud.setWax(this.candle.wax);
     hud.setStreak(session.streak);
     hud.setScore(session.score);
-    // The boss bar comes with the Bell Tower (task 26), subtitles with the narrator.
+    // The boss bar comes with the Bell Tower (task 26).
     hud.setBoss(null);
     hud.setCrosshair(this.screenState.name === 'playing');
-    hud.setSubtitle(null);
+    hud.setSubtitle(this.subtitleText);
+    // The veil is on exactly while the candle is dimming (requirement 11.6).
+    hud.setDim(this.candle.phase === 'dimming');
   }
 
   /**
@@ -445,7 +472,14 @@ export class Game {
     }
     // 6. enemies: enemy director, skeleton brains (task 18).
     // 7. boss: seed volleys (task 26).
-    // 8. candle: `candle.step` and its effects (task 13).
+    // 8. candle: the dim counts real time, the grace after a relight counts simulation time. Then the
+    // narrator's subtitle queue moves on (real time). Both stand still under a menu.
+    const clockDt = realClockRuns(this.screenState.name) ? realDt : 0;
+    // The relight itself needs no reaction here: the HUD sync below reads the new wax and the lit phase.
+    candleRules.step(this.candle, clockDt, simDt);
+    const subtitleChange = this.narrator.step(clockDt);
+    if (subtitleChange === 1) this.subtitleText = this.narrator.line;
+    else if (subtitleChange === -1) this.subtitleText = null;
     // 9. dawn: `timeOfDay` blend (SHOULD).
     // 10. views: the world animates; the sprites fly; the blaster follows the camera and plays its recoil.
     // The burst of a correct answer plays on simulation time, then the next question shows (requirement 7.6).
@@ -549,6 +583,37 @@ export class Game {
     cardLockRules.show(this.cardLock);
     this.card?.show(buildCardContent(question, entry.feedback));
     this.dispatch({ type: 'wrongAnswer' });
+    // Wax for the wrong answer: 5 in Zones 2 to 4, none in Zone 1 and none in relaxed mode (requirements 11.2, 11.4).
+    // The card is shown, so a candle that goes out waits for it to be dismissed (requirement 11.5).
+    const wax = candleRules.wrongAnswerWax(ZONES[this.runProgress.zoneIndex], this.settings.relaxed);
+    if (wax > 0) this.onCandleEffect(candleRules.damage(this.candle, wax, 'wrong', true));
+  }
+
+  /**
+   * Sets the candle wax, for the dev tools (`window.__game.setWax`). Lowering it takes the difference as
+   * damage, so reaching 0 runs the same candle out as a wrong answer (the dim waits for a shown card).
+   * Raising it only works on a lit candle. The value is clamped to 0 to `MAX_WAX`.
+   */
+  setWax(wax: number): void {
+    if (!this.host.started || !Number.isFinite(wax)) return;
+    const target = Math.min(Math.max(wax, 0), MAX_WAX);
+    const candle = this.candle;
+    if (target < candle.wax) {
+      this.onCandleEffect(candleRules.damage(candle, candle.wax - target, 'wrong', this.cardLock.shown));
+    } else if (candle.phase === 'lit') {
+      candle.wax = target;
+    }
+  }
+
+  /**
+   * Reacts to what the candle rule asks for. A candle out resets the streak through the kit and queues one
+   * `candleOut` line as a subtitle (requirements 11.7, 11.8). Position, question, progress, time of day, score
+   * and the session log stay as they are (requirement 11.10): the kit writes no log entry for the reset.
+   */
+  private onCandleEffect(effect: candleRules.CandleEffect): void {
+    if (effect !== candleRules.CandleEffect.StartDim) return;
+    this.host.resetStreak();
+    this.narrator.say('candleOut');
   }
 
   /** Removes the sprites, the card and a waiting next question (a new run, back to the title). */
@@ -569,6 +634,8 @@ export class Game {
     this.card?.hide();
     this.dispatch({ type: 'dismissCard' });
     this.presentCurrent();
+    // A candle that went out behind the card now dims and relights (requirement 11.5).
+    this.onCandleEffect(candleRules.onCardDismissed(this.candle));
   }
 
   private onPause(): void {

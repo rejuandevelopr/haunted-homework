@@ -322,17 +322,25 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Not done on purpose (later tasks): zone completion and the zone transition after the quota (task 14), the results screen after the last zone (task 16), wax loss for a wrong answer (task 13), the skeleton collapse (task 18). Until then an answer after the quota only shows the next question.
   - [x] 12.7 End of task: app tests, app typecheck, commit "12: correct and wrong answer feedback"
 
-- [ ] 13. [MUST] Candle health in play: wrong answer wax and the relight (Req 11.1 to 11.11) Visual
-  - [ ] 13.1 Wire `candle.ts` into `Game`: wrong answers cost 5 wax in Zones 2 to 4 and nothing in Zone 1; the candle resets to full at each zone start
+- [-] 13. [MUST] Candle health in play: wrong answer wax and the relight (Req 11.1 to 11.11) Visual
+  - [x] 13.1 Wire `candle.ts` into `Game`: wrong answers cost 5 wax in Zones 2 to 4 and nothing in Zone 1; the candle resets to full at each zone start
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
-  - [ ] 13.2 Candle out: dim the screen for at most 1 s (after the card is dismissed when it is shown), relight to 50 wax, `SessionHost.resetStreak()`, one `pickLine('candleOut', ...)` line in the subtitle bar through `src/game/Narrator.ts`; position, question, progress, time of day, score and log unchanged
+  - [x] 13.2 Candle out: dim the screen for at most 1 s (after the card is dismissed when it is shown), relight to 50 wax, `SessionHost.resetStreak()`, one `pickLine('candleOut', ...)` line in the subtitle bar through `src/game/Narrator.ts`; position, question, progress, time of day, score and log unchanged
     - _Requirements: 11.5, 11.6, 11.7, 11.8, 11.10_
-  - [ ] 13.3 Extend `src/kitBoundary.test.ts`: no source or markup text contains "game over", "you died" or "you lose"
+  - [x] 13.3 Extend `src/kitBoundary.test.ts`: no source or markup text contains "game over", "you died" or "you lose"
     - _Requirements: 11.11_
-  - [ ] 13.4 Add a `window.__game.setWax(n)` helper to `devTools.ts` (dev only, and add `__game` to the bundle check markers)
+  - [x] 13.4 Add a `window.__game.setWax(n)` helper to `devTools.ts` (dev only, and add `__game` to the bundle check markers)
     - _Requirements: 20.7_
-  - [ ] 13.5 Visual: screenshot of the dim and the candle out subtitle (Playwright MCP with the wax helper), compared with `gameplay.jpg` for the candle badge and subtitle band
-  - [ ] 13.6 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "13: candle health and relight"
+  - [x] 13.5 Visual: screenshot of the dim and the candle out subtitle (Playwright MCP with the wax helper), compared with `gameplay.jpg` for the candle badge and subtitle band
+    - Task notes (screenshots `.shots/13-wax35.png`, `13-dim.png`, `13-relit.png` (bottom 320 px strip), 1920x1080, Playwright MCP at `?screen=play&seed=1`; `window.__game.setWax(35)` then `setWax(0)`; the lock hint was hidden with an injected style for the capture only; the headless Chrome here renders at about 1.5 fps, so game time runs slowly there and the 1 s dim lasts several real seconds):
+      - Dim (`13-dim.png`): the world goes dark under an ink-night veil (78 percent) while the whole HUD stays above it and readable: orders box, question scroll, candle badge with "ONE LAST SPARK" and an empty bar, streak meter, score, crosshair. The Mortimer subtitle "New wick, same brave night watch. Keep going." (a `candleOut` kit line) shows on the ink band above the bottom center, clear of the candle badge and the streak meter.
+      - Relit (`13-relit.png`): the veil is gone, the bar is filled to 50 percent in blood-candy, the label reads "STEADY FLAME", and the subtitle is still showing (a line shows for 2 s plus 0.05 s per character).
+      - Matches `gameplay.jpg`: candle and heart badge at the bottom left, parchment label tag above a red bar, bar on a dark track, label font and tag tilt, streak and score placement.
+      - Fixed: none needed after the first pass. Design choices checked in the capture: the veil fades in over 0.2 s and snaps off at the relight, so the dim is never visible for longer than the candle rule's 1 s; it sits first in the HUD markup, so no HUD element is dimmed with the world.
+      - Left as is: the concept's melting candle with drips, the wider candle frame and the jagged parchment label (flat CSS shapes, palette only, as in task 9); the concept has no subtitle band, so its look (ink-night plate, ink outline, bone Special Elite text) follows the HUD tags of art-style.md; the street's look test skeleton still stands in the street until task 18.
+      - Console: 0 errors, 0 warnings.
+    - Other task notes: wrong answer wax comes from `wrongAnswerWax(zone, relaxed)` in `rules/candle.ts` (Zone 1 and relaxed mode give 0). Zone 1 is the only zone `Game` can reach until task 14, so the 5 wax of Zones 2 to 4 is covered by the unit test of that function; task 14.4 must call `resetForZone` at each zone start (the start of a run already does). `__game` was already in the bundle check markers (task 3), so 13.4 needed no change to `check-prod-bundle.mjs`.
+  - [x] 13.6 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "13: candle health and relight"
 
 - [ ] 14. [MUST] Zone worlds and Market Street as Zone 2 (Req 12.1, 12.2, 12.5 to 12.7, 14.1 to 14.4) Budget
   - [ ] 14.1 `src/level/zoneWorlds.ts` (`ZoneWorldDef`, `ZONE_WORLDS`) and `src/game/ZoneWorlds.ts` (`build` with `parseLayout`, `buildLevel`, `buildColliders`, cached; `activate` swaps scene roots, embers and lantern lights)
