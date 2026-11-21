@@ -299,19 +299,19 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Console: 0 errors, 0 warnings on every capture load after the edits settled (the dev server's hot reloads in between logged errors from half finished edits only).
   - [x] 11.9 End of task: app tests, app typecheck, commit "11: answer wisps and parchment"
 
-- [-] 12. [MUST] Correct burst, wrong split and the explanation card (Req 7.1 to 7.6, 8.1 to 8.10) Visual
-  - [ ] 12.1 `src/entities/Vfx.ts`: one fixed pool of 256 instanced flat sprites in the overlay scene (candy, puffy smoke, flash)
+- [x] 12. [MUST] Correct burst, wrong split and the explanation card (Req 7.1 to 7.6, 8.1 to 8.10) Visual
+  - [x] 12.1 `src/entities/Vfx.ts`: one fixed pool of 256 instanced flat sprites in the overlay scene (candy, puffy smoke, flash)
     - _Requirements: 7.2, 19.5_
-  - [ ] 12.2 Correct: wisp burst into light and candy, other wisps fade, progress +1, HUD from the session, next question after 0.6 s
+  - [x] 12.2 Correct: wisp burst into light and candy, other wisps fade, progress +1, HUD from the session, next question after 0.6 s
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.6_
-  - [ ] 12.3 Wrong: blood-candy tint and split into two red wisps, the card shows at once, world at 0.2 speed
+  - [x] 12.3 Wrong: blood-candy tint and split into two red wisps, the card shows at once, world at 0.2 speed
     - _Requirements: 8.1, 8.2, 8.4_
-  - [ ] 12.4 `src/ui/answerText.ts` (`correctAnswerText` for all four types) and `src/ui/ExplanationCard.ts` (heading, kit feedback, explanation once, "Right answer: ...", "Press any key to continue" after the 1.5 s lock), all with `textContent`
+  - [x] 12.4 `src/ui/answerText.ts` (`correctAnswerText` for all four types) and `src/ui/ExplanationCard.ts` (heading, kit feedback, explanation once, "Right answer: ...", "Press any key to continue" after the 1.5 s lock), all with `textContent`
     - _Requirements: 8.3, 8.5, 8.6, 8.7, 8.9, 8.10_
-  - [ ] 12.5 Property test: the explanation card teaches the right answer
+  - [x] 12.5 Property test: the explanation card teaches the right answer
     - **Property 29: The explanation card teaches the right answer**
     - **Validates: Requirements 8.3, 8.10**
-  - [ ] 12.6 Visual: screenshot of a correct burst and of the explanation card (Playwright MCP), compared with `gameplay.jpg` for HUD style
+  - [x] 12.6 Visual: screenshot of a correct burst and of the explanation card (Playwright MCP), compared with `gameplay.jpg` for HUD style
     - Task notes (screenshots `.shots/12-before.png`, `12-burst.png`, `12-burst2.png`, `12-card.png`, `12-card-early.png`, `12-after.png`, 1920x1080, Playwright MCP at `?screen=play&seed=1`; the wisp was shot with the digit keys and each screenshot was taken inside the same `browser_run_code_unsafe` call as the key press, because the headless Chrome here renders at about 1.5 fps, so game time runs slowly there; task 14 is not done, so the look test street stands in for the Graveyard Gate):
       - Correct burst (`12-burst.png`, `12-burst2.png`): digit 2 shoots the "2/4" wisp. A candle flash star pops where it was, puffy bone and mist smoke clouds with an ink rim follow, and wrapped candy in pumpkin, candle, slime, bone and mist sprays out and falls. The other three wisps shrink away within 0.3 s. The orders box reads "1 of 2", the streak "1", the score 100 and the streak bar fills, all from the session. The next question ("What is 1/2 + 1/4?") shows about 0.6 s after the shot.
       - Wrong answer (`12-card.png`, `12-after.png`): the "1/4" wisp turns blood-candy red and splits into two red wisps that slide apart, with a red flash and puffs. The card shows at once: a blood-candy "Not quite!" tag on the top edge, the distractor reason, a dashed rule, the explanation, the right answer on a slime band ("Right answer: 2/4") and, after the lock, the pumpkin "Press any key to continue" tag. A key press before the lock changed nothing; after it the card closed and the next question showed. Console: 0 errors, 0 warnings.
@@ -320,7 +320,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Fixed: the candy was too small to read at 6 m (about 30 px). It is now 0.42 to 0.56 m, about 50 px at 1080p.
       - Left as is: the concept has no card or burst, so layout and shapes follow the HUD and the art-style VFX list. The smoke is one cloud shape that grows and fades, not a drawn flipbook (noted in `ASSETS.md`). The card covers the signs of the wisps behind it while it shows. The narrator roast line comes with the narrator task.
       - Not done on purpose (later tasks): zone completion and the zone transition after the quota (task 14), the results screen after the last zone (task 16), wax loss for a wrong answer (task 13), the skeleton collapse (task 18). Until then an answer after the quota only shows the next question.
-  - [ ] 12.7 End of task: app tests, app typecheck, commit "12: correct and wrong answer feedback"
+  - [x] 12.7 End of task: app tests, app typecheck, commit "12: correct and wrong answer feedback"
 
 - [ ] 13. [MUST] Candle health in play: wrong answer wax and the relight (Req 11.1 to 11.11) Visual
   - [ ] 13.1 Wire `candle.ts` into `Game`: wrong answers cost 5 wax in Zones 2 to 4 and nothing in Zone 1; the candle resets to full at each zone start

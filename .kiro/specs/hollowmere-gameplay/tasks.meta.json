@@ -83,6 +83,10 @@
     "11.4 Property test: wisps never exceed the zone drift speed": {
       "status": "passed",
       "lastRunTimestamp": 1795295024323
+    },
+    "12.5 Property test: the explanation card teaches the right answer": {
+      "status": "passed",
+      "lastRunTimestamp": 1795298082526
     }
   },
   "executionHistory": {
@@ -745,6 +749,79 @@
         "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
         "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
         "timestamp": 1795296406558
+      },
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795296500352
+      }
+    ],
+    "11. [MUST] Answer Wisps, sign atlas and world parchment (Req 6.1 to 6.7, 7.7) Visual, Budget": [
+      {
+        "executionId": "79339725-4f1d-4752-83df-ee69c27f7ddc",
+        "chatSessionId": "sess_2917a2b2-6d70-46a2-86cd-27567b2fb9be",
+        "timestamp": 1795296500397
+      }
+    ],
+    "12. [MUST] Correct burst, wrong split and the explanation card (Req 7.1 to 7.6, 8.1 to 8.10) Visual": [
+      {
+        "executionId": "c678644c-6936-4afa-9692-fcb2a9d8bc3b",
+        "chatSessionId": "sess_ee823551-d11d-4ff8-82b9-b5005b311cc6",
+        "timestamp": 1795297406305
+      },
+      {
+        "executionId": "c678644c-6936-4afa-9692-fcb2a9d8bc3b",
+        "chatSessionId": "sess_ee823551-d11d-4ff8-82b9-b5005b311cc6",
+        "timestamp": 1795299516563
+      }
+    ],
+    "12.1 `src/entities/Vfx.ts`: one fixed pool of 256 instanced flat sprites in the overlay scene (candy, puffy smoke, flash)": [
+      {
+        "executionId": "02785d09-f86b-49fd-a924-a9144b45c10e",
+        "chatSessionId": "sess_ee823551-d11d-4ff8-82b9-b5005b311cc6",
+        "timestamp": 1795299713325
+      }
+    ],
+    "12.2 Correct: wisp burst into light and candy, other wisps fade, progress +1, HUD from the session, next question after 0.6 s": [
+      {
+        "executionId": "02785d09-f86b-49fd-a924-a9144b45c10e",
+        "chatSessionId": "sess_ee823551-d11d-4ff8-82b9-b5005b311cc6",
+        "timestamp": 1795299714112
+      }
+    ],
+    "12.3 Wrong: blood-candy tint and split into two red wisps, the card shows at once, world at 0.2 speed": [
+      {
+        "executionId": "02785d09-f86b-49fd-a924-a9144b45c10e",
+        "chatSessionId": "sess_ee823551-d11d-4ff8-82b9-b5005b311cc6",
+        "timestamp": 1795299714907
+      }
+    ],
+    "12.4 `src/ui/answerText.ts` (`correctAnswerText` for all four types) and `src/ui/ExplanationCard.ts` (heading, kit feedback, explanation once, \"Right answer: ...\", \"Press any key to continue\" after the 1.5 s lock), all with `textContent`": [
+      {
+        "executionId": "02785d09-f86b-49fd-a924-a9144b45c10e",
+        "chatSessionId": "sess_ee823551-d11d-4ff8-82b9-b5005b311cc6",
+        "timestamp": 1795299715954
+      }
+    ],
+    "12.5 Property test: the explanation card teaches the right answer": [
+      {
+        "executionId": "02785d09-f86b-49fd-a924-a9144b45c10e",
+        "chatSessionId": "sess_ee823551-d11d-4ff8-82b9-b5005b311cc6",
+        "timestamp": 1795299716754
+      }
+    ],
+    "12.6 Visual: screenshot of a correct burst and of the explanation card (Playwright MCP), compared with `gameplay.jpg` for HUD style": [
+      {
+        "executionId": "02785d09-f86b-49fd-a924-a9144b45c10e",
+        "chatSessionId": "sess_ee823551-d11d-4ff8-82b9-b5005b311cc6",
+        "timestamp": 1795299717313
+      }
+    ],
+    "12.7 End of task: app tests, app typecheck, commit \"12: correct and wrong answer feedback\"": [
+      {
+        "executionId": "02785d09-f86b-49fd-a924-a9144b45c10e",
+        "chatSessionId": "sess_ee823551-d11d-4ff8-82b9-b5005b311cc6",
+        "timestamp": 1795299717921
       }
     ]
   }
