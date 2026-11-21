@@ -21,11 +21,33 @@ export interface RendererOptions {
    * scene: glowing particles that must not get ink lines (embers).
    */
   overlay?: Scene;
+  /**
+   * The first person viewmodel (the Lantern Blaster), drawn after the overlay with the depth
+   * cleared, so it never clips into a wall. Its pixels keep their color but leave the street's
+   * depth for the ink lines (see `createViewmodelPass`).
+   */
+  viewmodel?: Scene;
+}
+
+/**
+ * The viewmodel pass: one extra RenderPass that clears depth only (the street's color stays),
+ * draws no background and never updates the shadow map. `needsDepthBlit` is off, so the depth
+ * the ink outline reads stays the street's: the weapon gets no screen space lines and the street
+ * keeps all of its own (the weapon masks itself out through alpha, see `InkOutlineEffect`).
+ */
+export function createViewmodelPass(viewmodel: Scene, camera: PerspectiveCamera): RenderPass {
+  const pass = new RenderPass(viewmodel, camera);
+  pass.clearPass.setClearFlags(false, true, false);
+  pass.ignoreBackground = true;
+  pass.skipShadowMapUpdate = true;
+  pass.needsDepthBlit = false;
+  return pass;
 }
 
 /**
  * WebGLRenderer plus the cel shading post stack:
- * RenderPass -> NormalPass -> overlay RenderPass (optional) -> EffectPass(outline, bloom, color grade, vignette, tone mapping).
+ * RenderPass -> NormalPass -> overlay RenderPass (optional) -> viewmodel RenderPass (optional, depth cleared)
+ * -> EffectPass(outline, bloom, color grade, vignette, tone mapping).
  *
  * The five effects merge into one fullscreen shader. The NormalPass is the one extra
  * scene draw (it feeds the outline crease detection), so the scene draw count roughly
@@ -81,6 +103,7 @@ export class Renderer {
       overlayPass.skipShadowMapUpdate = true;
       this.composer.addPass(overlayPass);
     }
+    if (options.viewmodel) this.composer.addPass(createViewmodelPass(options.viewmodel, camera));
     this.composer.addPass(new EffectPass(camera, ...orderedPostEffects(this.effects)));
 
     container.appendChild(webgl.domElement);

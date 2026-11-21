@@ -230,7 +230,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Subtitle and REMATCH state: no dev hook exists for them, so for `9-after-subtitle.png` the subtitle text and the REMATCH tag were set on the HUD elements through `browser_evaluate` (screenshot only, no production or debug code added). Console had 0 errors and 0 warnings.
   - [x] 9.7 End of task: app tests, app typecheck, commit "9: gameplay HUD"
 
-- [ ] 10. [MUST] Lantern Blaster, crosshair and keyboard aiming (Req 5.1 to 5.8) Visual, Budget
+- [-] 10. [MUST] Lantern Blaster, crosshair and keyboard aiming (Req 5.1 to 5.8) Visual, Budget
   - [ ] 10.1 `src/entities/models/blasterModel.ts`: `buildBlasterModel(materials)` returning `root`, `muzzle`, `chambers` and `hull`, built from low poly shapes with the shared toon material, palette colors and an inverted hull outline (see design "Replaceable models")
     - _Requirements: 5.5_
   - [ ] 10.2 `src/entities/Blaster.ts`: places the model bottom right, recoil 0.12 s on every shot, chamber glow; uses only the named parts
@@ -247,7 +247,17 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
   - [ ] 10.7 Add the Lantern Blaster and hand to `ASSETS.md` as self made, code built placeholder for a planned Blender model
     - _Requirements: 5.8, 21.7_
   - [ ] 10.8 Budget: record draw calls in Market Street before and after (the viewmodel adds 2)
+    - Task notes (task 14 is not done, so the existing street stands in for Market Street; `?screen=play&seed=1&perf=1`, spawn pose, `window.__perf.drawCallsMax` over 3 s, Playwright Chrome at 1920x1080):
+      - Before (HEAD, no viewmodel): 154 draw calls.
+      - After: 156 draw calls. The viewmodel pass draws the merged blaster body (one toon mesh with vertex colors and the chamber glow mask) and its inverted hull: +2. The extra pass clears depth only, which is not a draw call. Far under the 280 fail line.
   - [ ] 10.9 Visual: screenshot in Market Street, compared with the blaster in `gameplay.jpg`
+    - Task notes (screenshots in `.shots/10-before.png`, `10-pass1.png` to `10-pass4.png`, `10-after.png`, 1920x1080, Playwright MCP at `?screen=play&seed=1`; the lock hint was hidden with an injected style for the capture only):
+      - Matches `gameplay.jpg`: blaster at the bottom right with the barrel turned in toward the crosshair, a big glowing glass chamber in a brass cage with banded ends and rivets, an arching brass pipe and the hanging ring on top, a small glass chamber under the barrel, dark wood stock, an ink hull outline round the whole silhouette.
+      - Fixed: in the first pass the street's screen space ink lines would have crossed the blaster (the ink pass reads the street's depth and normals). The viewmodel materials now write alpha 0 and `InkOutlineEffect` draws no line there; the viewmodel pass leaves the street depth in place (`needsDepthBlit` off), so the street keeps all its lines. Confirmed in the screenshots: no street line crosses the blaster.
+      - Fixed: pass 1 sat too close (0.42 m), so the near stock swelled and filled the bottom right quarter. Moved back to 0.86 m and scaled 1.45x, turned 0.62 rad toward the center so the side reads.
+      - Fixed: the chamber glass blew out to a flat yellow tube at emissive 3 (bloom plus tone mapping). At 1.5 it reads as glowing orange like the concept; a shot flares it to 6.
+      - Fixed: the mitten sat behind the stock, off screen. The grip and mitten moved forward under the chamber, so the hand shows at the bottom.
+      - Left as is: the concept's brown wood (palette rule: dark wood is night-navy, so the stock reads as a dark silhouette at night), the concept's second hand at the far right, the rounder hand-drawn shapes (code built low poly placeholder for the planned Blender model), and the mitten reads grey-bone in the moon shadow. The HUD ability row overlaps the lower blaster, as in the concept. No tracer or muzzle flash yet (VFX are tasks 12 and 31). The headless Chrome here runs at about 10 fps, so arrow key turning per second is slower there (frames are clamped to `MAX_DELTA`); the property test covers the rate. Console: 0 errors, 0 warnings.
   - [ ] 10.10 End of task: app tests, app typecheck, commit "10: lantern blaster and aiming"
 
 - [ ] 11. [MUST] Answer Wisps, sign atlas and world parchment (Req 6.1 to 6.7, 7.7) Visual, Budget

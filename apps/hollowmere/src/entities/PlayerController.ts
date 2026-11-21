@@ -8,6 +8,7 @@ import {
   MAX_DELTA,
   PLAYER_HEIGHT,
   PLAYER_RADIUS,
+  TURN_RATE,
   WALK_SPEED,
   clampAxis,
   clampPitch,
@@ -17,6 +18,8 @@ import {
   type Vec2,
   type WalkBounds,
 } from './playerMath';
+
+export { TURN_RATE } from './playerMath';
 
 export interface PlayerOptions {
   /** Static colliders (world space). Without it only the bounds stop the player. */
@@ -62,6 +65,8 @@ export class PlayerController {
 
   private forwardInput = 0;
   private strafeInput = 0;
+  private turnYawInput = 0;
+  private turnPitchInput = 0;
   private pushed = false;
 
   private readonly wish: Vec2 = { x: 0, z: 0 };
@@ -100,6 +105,15 @@ export class PlayerController {
     this.strafeInput = strafe;
   }
 
+  /**
+   * Held arrow keys, each -1, 0 or +1: `yaw` +1 turns left (Left Arrow), `pitch` +1 looks up (Up Arrow).
+   * `update` turns the view at `TURN_RATE` while they are held.
+   */
+  setTurnInput(yaw: number, pitch: number): void {
+    this.turnYawInput = yaw;
+    this.turnPitchInput = pitch;
+  }
+
   /** Turns the view by a mouse movement in pixels. Moving the mouse right turns right. */
   look(deltaX: number, deltaY: number, sensitivity: number = LOOK_SENSITIVITY): void {
     this.yaw -= deltaX * sensitivity;
@@ -123,6 +137,10 @@ export class PlayerController {
   update(deltaSeconds: number): void {
     const dt = Math.min(deltaSeconds, MAX_DELTA);
     if (!(dt > 0)) return;
+
+    // Arrow keys turn first, so walking follows the new heading.
+    if (this.turnYawInput !== 0) this.yaw += this.turnYawInput * TURN_RATE * dt;
+    if (this.turnPitchInput !== 0) this.pitch = clampPitch(this.pitch + this.turnPitchInput * TURN_RATE * dt);
 
     wishDirection(this.yaw, this.forwardInput, this.strafeInput, this.wish);
     const follow = dampFactor(ACCELERATION, dt);

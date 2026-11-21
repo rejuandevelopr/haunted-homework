@@ -14,6 +14,7 @@ import type { Settings } from '../rules/settings';
 import { simScale } from '../rules/timeScale';
 import { resetForZone, createCandle } from '../rules/candle';
 import { ZONES } from '../rules/zones';
+import { createTargetSet, type TargetSet } from '../rules/hitscan';
 import type { Hud } from '../ui/Hud';
 import { ZONE_GOALS } from '../ui/hudModel';
 import { InputRouter, type InputRouterHost } from './InputRouter';
@@ -57,11 +58,31 @@ export type GameHud = Pick<
   'setOrders' | 'setQuestion' | 'setWax' | 'setStreak' | 'setScore' | 'setBoss' | 'setCrosshair' | 'setSubtitle'
 >;
 
+/** The Lantern Blaster viewmodel (`entities/Blaster.ts`). */
+export interface GameWeapon {
+  /** The viewmodel shows only while a run is on screen. */
+  setVisible(visible: boolean): void;
+  /** The recoil and chamber flare of one accepted shot. */
+  recoil(): void;
+  /** Follows the camera and plays the recoil. Real time. */
+  update(realDt: number): void;
+}
+
+/** Where a shot goes (`game/CameraAim.ts`): the camera ray against the targets and the level colliders. */
+export interface GameAim {
+  /** Index into `targets` of the first target along the camera ray, or -1. A wall in front of it is a miss. */
+  firstHit(targets: TargetSet): number;
+  /** Index into `targets` of the Nth answer target from the left on screen (1 based), or -1. */
+  nthFromLeft(targets: TargetSet, n: number): number;
+}
+
 export interface GameContext {
   /** A pack that passed `validatePack`. */
   readonly pack: QuestionPack;
   readonly hud: GameHud;
-  readonly player: Pick<PlayerController, 'update'>;
+  readonly player: Pick<PlayerController, 'update' | 'setTurnInput'>;
+  readonly weapon: GameWeapon;
+  readonly aim: GameAim;
   readonly renderer: Pick<Renderer, 'render'>;
   readonly world: WorldViews;
   readonly titleCamera: TitleCamera;
@@ -71,6 +92,21 @@ export interface GameContext {
   readonly settings: Settings;
   /** The dev tools, or null in production builds. */
   readonly dev: Pick<DevTools, 'freeCamera' | 'endFrame'> | null;
+}
+
+/** Screens with no run on screen: the title (and settings opened from it), loading, errors and results hide the blaster. */
+function showsWeapon(state: ScreenState): boolean {
+  switch (state.name) {
+    case 'loading':
+    case 'error':
+    case 'title':
+    case 'results':
+      return false;
+    case 'settings':
+      return state.returnTo === 'paused';
+    default:
+      return true;
+  }
 }
 
 /** Screens that need the mouse cursor: the pointer lock is released when one opens. */
@@ -93,6 +129,17 @@ export class Game {
   private readonly newSeed: () => number;
   private settings: Settings;
   private readonly dev: GameContext['dev'];
+  private readonly weapon: GameWeapon;
+  private readonly aim: GameAim;
+
+  /**
+   * Every shootable sphere of this frame (design 3.10). Views clear it and write their spheres in the
+   * targets stage of `frame`; wisps, puzzle objects, skeletons and the boss come with later tasks.
+   */
+  readonly targets: TargetSet = createTargetSet();
+  /** Accepted shots this run, and the target index the last one hit (-1 for a miss or a wall). */
+  private shotCount = 0;
+  private lastHit = -1;
 
   /** Called after every screen change, with the new and the old state. Menus and the HUD follow it. */
   onScreenChange: ((state: ScreenState, previous: ScreenState) => void) | null = null;
@@ -117,6 +164,8 @@ export class Game {
     this.newSeed = context.newSeed;
     this.settings = context.settings;
     this.dev = context.dev;
+    this.weapon = context.weapon;
+    this.aim = context.aim;
 
     const routerHost: InputRouterHost = {
       screen: () => this.screenState.name,
@@ -142,6 +191,16 @@ export class Game {
 
   get currentSettings(): Settings {
     return this.settings;
+  }
+
+  /** Accepted shots since the run started. */
+  get shots(): number {
+    return this.shotCount;
+  }
+
+  /** The target index the last accepted shot hit, or -1 for a miss (nothing, or a wall in the way). */
+  get lastShotTarget(): number {
+    return this.lastHit;
   }
 
   /** Opens the game: the pack is ready and the title screen shows. */
@@ -226,6 +285,9 @@ export class Game {
     resetForZone(this.candle);
     this.cardLock = cardLockRules.createCardLock();
     this.blaster = blasterRules.createBlaster();
+    this.targets.count = 0;
+    this.shotCount = 0;
+    this.lastHit = -1;
     // The HUD shows the new run at once, before the next frame.
     this.syncHud();
   }
@@ -264,7 +326,9 @@ export class Game {
     const realDt = realDtSeconds > MAX_FRAME_SECONDS ? MAX_FRAME_SECONDS : realDtSeconds > 0 ? realDtSeconds : 0;
     this.elapsed += realDt;
 
-    // 1. input: the router applies held arrow keys to the player (`PlayerController.setTurnInput`, task 10).
+    // 1. input: the router applies held arrow keys to the player (requirement 5.6). The router only
+    // holds them in play and drops them on blur, and the player only turns on simulation time.
+    this.player.setTurnInput(this.router.turnYaw, this.router.turnPitch);
     // 2. lock: the card lock and the blaster cooldown count real time.
     cardLockRules.step(this.cardLock, realDt);
     blasterRules.step(this.blaster, realDt);
@@ -276,13 +340,17 @@ export class Game {
       this.titleClock += realDt;
       if (!this.dev?.freeCamera) this.titleCamera.update(this.titleClock);
     }
-    // 5. targets: wisps, puzzle objects, skeletons and the boss write their spheres into the target set (tasks 10, 11).
+    // 5. targets: the set is cleared, then wisps, puzzle objects, skeletons and the boss write their
+    // spheres into it (tasks 11, 19, 21, 25). Until then it stays empty and shots meet only walls.
+    this.targets.count = 0;
     // 6. enemies: enemy director, skeleton brains (task 18).
     // 7. boss: seed volleys (task 26).
     // 8. candle: `candle.step` and its effects (task 13).
     // 9. dawn: `timeOfDay` blend (SHOULD).
-    // 10. views: the world animates.
+    // 10. views: the world animates; the blaster follows the camera and plays its recoil.
     this.world.update(simDt, this.elapsed);
+    this.weapon.setVisible(showsWeapon(this.screenState));
+    this.weapon.update(realDt);
     // 11. hud: change only writes.
     this.syncHud();
     // 12. render.
@@ -308,13 +376,33 @@ export class Game {
     this.onScreenChange?.(next, previous);
   }
 
+  /**
+   * Left click or Space in play (requirements 5.2 to 5.4): one hitscan shot along the camera ray
+   * when the blaster is ready. A wall or prop closer than a target makes the shot a miss.
+   */
   private onFire(): void {
-    // The shot itself (hitscan, answers, effects) comes with tasks 10 and 11.
-    blasterRules.tryFire(this.blaster);
+    if (this.screenState.name !== 'playing') return;
+    if (!blasterRules.tryFire(this.blaster)) return;
+    this.shoot(this.aim.firstHit(this.targets));
   }
 
-  private onDigit(_n: number): void {
-    // Digit keys pick the Nth answer target from the left: task 10.
+  /**
+   * Digit 1 to 8 in play (requirement 5.7): fires at the Nth answer target from the left on screen.
+   * Without such a target the key does nothing and the blaster stays ready.
+   */
+  private onDigit(n: number): void {
+    if (this.screenState.name !== 'playing') return;
+    const target = this.aim.nthFromLeft(this.targets, n);
+    if (target < 0) return;
+    if (!blasterRules.tryFire(this.blaster)) return;
+    this.shoot(target);
+  }
+
+  /** One accepted shot: the recoil, then the hit. Wisps, puzzles and skeletons react from task 11 on. */
+  private shoot(target: number): void {
+    this.shotCount += 1;
+    this.lastHit = target;
+    this.weapon.recoil();
   }
 
   private onKeypad(_key: string): void {

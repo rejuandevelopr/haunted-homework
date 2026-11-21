@@ -1,11 +1,14 @@
 import type { QuestionPack } from '@hlk/kit';
 import { FogExp2, HemisphereLight, PerspectiveCamera, Scene, Timer } from 'three';
 import { AssetLoader } from './core/AssetLoader';
+import { Blaster } from './entities/Blaster';
 import { EnemyPreview } from './entities/EnemyPreview';
+import { buildBlasterModel, createBlasterMaterials } from './entities/models/blasterModel';
 import { PlayerController } from './entities/PlayerController';
 import { PlayerInput } from './entities/PlayerInput';
 import { LOOK_SENSITIVITY } from './entities/playerMath';
 import { TitleFlyThrough } from './entities/TitleFlyThrough';
+import { CameraAim } from './game/CameraAim';
 import { Game } from './game/Game';
 import { randomSeed } from './game/SessionHost';
 import { buildColliders } from './level/colliders';
@@ -56,7 +59,9 @@ export async function startGame(pack: QuestionPack): Promise<void> {
 
   // Glowing particles, drawn after the normal pass so they never get ink lines.
   const overlay = new Scene();
-  const renderer = new Renderer(container, scene, camera, { overlay });
+  // The Lantern Blaster, drawn last with the depth cleared, so it never clips into a wall.
+  const viewmodel = new Scene();
+  const renderer = new Renderer(container, scene, camera, { overlay, viewmodel });
 
   // The HUD over the canvas. `Game` writes it every frame through its change only setters.
   // One root element, so screenshot mode can hide it.
@@ -106,6 +111,12 @@ export async function startGame(pack: QuestionPack): Promise<void> {
 
   const embers = new Embers(level.lightAnchors);
   overlay.add(embers);
+
+  // The Lantern Blaster at the bottom right, lit like the street around it, and the shot: the camera
+  // ray against the targets, stopped by the street's colliders.
+  const blaster = new Blaster(camera, buildBlasterModel(createBlasterMaterials()), { hemisphere, keyLight });
+  viewmodel.add(blaster.object);
+  const aim = new CameraAim(camera, colliders.bvh);
 
   // The play area for the shadow map: the box around every layout entry, so the whole
   // street casts and receives shadows. The frustum is fitted to it.
@@ -166,6 +177,8 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     pack,
     hud,
     player,
+    weapon: blaster,
+    aim,
     renderer,
     world: {
       update(simDt, elapsed) {

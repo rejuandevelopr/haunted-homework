@@ -72,9 +72,22 @@ function fakeHud(): { hud: GameHud; seen: HudRecord } {
   return { hud, seen };
 }
 
+/** What the fake blaster and aim saw. */
+interface WeaponRecord {
+  recoils: number;
+  visible: boolean | null;
+  updates: number[];
+  turn: [number, number] | null;
+  /** The target index the fake aim returns for a shot, and for each digit key. */
+  hit: number;
+  nth: Record<number, number>;
+  aimed: number;
+}
+
 interface Harness {
   game: Game;
   hud: HudRecord;
+  weapon: WeaponRecord;
   calls: string[];
   worldDts: number[];
   playerDts: number[];
@@ -96,6 +109,7 @@ function makeGame(overrides: Partial<GameContext> = {}): Harness {
   const seeds: number[] = [];
   let seedCounter = 100;
   const { hud, seen } = fakeHud();
+  const weapon: WeaponRecord = { recoils: 0, visible: null, updates: [], turn: null, hit: -1, nth: {}, aimed: 0 };
   const game = new Game({
     pack,
     hud,
@@ -104,6 +118,27 @@ function makeGame(overrides: Partial<GameContext> = {}): Harness {
         calls.push('player');
         playerDts.push(dt);
       },
+      setTurnInput: (yaw, pitch) => {
+        weapon.turn = [yaw, pitch];
+      },
+    },
+    weapon: {
+      setVisible: (visible) => {
+        weapon.visible = visible;
+      },
+      recoil: () => {
+        weapon.recoils += 1;
+      },
+      update: (dt) => {
+        weapon.updates.push(dt);
+      },
+    },
+    aim: {
+      firstHit: () => {
+        weapon.aimed += 1;
+        return weapon.hit;
+      },
+      nthFromLeft: (_targets, n) => weapon.nth[n] ?? -1,
     },
     renderer: {
       render: () => {
@@ -140,7 +175,7 @@ function makeGame(overrides: Partial<GameContext> = {}): Harness {
     dev: { freeCamera: false, endFrame: () => calls.push('dev') },
     ...overrides,
   });
-  return { game, hud: seen, calls, worldDts, playerDts, titleTimes, seeds, locks, placed, saved };
+  return { game, hud: seen, weapon, calls, worldDts, playerDts, titleTimes, seeds, locks, placed, saved };
 }
 
 /** A game that is in Zone 1 with the title behind it. */
@@ -483,5 +518,113 @@ describe('Game menus', () => {
     expect(game.currentSettings).toBe(relaxed);
     game.frame(0.016);
     expect(worldDts).toEqual([0.016]);
+  });
+});
+
+function key(game: Game, code: string, keyName = code, repeat = false): void {
+  game.router.keyDown({
+    code,
+    key: keyName,
+    repeat,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    preventDefault: () => undefined,
+  });
+}
+
+function click(game: Game): void {
+  game.router.mouseDown({ button: 0, preventDefault: () => undefined });
+}
+
+describe('Game Lantern Blaster', () => {
+  it('a click fires one hitscan shot with the recoil, and the next one waits for the 0.3 s cooldown', () => {
+    const { game, weapon } = makePlaying();
+    weapon.hit = 3;
+    click(game);
+    expect(game.shots).toBe(1);
+    expect(game.lastShotTarget).toBe(3);
+    expect(weapon.recoils).toBe(1);
+    expect(weapon.aimed).toBe(1);
+
+    // Too soon: no shot, no recoil, no aim.
+    game.frame(0.1);
+    click(game);
+    expect(game.shots).toBe(1);
+    expect(weapon.aimed).toBe(1);
+
+    game.frame(0.1);
+    game.frame(0.1);
+    weapon.hit = -1;
+    key(game, 'Space', ' ');
+    expect(game.shots).toBe(2);
+    expect(game.lastShotTarget).toBe(-1);
+    expect(weapon.recoils).toBe(2);
+  });
+
+  it('a held Space never auto fires, and nothing fires outside play', () => {
+    const { game, weapon } = makePlaying();
+    key(game, 'Space', ' ', true);
+    expect(game.shots).toBe(0);
+    escape(game);
+    click(game);
+    key(game, 'Space', ' ');
+    expect(game.shots).toBe(0);
+    expect(weapon.recoils).toBe(0);
+  });
+
+  it('digit N fires at the Nth answer target from the left, and does nothing without one', () => {
+    const { game, weapon } = makePlaying();
+    key(game, 'Digit2', '2');
+    expect(game.shots).toBe(0);
+    weapon.nth[2] = 5;
+    key(game, 'Digit2', '2');
+    expect(game.shots).toBe(1);
+    expect(game.lastShotTarget).toBe(5);
+    expect(weapon.recoils).toBe(1);
+    expect(weapon.aimed).toBe(0);
+  });
+
+  it('applies the held arrow keys to the player every frame', () => {
+    const { game, weapon } = makePlaying();
+    key(game, 'ArrowLeft');
+    key(game, 'ArrowUp');
+    game.frame(0.016);
+    expect(weapon.turn).toEqual([1, 1]);
+    game.router.keyUp({ code: 'ArrowLeft' });
+    key(game, 'ArrowRight');
+    game.router.keyUp({ code: 'ArrowUp' });
+    game.frame(0.016);
+    expect(weapon.turn).toEqual([-1, 0]);
+  });
+
+  it('shows the blaster in play and on the pause menu, hides it on the title, and updates it in real time', () => {
+    const { game, weapon } = makeGame();
+    game.start();
+    game.frame(0.016);
+    expect(weapon.visible).toBe(false);
+    game.play();
+    game.frame(0.016);
+    expect(weapon.visible).toBe(true);
+    escape(game);
+    game.frame(0.02);
+    expect(weapon.visible).toBe(true);
+    // Paused: the world stops, the blaster still gets real time (its recoil finishes).
+    expect(weapon.updates.at(-1)).toBe(0.02);
+    game.quitToTitle();
+    game.frame(0.016);
+    expect(weapon.visible).toBe(false);
+  });
+
+  it('the target set is empty until views write spheres, and a new run clears the shot record', () => {
+    const { game, weapon } = makePlaying();
+    game.frame(0.016);
+    expect(game.targets.count).toBe(0);
+    weapon.hit = 0;
+    click(game);
+    expect(game.shots).toBe(1);
+    game.startRun(9);
+    expect(game.shots).toBe(0);
+    expect(game.lastShotTarget).toBe(-1);
   });
 });

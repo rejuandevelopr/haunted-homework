@@ -25,7 +25,7 @@ Packs are unzipped into `asset-packs/` (not committed) and converted with `npm r
 
 | Asset | Made with | Status | Notes |
 |---|---|---|---|
-| Weapon viewmodel and hands | Blender | planned | Signature asset |
+| Lantern Blaster and hand (weapon viewmodel) | Code (apps/hollowmere/src/entities/models/blasterModel.ts) | in game | Code built placeholder for a planned Blender model. Low poly cylinders, rings, boxes and a bone mitten merged into one mesh: candle and pumpkin brass, night-navy dark wood, glowing pumpkin glass chambers (emissive through a 2 texel generated mask), shared toon material with vertex colors, plus an ink inverted hull outline. No external files |
 | Boss enemy | Blender | planned | Pumpkin headed giant |
 | Sky, fog, VFX | Code (shaders) | planned | No external files |
 | Cobblestones and curb stones | Code (apps/hollowmere/src/level/cobbles.ts) | in game | Seeded low poly stone blocks (stone-blue top, mist bevel, night-navy sides) on an ink-night gap floor, two instanced meshes. No external files |

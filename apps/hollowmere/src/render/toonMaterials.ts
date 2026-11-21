@@ -260,9 +260,17 @@ export function fogFactorAt(
   return 1 - (1 - distanceFog) * (1 - heightFog);
 }
 
+/**
+ * Viewmodel mask (`HLK_VIEWMODEL`): the first person weapon writes alpha 0 into the scene buffer.
+ * It is drawn in its own pass over the street, after the depth is cleared, so the screen space ink
+ * lines (computed from the street's depth and normals) would cross it. `InkOutlineEffect` reads the
+ * alpha and draws no street lines where it is 0; everything in the street writes alpha 1.
+ */
+export const VIEWMODEL_MASK_GLSL = '#include <dithering_fragment>\n#ifdef HLK_VIEWMODEL\ngl_FragColor.a = 0.0;\n#endif';
+
 /** Bumped whenever the shader patch changes, so three never reuses an old program. */
 export const TOON_PROGRAM_CACHE_KEY =
-  'hlk-toon-hard-hemi-shadow-band-remap-height-fog-moon-glow-light-pools-glow-pools-character-rim-wall-pools';
+  'hlk-toon-hard-hemi-shadow-band-remap-height-fog-moon-glow-light-pools-glow-pools-character-rim-wall-pools-viewmodel-mask';
 
 /** The parts of three's shader object the patch touches. */
 export interface ToonShader {
@@ -298,6 +306,7 @@ export function patchToonShader(shader: ToonShader, remap: AtlasRemapUniforms | 
     .replace('#include <lights_fragment_begin>', () => SHADOW_LIGHTS_CHUNK)
     .replace('#include <opaque_fragment>', () => SHADOW_BAND_GLSL)
     .replace('#include <fog_fragment>', () => HEIGHT_FOG_FRAGMENT_GLSL)
+    .replace('#include <dithering_fragment>', () => VIEWMODEL_MASK_GLSL)
     .replace('void main() {', () => FRAGMENT_PARS_GLSL);
   shader.uniforms['hlkShadowTint'] = TOON_SHADOW_UNIFORMS.hlkShadowTint;
   shader.uniforms['hlkShadowStrength'] = TOON_SHADOW_UNIFORMS.hlkShadowStrength;
@@ -377,6 +386,12 @@ export interface ToonMaterialOptions {
    * own color and shows only as a thin warm rim (see CHARACTER_LIGHT_UNIFORMS).
    */
   character?: boolean;
+  /**
+   * First person viewmodel material (the Lantern Blaster): its own instances, drawn only in the
+   * viewmodel scene, writing the viewmodel mask (see VIEWMODEL_MASK_GLSL). With vertex colors the
+   * vertices carry the palette colors, so the tint stays white.
+   */
+  viewmodel?: boolean;
 }
 
 const cache = new Map<string, MeshToonMaterial>();
@@ -400,13 +415,15 @@ export function getToonMaterial(
   const lightPools = options.lightPools ?? false;
   // Ground pools win: a material is lit either by flat pools or as a character.
   const character = !lightPools && (options.character ?? false);
+  const viewmodel = options.viewmodel ?? false;
 
   const s = source as Material & SourceMaterialFields;
   const map = s.map ?? null;
+  const vertexColors = s.vertexColors ?? false;
   // Only atlas colors are remapped; untextured colors already snap to the palette.
   const remap = map ? remapKey : null;
-  // With an atlas map the texture carries the color, so the tint stays white.
-  const colorToken = map ? null : s.color ? nearestToken(s.color) : FALLBACK_TOKEN;
+  // With an atlas map (or viewmodel vertex colors) the texture carries the color, so the tint stays white.
+  const colorToken = map || (viewmodel && vertexColors) ? null : s.color ? nearestToken(s.color) : FALLBACK_TOKEN;
   // A black emissive color means no glow (three multiplies the emissive map by it).
   const emissiveToken = s.emissive && s.emissive.getHex() !== 0 ? nearestToken(s.emissive) : null;
   const emissiveMap = emissiveToken ? (s.emissiveMap ?? null) : null;
@@ -415,7 +432,6 @@ export function getToonMaterial(
   const opacity = s.opacity ?? 1;
   const alphaTest = s.alphaTest ?? 0;
   const side = s.side ?? FrontSide;
-  const vertexColors = s.vertexColors ?? false;
 
   const key = [
     map?.uuid ?? '-',
@@ -431,13 +447,14 @@ export function getToonMaterial(
     remap ?? '-',
     lightPools ? 'pools' : '-',
     character ? 'character' : '-',
+    viewmodel ? 'viewmodel' : '-',
   ].join('|');
 
   const cached = cache.get(key);
   if (cached) return cached;
 
   const material = new MeshToonMaterial({
-    name: `toon:${colorToken ?? map?.name ?? 'map'}${remap ? `:${remap}` : ''}${lightPools ? ':pools' : ''}${character ? ':character' : ''}`,
+    name: `toon:${colorToken ?? map?.name ?? (vertexColors ? 'vertex' : 'map')}${remap ? `:${remap}` : ''}${lightPools ? ':pools' : ''}${character ? ':character' : ''}${viewmodel ? ':viewmodel' : ''}`,
     gradientMap: getToonRamp(),
     map,
     color: colorToken ? paletteColor(colorToken) : new Color(0xffffff), // palette-guard-ignore: identity tint, the atlas map carries the color
@@ -464,6 +481,10 @@ export function getToonMaterial(
   if (character) {
     material.defines = { ...material.defines, HLK_CHARACTER: '' };
     material.userData['character'] = true;
+  }
+  if (viewmodel) {
+    material.defines = { ...material.defines, HLK_VIEWMODEL: '' };
+    material.userData['viewmodel'] = true;
   }
   material.onBeforeCompile = (shader) => patchToonShader(shader, remapUniforms);
   material.customProgramCacheKey = () => TOON_PROGRAM_CACHE_KEY;

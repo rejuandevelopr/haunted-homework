@@ -71,6 +71,10 @@
     "9.4 Property test: the streak meter fill tracks the session streak": {
       "status": "passed",
       "lastRunTimestamp": 1795288677416
+    },
+    "10.6 Property test: arrow keys turn at 90 degrees per second": {
+      "status": "passed",
+      "lastRunTimestamp": 1795291309536
     }
   },
   "executionHistory": {
@@ -548,6 +552,13 @@
         "executionId": "d1be7faf-06c7-4775-ad3f-1f9f44f2a530",
         "chatSessionId": "sess_59d34a28-8fe1-4851-ae5f-e662d531e4c4",
         "timestamp": 1795289451622
+      }
+    ],
+    "10. [MUST] Lantern Blaster, crosshair and keyboard aiming (Req 5.1 to 5.8) Visual, Budget": [
+      {
+        "executionId": "fce71ebd-4cbc-4aa1-979d-b7e2610da1d2",
+        "chatSessionId": "sess_cfd7888b-5acd-44b5-a035-8be7343e68fe",
+        "timestamp": 1795290288250
       }
     ]
   }

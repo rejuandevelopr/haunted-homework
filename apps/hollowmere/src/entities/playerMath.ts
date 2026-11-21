@@ -16,6 +16,8 @@ export const ACCELERATION = 14;
 export const GROUND_FOLLOW = 18;
 /** Radians per pixel of mouse movement. */
 export const LOOK_SENSITIVITY = 0.0022;
+/** Arrow key turning in radians per second: 90 degrees, so the game plays without a mouse (requirement 5.6). */
+export const TURN_RATE = Math.PI / 2;
 /** Looking straight up or down is blocked a little short of vertical. */
 export const MAX_PITCH = (85 * Math.PI) / 180;
 /** Longest frame the controller simulates. A stall never turns into one huge step. */

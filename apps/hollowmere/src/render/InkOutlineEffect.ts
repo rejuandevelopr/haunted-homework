@@ -14,6 +14,9 @@ import { DEFAULT_POST_SETTINGS, outlineThicknessPx, type OutlineSettings } from 
  * The four taps sit half a line width away, so a silhouette (marked on both sides)
  * comes out one line width wide.
  *
+ * Pixels with alpha below 0.5 belong to the first person viewmodel, which has its own
+ * inverted hull outline: they get no line. The output alpha is 1 again.
+ *
  * `inkEdge.ts` holds a CPU copy of this math for tests. Keep the two in sync.
  */
 const fragmentShader = /* glsl */ `
@@ -82,8 +85,11 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     smoothstep(normalThreshold, normalThreshold * 1.5, normalEdge) * (1.0 - inkFar) * (1.0 - groundFar)
   );
   edge *= 1.0 - smoothstep(fadeRange.x, fadeRange.y, nearest);
+  // Viewmodel mask: the first person weapon writes alpha 0 (toonMaterials.ts VIEWMODEL_MASK_GLSL).
+  // Depth and normals here are the street's, so no street line may cross the weapon.
+  edge *= step(0.5, inputColor.a);
 
-  outputColor = vec4(mix(inputColor.rgb, inkColor, edge), inputColor.a);
+  outputColor = vec4(mix(inputColor.rgb, inkColor, edge), 1.0);
 }
 `;
 
