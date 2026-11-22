@@ -99,6 +99,34 @@
     "16.6 Property test: any valid pack plays from Zone 1 to the results (scripted run over the rule modules and the session, against the `LEVEL_ZONES` of the moment; it covers all four zones once task 26 lists them)": {
       "status": "passed",
       "lastRunTimestamp": 1795364720683
+    },
+    "18.2 Property test: capsules never end up inside colliders": {
+      "status": "passed",
+      "lastRunTimestamp": 1795370378815
+    },
+    "18.4 Property test: skeletons follow the state machine and are never removed by the blaster": {
+      "status": "passed",
+      "lastRunTimestamp": 1795370379728
+    },
+    "18.6 Property test: a correct answer collapses exactly the skeletons in range": {
+      "status": "passed",
+      "lastRunTimestamp": 1795370380078
+    },
+    "18.8 Property test: the enemy director respects caps and the spawn interval": {
+      "status": "passed",
+      "lastRunTimestamp": 1795370380602
+    },
+    "20.2 Property test: the candle row submits the lighting order, and an undo never sends a kit answer and never costs wax": {
+      "status": "passed",
+      "lastRunTimestamp": 1795373935952
+    },
+    "20.4 Property test: spirit chains form a one to one binding": {
+      "status": "passed",
+      "lastRunTimestamp": 1795374119425
+    },
+    "20.6 Property test: the rune keypad keeps what was typed": {
+      "status": "passed",
+      "lastRunTimestamp": 1795374318797
     }
   },
   "executionHistory": {
@@ -973,6 +1001,131 @@
         "executionId": "0bbb7381-dcb4-4c91-98ee-0ca685eaf1a6",
         "chatSessionId": "sess_835817cc-44ee-4889-9ac1-eea9a0fe36ad",
         "timestamp": 1795366429830
+      }
+    ],
+    "18. [MUST] Skeleton rules: capsule body, brain and director (Req 10.1, 10.3 to 10.11, 10.14, 21.5)": [
+      {
+        "executionId": "f334606b-dc85-4b90-9757-3b65ee553b99",
+        "chatSessionId": "sess_a55d1b93-1e8b-4ef2-a6e3-f5cf83f7707f",
+        "timestamp": 1795369934559
+      },
+      {
+        "executionId": "f334606b-dc85-4b90-9757-3b65ee553b99",
+        "chatSessionId": "sess_a55d1b93-1e8b-4ef2-a6e3-f5cf83f7707f",
+        "timestamp": 1795370432835
+      }
+    ],
+    "19. [MUST] Skeletons in Market Street (Req 10.1 to 10.15) Visual, Budget": [
+      {
+        "executionId": "3e6f05fc-330b-4a34-be14-47a4ce93563a",
+        "chatSessionId": "sess_8f49b646-13ae-482c-a3ee-874b2da942a7",
+        "timestamp": 1795371074189
+      },
+      {
+        "executionId": "3e6f05fc-330b-4a34-be14-47a4ce93563a",
+        "chatSessionId": "sess_8f49b646-13ae-482c-a3ee-874b2da942a7",
+        "timestamp": 1795372924362
+      }
+    ],
+    "20.1 `src/rules/orderPuzzle.ts` (`shootCandle` with the undo of the most recently lit candle, `orderResponse`)": [
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795373807297
+      },
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795373877778
+      }
+    ],
+    "20.2 Property test: the candle row submits the lighting order, and an undo never sends a kit answer and never costs wax": [
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795373885467
+      },
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795373954726
+      }
+    ],
+    "20.3 `src/rules/matchPuzzle.ts` (`shootLeft`, `shootRight`, `matchResponse`)": [
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795373957681
+      },
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374044906
+      }
+    ],
+    "20.4 Property test: spirit chains form a one to one binding": [
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374048017
+      },
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374137151
+      }
+    ],
+    "20.5 `src/rules/numericEntry.ts` (`typeKey`, `NUMERIC_MAX_LENGTH = 12`)": [
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374140177
+      },
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374239907
+      },
+      {
+        "executionId": "fd7e9bb3-1bde-4d95-bdfb-4da7b5bfd49f",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374544238
+      },
+      {
+        "executionId": "fd7e9bb3-1bde-4d95-bdfb-4da7b5bfd49f",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374680901
+      }
+    ],
+    "20.6 Property test: the rune keypad keeps what was typed": [
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374243047
+      },
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374338200
+      }
+    ],
+    "20.7 End of task: app tests, app typecheck, commit \"20: puzzle rules\"": [
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374341862
+      },
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374426487
+      }
+    ],
+    "20. [MUST] Puzzle rules: candle row, spirit chains and rune keypad (Req 9.1 to 9.7, 21.5)": [
+      {
+        "executionId": "e8b18d05-2157-4b39-b1a6-adeaba688861",
+        "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
+        "timestamp": 1795374426555
       }
     ]
   }
