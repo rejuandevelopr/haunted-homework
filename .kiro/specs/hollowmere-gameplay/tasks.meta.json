@@ -956,6 +956,23 @@
         "executionId": "2c30538a-1963-41d3-b20d-7f236695b914",
         "chatSessionId": "sess_7c1ae0a4-f40b-4817-9155-77b8522e9999",
         "timestamp": 1795364181772
+      },
+      {
+        "executionId": "2c30538a-1963-41d3-b20d-7f236695b914",
+        "chatSessionId": "sess_7c1ae0a4-f40b-4817-9155-77b8522e9999",
+        "timestamp": 1795365212842
+      }
+    ],
+    "17. [MUST] Checkpoint: playable end to end (title, Graveyard Gate, Market Street, results)": [
+      {
+        "executionId": "0bbb7381-dcb4-4c91-98ee-0ca685eaf1a6",
+        "chatSessionId": "sess_835817cc-44ee-4889-9ac1-eea9a0fe36ad",
+        "timestamp": 1795365746681
+      },
+      {
+        "executionId": "0bbb7381-dcb4-4c91-98ee-0ca685eaf1a6",
+        "chatSessionId": "sess_835817cc-44ee-4889-9ac1-eea9a0fe36ad",
+        "timestamp": 1795366429830
       }
     ]
   }

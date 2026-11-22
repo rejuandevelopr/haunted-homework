@@ -388,7 +388,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - Other task notes: the title still flies through Market Street (requirement 4.2), so `main.ts` builds both worlds before the title and `Game.quitToTitle` swaps Market Street back in (`TITLE_ZONE`); the first run activates the Graveyard Gate. The look test skeleton is hidden outside Market Street until task 18 replaces it. `graveyardEntries` and `fenceRun` were not exported before: they are now, with optional `ground`, `gateFence` and `yardWalls` parameters whose defaults keep the street layout unchanged. Property 11 holds for Zone 1 runs with at most 3 wrong answers: the showcase has only 4 multiple choice questions of difficulty 1, so a run with about 7 wrong answers would be served a difficulty 2 question (a limit of the pack, not of the rule).
   - [x] 15.7 End of task: app tests, app typecheck, commit "15: graveyard gate"
 
-- [-] 16. [MUST] Results screen and the end of the level (Req 18.1 to 18.11, 3.7, 12.10) Visual
+- [x] 16. [MUST] Results screen and the end of the level (Req 18.1 to 18.11, 3.7, 12.10) Visual
   - [x] 16.1 Results screen from `buildReport(session)`: score, `accuracyPercent`, longest streak, `starsFor` stars, every skill with "Mastered", "Practising" or "Needs help", the weakest skills with tips; "Play again" (new session, Zone 1), "Share report"
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
   - [x] 16.2 "Share report" copies `reportToText(report)` and shows "Report copied"; without a clipboard, a read only pre-selected text box
@@ -419,7 +419,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Console: 0 errors, 0 warnings.
   - [x] 16.9 End of task: app tests, app typecheck, commit "16: results screen"
 
-- [ ] 17. [MUST] Checkpoint: playable end to end (title, Graveyard Gate, Market Street, results)
+- [x] 17. [MUST] Checkpoint: playable end to end (title, Graveyard Gate, Market Street, results)
   - Play the full flow in Chrome with the Playwright MCP tools at 1920x1080: title, Play, Zone 1 with 2 correct answers, one wrong answer with the card, Zone 2 with 3 correct answers, results, Share report, Play again, pause and Restart level
   - Confirm keyboard only play: Tab and Enter in menus, arrow keys and digit keys in play
   - Confirm no console errors and `npm run check:prod --workspace apps/hollowmere` passes
