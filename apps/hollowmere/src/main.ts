@@ -13,24 +13,12 @@ import { Vfx } from './entities/Vfx';
 import { Wisps } from './entities/Wisps';
 import { loadScrollFont, WorldScroll } from './entities/WorldScroll';
 import { CameraAim } from './game/CameraAim';
-import { Game } from './game/Game';
+import { Game, type GameZones } from './game/Game';
 import { QuestionPresenter } from './game/QuestionPresenter';
 import { randomSeed } from './game/SessionHost';
-import { buildColliders } from './level/colliders';
-import { parseLayout } from './level/layout';
-import { buildLevel } from './level/SceneBuilder';
-import {
-  SPAWN,
-  STREET_COBBLES,
-  STREET_SCROLL_ANCHOR,
-  STREET_LAYOUT,
-  STREET_LAYOUT_BOUNDS,
-  STREET_WALK_BOUNDS,
-  walkHeight,
-} from './level/street.layout';
-import { Embers } from './render/Embers';
-import { LanternLights } from './render/lanternLights';
-import { DEFAULT_LIGHT_POOLS, setLightPools } from './render/lightPools';
+import { ZoneWorlds, type ZoneStage } from './game/ZoneWorlds';
+import { ZONE_WORLDS } from './level/zoneWorlds';
+import { SPAWN } from './level/street.layout';
 import { createKeyLight } from './render/lighting';
 import { paletteColor } from './render/palette';
 import { Renderer } from './render/Renderer';
@@ -39,9 +27,11 @@ import { NIGHT, TimeOfDay } from './render/timeOfDay';
 import { FOG_GLOW_UNIFORMS, HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
 import type { DevTools } from './debug/devTools';
 import { createSafeStorage, loadSettings, saveSettings } from './rules/storage';
+import { LEVEL_ZONES, ZONES } from './rules/zones';
 import { ExplanationCard } from './ui/ExplanationCard';
 import { Hud } from './ui/Hud';
 import { Menus } from './ui/screens/Menus';
+import { ZoneTransitionView } from './ui/ZoneTransitionView';
 
 /**
  * Builds the town and starts the game. `boot.ts` calls this once the pack passed `validatePack`.
@@ -82,45 +72,32 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   const keyLight = createKeyLight();
   scene.add(hemisphere, keyLight, keyLight.target);
 
-  // Every layout passes the parser before it reaches the scene builder.
-  const layout = parseLayout(STREET_LAYOUT, STREET_LAYOUT_BOUNDS);
+  // Every zone world is built by `ZoneWorlds`: its layout goes through the parser, then the scene builder,
+  // the colliders, the lantern lights and the embers (design 6.1). Built worlds are cached and kept.
   const assets = new AssetLoader();
+  const zoneWorlds = new ZoneWorlds(assets);
+  // The first zone of the level that has a world also stands behind the title.
+  const firstZone = LEVEL_ZONES.find((zone) => zoneWorlds.has(zone.id));
+  if (!firstZone) throw new Error('No zone world is defined.');
   // The sign font loads with the models, so the first answer signs are measured and drawn with it.
-  const [level, skeleton] = await Promise.all([
-    buildLevel(layout, assets, { cobbles: STREET_COBBLES }),
+  const [firstWorld, skeleton] = await Promise.all([
+    zoneWorlds.build(firstZone.id),
     EnemyPreview.load(assets),
     loadSignFont(),
     loadScrollFont(),
   ]);
-  scene.add(level.root);
-  // A flat warm pool on the street stones under every lantern, near or far, and a
-  // smaller one on the steps and stones around every jack o' lantern.
-  setLightPools(level.lightAnchors, 0, DEFAULT_LIGHT_POOLS, level.glowPools);
 
   // One KayKit skeleton idling in the street, to judge how characters sit in the world.
   scene.add(skeleton);
 
-  // The player walks the street: one BVH over every solid entry, capsule collision,
-  // WASD and mouse look (click the canvas to lock the pointer).
-  const colliders = buildColliders(layout);
+  // The player walks the zone: one BVH over every solid entry, capsule collision,
+  // WASD and mouse look (click the canvas to lock the pointer). A zone change gives it the next world.
   const lockHint = document.getElementById('lock-hint');
   const player = new PlayerController(camera, {
-    bvh: colliders.bvh,
-    bounds: STREET_WALK_BOUNDS,
-    groundHeight: walkHeight,
+    bvh: firstWorld.colliders.bvh,
+    bounds: firstWorld.def.walkBounds,
+    groundHeight: firstWorld.def.groundHeight,
   });
-
-  // Warm light pools: point lights only at the lanterns nearest the camera; the rest
-  // glow through their emissive glass and bloom.
-  // Wall lanterns light from a little way out from their flame (SceneBuilder
-  // `POINT_LIGHT_OFFSETS`); walls and props draw that light as two hard pool bands
-  // round the lantern (lanternLights.ts `DEFAULT_WALL_POOLS`).
-  const lanternLights = new LanternLights(level.pointLights);
-  scene.add(lanternLights);
-  lanternLights.update(camera.position);
-
-  const embers = new Embers(level.lightAnchors);
-  overlay.add(embers);
 
   // The comic sprites of a correct burst and a wrong puff: one pool, one instanced draw, in the overlay
   // (no ink lines on sprites). Empty until an answer is given.
@@ -134,7 +111,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   // ray against the targets, stopped by the street's colliders.
   const blaster = new Blaster(camera, buildBlasterModel(createBlasterMaterials()), { hemisphere, keyLight });
   viewmodel.add(blaster.object);
-  const aim = new CameraAim(camera, colliders.bvh);
+  const aim = new CameraAim(camera, firstWorld.colliders.bvh);
 
   // The Answer Wisps: two instanced meshes (bodies and signs) and the shared sign atlas. Hidden until
   // a multiple choice question is presented.
@@ -144,25 +121,11 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   // The world parchment over the street: one plane with the prompt on a canvas texture, redrawn
   // only when a question is presented. Hidden until then.
   const worldScroll = new WorldScroll(camera);
-  worldScroll.placeAt(...STREET_SCROLL_ANCHOR);
   scene.add(worldScroll.mesh);
 
-  // Warm up the hidden wisp and parchment meshes once at load: compile their shaders and upload their
-  // canvas textures now, so presenting the first question does not stall on it.
-  const warmMeshes = [wisps.bodies, wisps.signs, worldScroll.mesh];
-  for (const mesh of warmMeshes) mesh.visible = true;
-  renderer.webgl.compile(scene, camera);
-  renderer.webgl.initTexture(wisps.atlas.texture);
-  renderer.webgl.initTexture(worldScroll.texture);
-  for (const mesh of warmMeshes) mesh.visible = false;
-  // The sprite shader too: compile it with one sprite shown, then empty the pool again.
-  vfx.puffWrong(0, 0, 0);
-  renderer.webgl.compile(overlay, camera);
-  vfx.clear();
-
   // The play area for the shadow map: the box around every layout entry, so the whole
-  // street casts and receives shadows. The frustum is fitted to it.
-  const shadowArea = level.bounds.clone();
+  // zone casts and receives shadows. The frustum is fitted to it, and a zone change refits it.
+  const shadowArea = firstWorld.level.bounds.clone();
 
   const timeOfDay = new TimeOfDay(
     {
@@ -177,13 +140,56 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     NIGHT,
   );
 
-  // Dev only: F3 overlay, P screenshot mode, T time of day scrub, ?cam=, ?seed=, ?perf=1,
+  // What a zone swap touches: the scenes, the player, the shadow area and the time of day.
+  const stage: ZoneStage = { scene, overlay, shadowArea, viewer: camera.position, player, timeOfDay };
+  // `Game` swaps zones through this: the world into the scene, the player at its spawn, and the things
+  // that follow the world (the shot's colliders and the world parchment).
+  const zones: GameZones = {
+    has: (zone) => zoneWorlds.has(zone),
+    isBuilt: (zone) => zoneWorlds.isBuilt(zone),
+    build: (zone) => zoneWorlds.build(zone),
+    activate: (zone) => {
+      const world = zoneWorlds.activate(zone, stage);
+      aim.setColliders(world.colliders.bvh);
+      worldScroll.placeAt(...world.def.scrollAnchor);
+    },
+    wispArea: (zone) => ZONE_WORLDS[zone]?.wispArea,
+  };
+  // The first zone is in the scene before the warm up below, so its materials compile with it.
+  zones.activate(firstZone.id);
+
+  // Warm up the hidden wisp and parchment meshes once at load: compile their shaders and upload their
+  // canvas textures now, so presenting the first question does not stall on it.
+  const warmMeshes = [wisps.bodies, wisps.signs, worldScroll.mesh];
+  for (const mesh of warmMeshes) mesh.visible = true;
+  renderer.webgl.compile(scene, camera);
+  renderer.webgl.initTexture(wisps.atlas.texture);
+  renderer.webgl.initTexture(worldScroll.texture);
+  for (const mesh of warmMeshes) mesh.visible = false;
+  // The sprite shader too: compile it with one sprite shown, then empty the pool again.
+  vfx.puffWrong(0, 0, 0);
+  renderer.webgl.compile(overlay, camera);
+  vfx.clear();
+
+  // Dev only: F3 overlay, P screenshot mode, T time of day scrub, ?cam=, ?seed=, ?zone=, ?perf=1,
   // window.__player and window.__game. Vite drops this branch and the chunk from production builds.
   let dev: DevTools | null = null;
   let game: Game | null = null;
   if (import.meta.env.DEV) {
     const { installDevTools } = await import('./debug/devTools');
-    dev = installDevTools({ renderer, hud, player, camera, timeOfDay, wisps, game: () => game });
+    dev = installDevTools({
+      renderer,
+      hud,
+      player,
+      camera,
+      timeOfDay,
+      wisps,
+      hasZoneWorld: (zone) => zoneWorlds.has(zone),
+      game: () => game,
+    });
+    // `?zone=<n>` starts in a later zone: build its world now, so the first run does not wait for it.
+    const devZone = dev.startZone === null ? undefined : LEVEL_ZONES[dev.startZone];
+    if (devZone !== undefined) await zoneWorlds.build(devZone.id);
   }
 
   const storage = createSafeStorage();
@@ -233,13 +239,15 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     presenter,
     vfx,
     card,
+    zones,
+    transitionView: new ZoneTransitionView(hud.root),
     renderer,
     world: {
       update(simDt, elapsed) {
         skeleton.update(simDt);
         sky.update(elapsed);
-        embers.update(elapsed);
-        lanternLights.update(camera.position);
+        // The embers and the lantern lights of the world that is in the scene.
+        zoneWorlds.update(elapsed, camera.position);
         worldScroll.update();
       },
     },
@@ -259,9 +267,10 @@ export async function startGame(pack: QuestionPack): Promise<void> {
         saveSettings(storage, next);
         input.setSensitivity(LOOK_SENSITIVITY * next.sensitivity);
       },
-      placeAtStart: () => {
-        player.teleport(SPAWN[0], SPAWN[2], 0, 0);
-        timeOfDay.set(NIGHT);
+      // The sky goes back to night (or to the start time of a zone the dev `?zone=` chose); `zones.activate`
+      // then puts the player at the spawn of that zone.
+      placeAtStart: (startTimeOfDay) => {
+        timeOfDay.set(startTimeOfDay ?? NIGHT);
       },
     },
     newSeed,
@@ -285,7 +294,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
 
   const resize = (): void => {
     renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio);
-    embers.setResolution(renderer.canvas.height, camera.fov);
+    zoneWorlds.setEmberResolution(renderer.canvas.height, camera.fov);
   };
   window.addEventListener('resize', resize);
   resize();
@@ -293,6 +302,10 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   // The title screen opens first. In dev builds `?screen=play` skips it.
   game.start();
   if (dev?.startScreen === 'play') game.play();
+
+  // With the first zone ready and the title up, the later zones build in the background, one at a time
+  // in idle time (design 6.1). A zone that is still building at its transition holds on black.
+  void zoneWorlds.buildLater(ZONES.map((zone) => zone.id));
 
   const loop = game;
   const timer = new Timer();

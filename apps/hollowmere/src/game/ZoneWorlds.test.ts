@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest';
+import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { AssetLoader, type ModelLoader } from '../core/AssetLoader';
+import type { PlayerOptions } from '../entities/PlayerController';
+import { LayoutError } from '../level/layout';
+import type { ZoneWorldDef } from '../level/zoneWorlds';
+import { ZoneWorlds, type ZoneStage } from './ZoneWorlds';
+
+function fakeLoader(): ModelLoader & { calls: number } {
+  const loader = {
+    calls: 0,
+    loadAsync() {
+      loader.calls += 1;
+      const scene = new Group();
+      scene.add(new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: 0x4a5a6e })));
+      return Promise.resolve({ scene } as unknown as GLTF);
+    },
+  };
+  return loader;
+}
+
+function def(zone: ZoneWorldDef['zone'], overrides: Partial<ZoneWorldDef> = {}): ZoneWorldDef {
+  return {
+    zone,
+    layout: [
+      { kit: 'lamp_post', pos: [1, 0, 2], rotY: 0 },
+      { kit: 'pumpkin', pos: [-2, 0, 4], rotY: 0.5 },
+    ],
+    layoutBounds: { min: [-10, -1, -10], max: [10, 10, 10] },
+    walkBounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 },
+    groundHeight: () => 0,
+    spawn: { x: 1, z: 3, yaw: 0.5 },
+    wispArea: { x: 0, z: 0, halfWidth: 2, halfDepth: 0.5, y: 1.6 },
+    stationAnchors: { runeAltar: [0, 0, 0], candleRow: [1, 0, 0], spiritChains: [2, 0, 0] },
+    scrollAnchor: [0, 5, 0],
+    skeletonSpawns: [],
+    streetLamps: [],
+    ...overrides,
+  };
+}
+
+function setup(defs: Partial<Record<ZoneWorldDef['zone'], ZoneWorldDef>>) {
+  const loader = fakeLoader();
+  const worlds = new ZoneWorlds(new AssetLoader({ loader, baseUrl: '/' }), { defs });
+  const scene = new Group();
+  const overlay = new Group();
+  const worldCalls: PlayerOptions[] = [];
+  const teleports: number[][] = [];
+  let refreshes = 0;
+  const stage: ZoneStage = {
+    scene,
+    overlay,
+    shadowArea: new Box3(),
+    viewer: new Vector3(),
+    player: {
+      setWorld: (options) => worldCalls.push(options),
+      teleport: (...args) => teleports.push(args.map((n) => n ?? Number.NaN)),
+    },
+    timeOfDay: { refresh: () => (refreshes += 1) },
+  };
+  return { loader, worlds, scene, overlay, stage, worldCalls, teleports, refreshes: () => refreshes };
+}
+
+describe('ZoneWorlds.build', () => {
+  it('builds a zone once and returns the cached world', async () => {
+    const { worlds, loader } = setup({ marketStreet: def('marketStreet') });
+    const first = await worlds.build('marketStreet');
+    const callsAfterFirst = loader.calls;
+    const second = await worlds.build('marketStreet');
+    expect(second).toBe(first);
+    expect(loader.calls).toBe(callsAfterFirst);
+    expect(worlds.isBuilt('marketStreet')).toBe(true);
+    expect(worlds.get('marketStreet')).toBe(first);
+  });
+
+  it('shares one build between concurrent calls', async () => {
+    const { worlds } = setup({ marketStreet: def('marketStreet') });
+    const [a, b] = await Promise.all([worlds.build('marketStreet'), worlds.build('marketStreet')]);
+    expect(a).toBe(b);
+  });
+
+  it('builds the level, colliders, lantern lights and embers from the layout', async () => {
+    const { worlds } = setup({ marketStreet: def('marketStreet') });
+    const world = await worlds.build('marketStreet');
+    expect(world.level.meshCount).toBeGreaterThan(0);
+    expect(world.colliders.boxCount).toBeGreaterThan(0);
+    expect(world.lanternLights.lights.length).toBeGreaterThan(0);
+    expect(world.embers.count).toBe(world.level.lightAnchors.length * 22);
+  });
+
+  it('rejects a zone without a definition', async () => {
+    const { worlds } = setup({});
+    expect(worlds.has('crypt')).toBe(false);
+    await expect(worlds.build('crypt')).rejects.toThrow(/No zone world/);
+  });
+
+  it('rejects a layout that fails parseLayout and does not cache the failure', async () => {
+    const bad = def('marketStreet', { layout: [{ kit: 'no_such_kit', pos: [0, 0, 0], rotY: 0 }] });
+    const { worlds } = setup({ marketStreet: bad });
+    await expect(worlds.build('marketStreet')).rejects.toBeInstanceOf(LayoutError);
+    expect(worlds.isBuilt('marketStreet')).toBe(false);
+    await expect(worlds.build('marketStreet')).rejects.toBeInstanceOf(LayoutError);
+  });
+});
+
+describe('ZoneWorlds.buildLater', () => {
+  it('builds the later zones one at a time from the scheduler, and skips built zones and zones without a world', async () => {
+    const { worlds } = setup({ marketStreet: def('marketStreet'), graveyardGate: def('graveyardGate'), crypt: def('crypt') });
+    await worlds.build('marketStreet');
+    const builtAtSchedule: boolean[][] = [];
+    const schedule = (run: () => void): void => {
+      builtAtSchedule.push([worlds.isBuilt('graveyardGate'), worlds.isBuilt('crypt')]);
+      run();
+    };
+    await worlds.buildLater(['marketStreet', 'graveyardGate', 'crypt', 'bellTower'], schedule);
+    // One schedule call per zone that needed a build, each started after the one before finished.
+    expect(builtAtSchedule).toEqual([
+      [false, false],
+      [true, false],
+    ]);
+    expect(worlds.isBuilt('graveyardGate')).toBe(true);
+    expect(worlds.isBuilt('crypt')).toBe(true);
+    expect(worlds.isBuilt('bellTower')).toBe(false);
+  });
+
+  it('swallows a failed build, keeps going, and lets the build be retried later', async () => {
+    const bad = def('graveyardGate', { layout: [{ kit: 'no_such_kit', pos: [0, 0, 0], rotY: 0 }] });
+    const { worlds } = setup({ graveyardGate: bad, crypt: def('crypt') });
+    await expect(worlds.buildLater(['graveyardGate', 'crypt'], (run) => run())).resolves.toBeUndefined();
+    expect(worlds.isBuilt('graveyardGate')).toBe(false);
+    expect(worlds.isBuilt('crypt')).toBe(true);
+    await expect(worlds.build('graveyardGate')).rejects.toBeInstanceOf(LayoutError);
+  });
+});
+
+describe('ZoneWorlds.activate', () => {
+  it('throws when the zone is not built', () => {
+    const { worlds, stage } = setup({ marketStreet: def('marketStreet') });
+    expect(() => worlds.activate('marketStreet', stage)).toThrow(/not built/);
+  });
+
+  it('puts the world in the scene and points the player, shadows and time of day at it', async () => {
+    const { worlds, stage, scene, overlay, worldCalls, teleports, refreshes } = setup({ marketStreet: def('marketStreet') });
+    const built = await worlds.build('marketStreet');
+    const active = worlds.activate('marketStreet', stage);
+    expect(active).toBe(built);
+    expect(worlds.active).toBe(built);
+    expect(scene.children).toContain(built.level.root);
+    expect(scene.children).toContain(built.lanternLights);
+    expect(overlay.children).toContain(built.embers);
+    expect(worldCalls).toHaveLength(1);
+    expect(worldCalls[0]!.bvh).toBe(built.colliders.bvh);
+    expect(worldCalls[0]!.bounds).toBe(built.def.walkBounds);
+    expect(teleports).toEqual([[1, 3, 0.5, 0]]);
+    expect(stage.shadowArea.equals(built.level.bounds)).toBe(true);
+    expect(refreshes()).toBe(1);
+  });
+
+  it('swaps worlds so only the active one is in the scene, and reuses built worlds', async () => {
+    const { worlds, stage, scene, overlay } = setup({
+      marketStreet: def('marketStreet'),
+      graveyardGate: def('graveyardGate', { spawn: { x: 0, z: 0, yaw: 0 } }),
+    });
+    const market = await worlds.build('marketStreet');
+    const gate = await worlds.build('graveyardGate');
+
+    worlds.activate('graveyardGate', stage);
+    worlds.activate('marketStreet', stage);
+    expect(scene.children).toEqual([market.level.root, market.lanternLights]);
+    expect(overlay.children).toEqual([market.embers]);
+
+    // "Restart level": back to Zone 1 with the same built world, nothing added twice.
+    expect(worlds.activate('graveyardGate', stage)).toBe(gate);
+    expect(scene.children).toEqual([gate.level.root, gate.lanternLights]);
+    expect(overlay.children).toEqual([gate.embers]);
+
+    // Activating the world that is already in the scene does not add it a second time.
+    worlds.activate('graveyardGate', stage);
+    expect(scene.children).toEqual([gate.level.root, gate.lanternLights]);
+  });
+});
+
+describe('ZoneWorlds embers and update', () => {
+  it('applies the ember resolution to built worlds and to worlds built later', async () => {
+    const { worlds } = setup({ marketStreet: def('marketStreet'), graveyardGate: def('graveyardGate') });
+    const market = await worlds.build('marketStreet');
+    worlds.setEmberResolution(1080, 70);
+    const gate = await worlds.build('graveyardGate');
+    const pixels = (e: typeof market.embers): number => e.material.uniforms.uPixelsPerMeter!.value as number;
+    expect(pixels(market.embers)).toBeCloseTo(pixels(gate.embers), 6);
+    expect(pixels(market.embers)).toBeCloseTo(1080 / (2 * Math.tan((70 * Math.PI) / 360)), 6);
+  });
+
+  it('update does nothing before a world is active and drives the active embers after', async () => {
+    const { worlds, stage } = setup({ marketStreet: def('marketStreet') });
+    const viewer = new Vector3();
+    expect(() => worlds.update(1, viewer)).not.toThrow();
+    const world = await worlds.build('marketStreet');
+    worlds.activate('marketStreet', stage);
+    worlds.update(2.5, viewer);
+    expect(world.embers.material.uniforms.uTime!.value).toBe(2.5);
+  });
+});

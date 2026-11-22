@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_ANSWER_WISPS } from '../entities/Wisps';
-import { devWispOptions, parseScreenParam } from './devTools';
+import { LEVEL_ZONES, type ZoneId } from '../rules/zones';
+import { devWispOptions, parseScreenParam, parseZoneParam, resolveStartZone } from './devTools';
 
 describe('devWispOptions', () => {
   it('gives n distinct options', () => {
@@ -30,5 +31,45 @@ describe('parseScreenParam', () => {
     expect(parseScreenParam('')).toBeNull();
     expect(parseScreenParam('results')).toBeNull();
     expect(parseScreenParam('Title')).toBeNull();
+  });
+});
+
+describe('parseZoneParam', () => {
+  it('accepts the zone numbers 1 to 4', () => {
+    for (const n of [1, 2, 3, 4]) expect(parseZoneParam(String(n))).toBe(n);
+  });
+
+  it('rejects anything else', () => {
+    for (const bad of [null, '', '0', '5', '-1', '1.5', '01', '2 ', 'two', '1e0']) {
+      expect(parseZoneParam(bad), String(bad)).toBeNull();
+    }
+  });
+});
+
+describe('resolveStartZone', () => {
+  const both = (): boolean => true;
+  const marketOnly = (zone: ZoneId): boolean => zone === 'marketStreet';
+
+  it('gives no start without a requested zone', () => {
+    expect(resolveStartZone(null, LEVEL_ZONES, both)).toBeNull();
+  });
+
+  it('maps the zone number to its index in the level when the zone has a world', () => {
+    expect(resolveStartZone(1, LEVEL_ZONES, both)).toEqual({ index: 0, fellBack: false });
+    expect(resolveStartZone(2, LEVEL_ZONES, both)).toEqual({ index: 1, fellBack: false });
+    expect(resolveStartZone(2, LEVEL_ZONES, marketOnly)).toEqual({ index: 1, fellBack: false });
+  });
+
+  it('falls back to the first zone with a world when the zone has none', () => {
+    expect(resolveStartZone(1, LEVEL_ZONES, marketOnly)).toEqual({ index: 1, fellBack: true });
+  });
+
+  it('falls back when the zone is not in the level yet', () => {
+    const shortLevel = LEVEL_ZONES.slice(0, 2);
+    expect(resolveStartZone(4, shortLevel, both)).toEqual({ index: 0, fellBack: true });
+  });
+
+  it('gives null, never a crash, when no level zone has a world', () => {
+    expect(resolveStartZone(3, LEVEL_ZONES, () => false)).toBeNull();
   });
 });

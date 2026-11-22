@@ -21,6 +21,17 @@ export function startRun(): RunProgress {
   return { zoneIndex: 0, correctInZone: 0, quotaAnswers: 0, levelComplete: false };
 }
 
+/**
+ * Progress at the start of a run that begins in `LEVEL_ZONES[zoneIndex]`: the quotas of the earlier zones
+ * count as done, so `quotaAnswers` keeps the run total. An index outside the level gives Zone 1.
+ */
+export function startRunAt(zoneIndex: number): RunProgress {
+  if (!Number.isInteger(zoneIndex) || zoneIndex <= 0 || zoneIndex > LAST_LEVEL_INDEX) return startRun();
+  let quotaAnswers = 0;
+  for (let i = 0; i < zoneIndex; i++) quotaAnswers += ZONES[i]!.quota;
+  return { zoneIndex: zoneIndex as RunProgress['zoneIndex'], correctInZone: 0, quotaAnswers, levelComplete: false };
+}
+
 /** True when a correct answer given now would be the one that meets the zone quota. */
 function meetsQuotaWith(p: RunProgress): boolean {
   if (p.levelComplete) return false;

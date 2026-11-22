@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { applyAnswer, enterNextZone, startRun, typesForNextPick } from './progress';
+import { applyAnswer, enterNextZone, startRun, startRunAt, typesForNextPick } from './progress';
 import { LEVEL_ZONES, ZONES } from './zones';
 
 describe('progress', () => {
   it('starts in Zone 1 with nothing answered', () => {
     expect(startRun()).toEqual({ zoneIndex: 0, correctInZone: 0, quotaAnswers: 0, levelComplete: false });
+  });
+
+  it('startRunAt counts the quotas of the earlier zones, and falls back to Zone 1 for a bad index', () => {
+    expect(startRunAt(0)).toEqual(startRun());
+    expect(startRunAt(1)).toEqual({ zoneIndex: 1, correctInZone: 0, quotaAnswers: ZONES[0].quota, levelComplete: false });
+    for (const bad of [-1, 1.5, Number.NaN, LEVEL_ZONES.length, 99]) expect(startRunAt(bad)).toEqual(startRun());
   });
 
   it('counts a correct answer and ignores a wrong one', () => {

@@ -8,14 +8,22 @@ import type { PlayerController } from '../entities/PlayerController';
 import type { Renderer } from '../render/Renderer';
 import * as blasterRules from '../rules/blaster';
 import * as cardLockRules from '../rules/explanationLock';
-import { applyAnswer, startRun as startRunProgress, typesForNextPick, type RunProgress } from '../rules/progress';
+import {
+  applyAnswer,
+  enterNextZone,
+  startRun as startRunProgress,
+  startRunAt,
+  typesForNextPick,
+  type RunProgress,
+} from '../rules/progress';
 import { INITIAL_SCREEN, reduce, type ScreenEvent, type ScreenName, type ScreenState } from '../rules/screenFlow';
 import type { Settings } from '../rules/settings';
 import { simScale } from '../rules/timeScale';
 import * as candleRules from '../rules/candle';
-import { ZONES } from '../rules/zones';
+import { LEVEL_ZONES, ZONES, type ZoneId } from '../rules/zones';
 import { createTargetSet, type TargetSet } from '../rules/hitscan';
-import type { WispPoint } from '../rules/wispPath';
+import type { WispArea, WispPoint } from '../rules/wispPath';
+import * as zoneTransitionRules from '../rules/zoneTransition';
 import { buildCardContent, type CardContent } from '../ui/answerText';
 import type { Hud } from '../ui/Hud';
 import { ZONE_GOALS } from '../ui/hudModel';
@@ -47,8 +55,12 @@ export interface GamePlatform {
   releaseLock(): void;
   /** The settings changed: save them and apply the ones the views use (mouse sensitivity). */
   applySettings(settings: Settings): void;
-  /** A run starts: the player stands at the start of Zone 1, looking down the street, and the sky is at night. */
-  placeAtStart(): void;
+  /**
+   * A run starts: the sky is at night, and the player stands at the start of the first zone. With zone
+   * worlds, `GameZones.activate` places the player right after this call. `timeOfDay` is given when the
+   * run starts in a later zone on purpose (the dev `?zone=`): the start time of that zone. Without it, night.
+   */
+  placeAtStart(timeOfDay?: number): void;
 }
 
 /** The title screen backdrop: a camera that flies through the street. */
@@ -138,6 +150,33 @@ export interface GamePresenter {
   onHit(kind: number, ref: number): AnswerResponse | null;
 }
 
+/**
+ * The zone worlds as `Game` uses them (`game/ZoneWorlds.ts`; `main.ts` adapts it). Without it, every zone
+ * plays in the one world that is in the scene and a zone change swaps nothing.
+ */
+export interface GameZones {
+  /** True when the zone has a world definition. A zone without one is skipped, never waited for. */
+  has(zone: ZoneId): boolean;
+  /** True once the zone is built and `activate` may run. */
+  isBuilt(zone: ZoneId): boolean;
+  /** Starts the build, or joins the one running. A failed build is not cached, so calling again retries it. */
+  build(zone: ZoneId): Promise<unknown>;
+  /** Swaps the built zone into the scene and puts the player at its spawn. */
+  activate(zone: ZoneId): void;
+  /** Where the zone's answer wisps drift, or undefined when it has no world. */
+  wispArea(zone: ZoneId): WispArea | undefined;
+}
+
+/** The banner and fade (`ui/ZoneTransitionView.ts`), in the HUD layer. */
+export interface GameTransitionView {
+  /** The banner shows "Zone complete" and the name of the next zone. */
+  show(nextZoneName: string): void;
+  /** Follows the timeline. Called on a phase change only. */
+  setPhase(phase: zoneTransitionRules.TransitionPhase): void;
+  /** Removes the banner and the black at once. */
+  reset(): void;
+}
+
 export interface GameContext {
   /** A pack that passed `validatePack`. */
   readonly pack: QuestionPack;
@@ -156,6 +195,10 @@ export interface GameContext {
   readonly vfx?: GameVfx;
   /** The explanation card. Optional, so tests without a DOM can leave it out. */
   readonly card?: GameCard;
+  /** The zone worlds. Optional, so tests without a scene can leave them out. */
+  readonly zones?: GameZones;
+  /** The "Zone complete" banner and fade. Optional, so tests without a DOM can leave it out. */
+  readonly transitionView?: GameTransitionView;
   readonly renderer: Pick<Renderer, 'render'>;
   readonly world: WorldViews;
   readonly titleCamera: TitleCamera;
@@ -163,8 +206,11 @@ export interface GameContext {
   /** A new run seed for every Play, restart and Play again. Production uses `randomSeed`. */
   readonly newSeed: () => number;
   readonly settings: Settings;
-  /** The dev tools, or null in production builds. */
-  readonly dev: Pick<DevTools, 'freeCamera' | 'endFrame'> | null;
+  /**
+   * The dev tools, or null in production builds. `startZone` (`?zone=`) is the level index the first run
+   * starts in; later runs start in the first zone that has a world.
+   */
+  readonly dev: (Pick<DevTools, 'freeCamera' | 'endFrame'> & Partial<Pick<DevTools, 'startZone'>>) | null;
 }
 
 /** Screens with no run on screen: the title (and settings opened from it), loading, errors and results hide the blaster. */
@@ -217,6 +263,19 @@ export class Game {
   private readonly presenter: GamePresenter | null;
   private readonly vfx: GameVfx | null;
   private readonly card: GameCard | null;
+  private readonly zones: GameZones | null;
+  private readonly transitionView: GameTransitionView | null;
+
+  /** The zone change timeline (real time). Idle outside the `zoneTransition` screen. */
+  private readonly transition = zoneTransitionRules.createZoneTransition();
+  /** The zone the transition swaps in, or null when it has no world (the swap is skipped). */
+  private transitionTarget: ZoneId | null = null;
+  /** The next zone failed to build twice: the swap is skipped so the run never hangs on black. */
+  private transitionBuildFailed = false;
+  /** The correct answer that met a zone quota is bursting: the zone change starts when the burst ends. */
+  private zoneCompleteQueued = false;
+  /** One present anchor per zone index, built from the zone world's wisp area. */
+  private readonly worldAnchors: (PresentAnchor | undefined)[] = [];
 
   /** Where the last shot wisp was, for the burst. Written in place, so a shot allocates no point. */
   private readonly shotAt: WispPoint = { x: 0, y: 0, z: 0 };
@@ -247,6 +306,8 @@ export class Game {
   private blaster = blasterRules.createBlaster();
   private elapsed = 0;
   private pointerLocked = false;
+  /** The dev `?zone=` level index for the first run, or null once it was used (or without it). */
+  private devStartZone: number | null = null;
 
   constructor(context: GameContext) {
     this.pack = context.pack;
@@ -259,12 +320,15 @@ export class Game {
     this.newSeed = context.newSeed;
     this.settings = context.settings;
     this.dev = context.dev;
+    this.devStartZone = context.dev?.startZone ?? null;
     this.weapon = context.weapon;
     this.aim = context.aim;
     this.wisps = context.wisps ?? null;
     this.presenter = context.presenter ?? null;
     this.vfx = context.vfx ?? null;
     this.card = context.card ?? null;
+    this.zones = context.zones ?? null;
+    this.transitionView = context.transitionView ?? null;
 
     const routerHost: InputRouterHost = {
       screen: () => this.screenState.name,
@@ -361,6 +425,8 @@ export class Game {
     // The title flies through the street: no question, wisps, sprites or card behind the menu.
     this.presenter?.clear();
     this.clearFeedback();
+    // The title flies through the first zone: swap it back in if the run got further.
+    this.activateZone(this.startZoneIndex());
     this.dispatch({ type: 'quitToTitle' });
   }
 
@@ -372,20 +438,33 @@ export class Game {
 
   /** A new seed, a fresh run, the player at the start, and the pointer lock (called from a click). */
   private beginRun(): void {
-    this.startRun(this.newSeed());
+    // The dev `?zone=` applies to the first run only, like `?seed=`.
+    const zone = this.devStartZone ?? undefined;
+    this.devStartZone = null;
+    this.startRun(this.newSeed(), zone);
     void this.platform.requestLock();
   }
 
   /**
    * The start run flow (requirements 1.3, 4.6): a new session with a new seed, Zone 1 progress, a full
    * candle, and nothing left over from an earlier run. Used by Play, a confirmed restart and Play again.
+   * `zoneIndex` (dev only) starts the run in that zone of `LEVEL_ZONES`, with the earlier quotas counted.
    */
-  startRun(seed: number): void {
-    this.platform.placeAtStart();
-    this.host.start(this.pack, seed, ZONES[0].types);
-    this.runProgress = startRunProgress();
-    // Every zone starts with a full candle (requirement 11.1); the zone change of task 14 calls this too.
+  startRun(seed: number, zoneIndex?: number): void {
+    // The run starts in the first zone that has a world (Market Street until the Graveyard Gate exists).
+    const chosen = zoneIndex !== undefined && LEVEL_ZONES[zoneIndex] !== undefined ? zoneIndex : null;
+    const startIndex = chosen ?? this.startZoneIndex();
+    this.platform.placeAtStart(chosen === null ? undefined : ZONES[chosen]?.startTimeOfDay);
+    this.activateZone(startIndex);
+    const startZone = LEVEL_ZONES[startIndex] ?? ZONES[0];
+    this.host.start(this.pack, seed, startZone.types);
+    this.runProgress = startRunAt(startIndex);
+    // Every zone starts with a full candle (requirement 11.1); the zone change calls this too.
     candleRules.resetForZone(this.candle);
+    zoneTransitionRules.reset(this.transition);
+    this.transitionView?.reset();
+    this.transitionTarget = null;
+    this.transitionBuildFailed = false;
     this.narrator.begin(seed);
     this.subtitleText = null;
     this.cardLock = cardLockRules.createCardLock();
@@ -404,7 +483,105 @@ export class Game {
 
   /** Presents the session's current question at the current zone's anchor. Runs on events, not per frame. */
   private presentCurrent(): void {
-    this.presenter?.present(this.host.state.current, presentAnchorFor(this.runProgress.zoneIndex));
+    this.presenter?.present(this.host.state.current, this.anchorFor(this.runProgress.zoneIndex));
+  }
+
+  /** The present anchor of a zone: its world's wisp area when it has one, else the look test street's. */
+  private anchorFor(zoneIndex: number): PresentAnchor {
+    const rule = ZONES[zoneIndex];
+    const area = rule === undefined ? undefined : this.zones?.wispArea(rule.id);
+    if (rule === undefined || area === undefined) return presentAnchorFor(zoneIndex);
+    const cached = this.worldAnchors[zoneIndex];
+    if (cached !== undefined && cached.wispArea === area) return cached;
+    const anchor: PresentAnchor = { wispArea: area, wispMaxSpeed: rule.wispMaxSpeed };
+    this.worldAnchors[zoneIndex] = anchor;
+    return anchor;
+  }
+
+  /** Index in `LEVEL_ZONES` of the first zone that has a world definition, or 0 without zone worlds. */
+  private startZoneIndex(): number {
+    const zones = this.zones;
+    if (zones === null) return 0;
+    const index = LEVEL_ZONES.findIndex((zone) => zones.has(zone.id));
+    return index < 0 ? 0 : index;
+  }
+
+  /** Swaps a built zone into the scene and puts the player at its spawn. A zone that is not built is left alone. */
+  private activateZone(levelIndex: number): void {
+    const zone = LEVEL_ZONES[levelIndex];
+    if (zone !== undefined && this.zones?.isBuilt(zone.id)) this.zones.activate(zone.id);
+  }
+
+  /**
+   * The zone quota was met and its burst is over (requirements 12.5, 12.6): the question and its wisps go,
+   * the "Zone complete" banner shows, and the fade timeline starts. The next zone starts building now if
+   * it is not built, so a slow zone holds on black instead of blocking the frame. Skeletons are cleared
+   * here once the enemy director exists (task 18). Runs on an event, so it may allocate.
+   */
+  private beginZoneTransition(): void {
+    const next = LEVEL_ZONES[this.runProgress.zoneIndex + 1];
+    const zones = this.zones;
+    const target = next !== undefined && zones?.has(next.id) ? next.id : null;
+    this.transitionTarget = target;
+    this.transitionBuildFailed = false;
+    if (target !== null && zones !== null && !zones.isBuilt(target)) this.buildTransitionTarget(zones, target);
+    if (this.presenter) this.presenter.clear();
+    else this.wisps?.hide();
+    this.vfx?.clear();
+    this.dispatch({ type: 'zoneComplete' });
+    zoneTransitionRules.begin(this.transition);
+    this.transitionView?.show(next?.name ?? '');
+  }
+
+  /** Builds the next zone, with one more try after a failure. Two failures skip the swap rather than hang. */
+  private buildTransitionTarget(zones: GameZones, target: ZoneId): void {
+    zones
+      .build(target)
+      .catch(() => zones.build(target))
+      .then(
+        () => undefined,
+        () => {
+          if (this.transitionTarget === target) this.transitionBuildFailed = true;
+        },
+      );
+  }
+
+  /** True when the swap can happen: no world to wait for, the zone is built, or its build failed. */
+  private transitionReady(): boolean {
+    const target = this.transitionTarget;
+    if (target === null || this.zones === null) return true;
+    return this.transitionBuildFailed || this.zones.isBuilt(target);
+  }
+
+  /**
+   * Moves the zone change on in real time: banner, fade out, then (black) the swap, then fade in and the
+   * next question. Allocation free.
+   */
+  private stepZoneTransition(realDt: number): void {
+    const flags = zoneTransitionRules.step(this.transition, realDt, this.transitionReady());
+    if (flags === zoneTransitionRules.TransitionStep.None) return;
+    if (flags & zoneTransitionRules.TransitionStep.PhaseChanged) this.transitionView?.setPhase(this.transition.phase);
+    if (flags & zoneTransitionRules.TransitionStep.Swap) this.swapZone();
+    if (flags & zoneTransitionRules.TransitionStep.Done) this.finishZoneTransition();
+  }
+
+  /**
+   * The screen is black: the next world goes into the scene and the player to its spawn, the candle is
+   * full again (requirement 11.1), and the run enters the next zone. A zone without a world keeps the
+   * world that is in the scene. Runs once per zone change.
+   */
+  private swapZone(): void {
+    const target = this.transitionTarget;
+    if (target !== null && this.zones?.isBuilt(target)) this.zones.activate(target);
+    candleRules.resetForZone(this.candle);
+    this.runProgress = enterNextZone(this.runProgress);
+  }
+
+  /** The fade in is over: play on, and show the question the kit picked with the next zone's types. */
+  private finishZoneTransition(): void {
+    this.transitionTarget = null;
+    this.dispatch({ type: 'transitionDone' });
+    this.presentCurrent();
   }
 
   /**
@@ -480,6 +657,8 @@ export class Game {
     const subtitleChange = this.narrator.step(clockDt);
     if (subtitleChange === 1) this.subtitleText = this.narrator.line;
     else if (subtitleChange === -1) this.subtitleText = null;
+    // The zone change runs on real time: banner, black, swap, back in.
+    if (this.screenState.name === 'zoneTransition') this.stepZoneTransition(realDt);
     // 9. dawn: `timeOfDay` blend (SHOULD).
     // 10. views: the world animates; the sprites fly; the blaster follows the camera and plays its recoil.
     // The burst of a correct answer plays on simulation time, then the next question shows (requirement 7.6).
@@ -487,7 +666,13 @@ export class Game {
       this.nextQuestionIn -= simDt;
       if (this.nextQuestionIn <= 0) {
         this.nextQuestionIn = 0;
-        this.presentCurrent();
+        // The answer that met the zone quota shows no next question: the zone changes instead (requirement 12.5).
+        if (this.zoneCompleteQueued) {
+          this.zoneCompleteQueued = false;
+          this.beginZoneTransition();
+        } else {
+          this.presentCurrent();
+        }
       }
     }
     this.vfx?.update(simDt);
@@ -566,8 +751,10 @@ export class Game {
     const question = current.question;
     const types = typesForNextPick(this.runProgress, checkAnswer(question, response).correct);
     const entry = this.host.answer(response, types);
-    // Only an answer in quota counts for the zone (requirement 7.3). Zone and level completion follow in tasks 14 and 16.
-    this.runProgress = applyAnswer(this.runProgress, entry.correct).progress;
+    // Only an answer in quota counts for the zone (requirement 7.3). A met quota in Zones 1 to 3 starts the
+    // zone change after the burst; level completion follows in task 16.
+    const applied = applyAnswer(this.runProgress, entry.correct);
+    this.runProgress = applied.progress;
     // Wisps are answered by option index; the other mechanics bring their own views.
     const option = typeof response === 'number' ? response : -1;
     const at = this.shotAt;
@@ -576,6 +763,7 @@ export class Game {
       // The shot wisp bursts into light and candy, the others fade, and the next question follows (requirements 7.2, 7.6).
       if (this.wisps?.resolveCorrect(option, at)) this.vfx?.burstCorrect(at.x, at.y, at.z);
       this.nextQuestionIn = NEXT_QUESTION_DELAY;
+      this.zoneCompleteQueued = applied.outcome === 'zoneComplete';
       return;
     }
     // The shot wisp turns red and splits, and the card shows at once (requirements 8.1, 8.2, 8.10).
@@ -619,6 +807,7 @@ export class Game {
   /** Removes the sprites, the card and a waiting next question (a new run, back to the title). */
   private clearFeedback(): void {
     this.nextQuestionIn = 0;
+    this.zoneCompleteQueued = false;
     this.vfx?.clear();
     this.card?.hide();
   }

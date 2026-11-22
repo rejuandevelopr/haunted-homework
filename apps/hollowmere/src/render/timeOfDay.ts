@@ -335,6 +335,14 @@ export class TimeOfDay {
     this.apply(this.curve.sample(t, this.state));
   }
 
+  /**
+   * Applies the current value again even though it did not change. Call it after `shadowArea` changed
+   * (a new zone), so the shadow frustum refits.
+   */
+  refresh(): void {
+    this.apply(this.curve.sample(this.current, this.state));
+  }
+
   /** Moves the time of day by `delta` (negative goes back toward night). */
   scrub(delta: number): void {
     this.set(this.current + delta);

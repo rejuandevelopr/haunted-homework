@@ -656,6 +656,82 @@
   line-height: 1.2;
 }
 
+/* ---------- Zone change: banner and black fade ---------- */
+
+/* "Zone complete" over the street, with the next zone on a tag below it. The black fade covers it. */
+#hud .hud-zone-banner {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  z-index: 4;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--hud-unit) * 1.2);
+  text-align: center;
+  animation: hud-zone-banner-pop 0.25s ease-out;
+}
+
+#hud .hud-zone-banner-title {
+  margin: 0;
+  font-family: 'Creepster', var(--hud-font-text);
+  font-weight: 400;
+  font-size: calc(var(--hud-unit) * 7);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: var(--hlk-bone);
+  -webkit-text-stroke: calc(var(--hud-unit) * 0.5) var(--hlk-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 calc(var(--hud-unit) * 0.5) 0 var(--hlk-ink);
+}
+
+#hud .hud-zone-banner-next {
+  background: var(--hlk-pumpkin);
+  transform: rotate(-2deg);
+}
+
+@keyframes hud-zone-banner-pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+/* The black of the zone change. The class decides the direction; the durations come from the timeline. */
+#hud .hud-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: var(--hlk-ink);
+  opacity: 0;
+}
+
+#hud .hud-fade.is-black {
+  opacity: 1;
+  transition: opacity var(--hud-fade-out, 0.5s) linear;
+}
+
+#hud .hud-fade.is-fading-in {
+  opacity: 0;
+  transition: opacity var(--hud-fade-in, 0.5s) linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hud .hud-zone-banner {
+    animation: none;
+  }
+
+  #hud .hud-fade.is-black,
+  #hud .hud-fade.is-fading-in {
+    transition: none;
+  }
+}
+
 /* ---------- Crosshair, screen center ---------- */
 
 #hud .hud-crosshair {

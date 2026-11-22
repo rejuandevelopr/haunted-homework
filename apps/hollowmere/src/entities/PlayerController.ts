@@ -30,6 +30,9 @@ export interface PlayerOptions {
   readonly groundHeight?: (x: number, z: number) => number;
 }
 
+/** Floor height when a world gives none: flat at 0. */
+const FLAT_GROUND = (): number => 0;
+
 /** Collision passes per sub step. A second pass settles the corner between two walls. */
 const COLLISION_PASSES = 2;
 /** Pushes shorter than this are ignored. */
@@ -59,9 +62,9 @@ export class PlayerController {
   vz = 0;
 
   private readonly camera: Object3D;
-  private readonly bounds: WalkBounds;
-  private readonly bvh: MeshBVH | undefined;
-  private readonly groundHeight: (x: number, z: number) => number;
+  private bounds: WalkBounds;
+  private bvh: MeshBVH | undefined;
+  private groundHeight: (x: number, z: number) => number;
 
   private forwardInput = 0;
   private strafeInput = 0;
@@ -88,7 +91,7 @@ export class PlayerController {
     this.camera = camera;
     this.bounds = options.bounds;
     this.bvh = options.bvh;
-    this.groundHeight = options.groundHeight ?? (() => 0);
+    this.groundHeight = options.groundHeight ?? FLAT_GROUND;
     camera.rotation.order = 'YXZ';
     this.yaw = camera.rotation.y;
     this.pitch = clampPitch(camera.rotation.x);
@@ -97,6 +100,16 @@ export class PlayerController {
     this.feetY = this.groundHeight(this.x, this.z);
     this.collide();
     this.applyToCamera();
+  }
+
+  /**
+   * Swaps the colliders, walk bounds and ground height (a new zone) and keeps everything else, including
+   * the position. Follow it with `teleport` to place the player inside the new bounds.
+   */
+  setWorld(options: PlayerOptions): void {
+    this.bounds = options.bounds;
+    this.bvh = options.bvh;
+    this.groundHeight = options.groundHeight ?? FLAT_GROUND;
   }
 
   /** Move input: `forward` +1 for W, -1 for S, `strafe` +1 for D, -1 for A. */

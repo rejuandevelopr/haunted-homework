@@ -4,10 +4,19 @@ import showcaseJson from '../content/showcase-fractions.json';
 import { DIM_SECONDS, RELIGHT_WAX } from '../rules/candle';
 import { TargetKind } from '../rules/hitscan';
 import { DEFAULT_SETTINGS, type Settings } from '../rules/settings';
-import { ZONES } from '../rules/zones';
+import { ZONES, type ZoneId } from '../rules/zones';
+import type { TransitionPhase } from '../rules/zoneTransition';
 import type { CardContent } from '../ui/answerText';
 import { ZONE_GOALS } from '../ui/hudModel';
-import { Game, MAX_FRAME_SECONDS, type GameContext, type GameHud, type GamePresenter } from './Game';
+import {
+  Game,
+  MAX_FRAME_SECONDS,
+  type GameContext,
+  type GameHud,
+  type GamePresenter,
+  type GameTransitionView,
+  type GameZones,
+} from './Game';
 import { presentAnchorFor } from './zoneAnchors';
 
 const validated = validatePack(showcaseJson);
@@ -230,6 +239,27 @@ describe('Game start run flow', () => {
     const { game, seeds } = makePlaying();
     game.play();
     expect(seeds).toHaveLength(1);
+  });
+
+  it('the dev start zone starts the first run in that zone with the earlier quotas counted, and later runs in the default', () => {
+    const times: (number | undefined)[] = [];
+    const platform = {
+      lockSupported: () => true,
+      requestLock: () => Promise.resolve(true),
+      releaseLock: () => undefined,
+      applySettings: () => undefined,
+      placeAtStart: (timeOfDay?: number) => {
+        times.push(timeOfDay);
+      },
+    };
+    const { game } = makeGame({ platform, dev: { freeCamera: false, endFrame: () => undefined, startZone: 1 } });
+    game.start();
+    game.play();
+    expect(game.progress).toEqual({ zoneIndex: 1, correctInZone: 0, quotaAnswers: ZONES[0].quota, levelComplete: false });
+    expect(times).toEqual([ZONES[1].startTimeOfDay]);
+    game.startRun(5);
+    expect(game.progress.zoneIndex).toBe(0);
+    expect(times).toEqual([ZONES[1].startTimeOfDay, undefined]);
   });
 
   it('startRun again replaces the session with the new seed', () => {
@@ -1038,5 +1068,234 @@ describe('Game candle', () => {
     game.setWax(Number.NaN);
     game.frame(0.1);
     expect(hud.wax).toBe(MAX_WAX);
+  });
+});
+
+/** Fake zone worlds: which zones are defined, which are built, and what was built or swapped in. */
+function fakeZones(defined: readonly ZoneId[], built: readonly ZoneId[], buildFails = false) {
+  const state = {
+    built: new Set<ZoneId>(built),
+    activated: [] as ZoneId[],
+    builds: [] as ZoneId[],
+  };
+  const zones: GameZones = {
+    has: (zone) => defined.includes(zone),
+    isBuilt: (zone) => state.built.has(zone),
+    build: (zone) => {
+      state.builds.push(zone);
+      return buildFails ? Promise.reject(new Error('no model')) : Promise.resolve();
+    },
+    activate: (zone) => {
+      state.activated.push(zone);
+    },
+    wispArea: (zone) => (defined.includes(zone) ? { x: 7, z: 8, halfWidth: 2, halfDepth: 1, y: 1.6 } : undefined),
+  };
+  return { zones, state };
+}
+
+function fakeTransitionView() {
+  const seen = { shown: [] as string[], phases: [] as TransitionPhase[], resets: 0 };
+  const view: GameTransitionView = {
+    show: (name) => seen.shown.push(name),
+    setPhase: (phase) => seen.phases.push(phase),
+    reset: () => {
+      seen.resets += 1;
+    },
+  };
+  return { view, seen };
+}
+
+/** A game whose presenter records every present with its anchor, with zones and a view. */
+function makeZoneGame(zones: GameZones | undefined, view: GameTransitionView | undefined) {
+  const presented: { type: string; wispArea: unknown; speed: number }[] = [];
+  const harness = makeAnswering({
+    zones,
+    transitionView: view,
+    presenter: {
+      begin: () => undefined,
+      present: (current, anchor) => {
+        presented.push({ type: current?.question.type ?? 'none', wispArea: anchor.wispArea, speed: anchor.wispMaxSpeed });
+      },
+      clear: () => undefined,
+      onHit: (kind, ref) => (kind === TargetKind.Wisp ? ref : null),
+    },
+  });
+  return { ...harness, presented };
+}
+
+/** Shoots the right wisp, then lets the burst play, so the next step (a question or a zone change) has happened. */
+function answerRightAndBurst(h: { game: Game; weapon: WeaponRecord }): void {
+  h.weapon.hit = rightOption(h.game);
+  click(h.game);
+  runFor(h.game, 0.6);
+}
+
+/** Frames of 0.05 s until `done` is true or `limit` seconds pass. Returns the seconds used. */
+function runUntil(game: Game, done: () => boolean, limit = 10): number {
+  let time = 0;
+  while (!done() && time < limit) {
+    game.frame(0.05);
+    time += 0.05;
+  }
+  return time;
+}
+
+describe('Game zone transition', () => {
+  const both: ZoneId[] = ['graveyardGate', 'marketStreet'];
+
+  it('starts the run in the first zone that has a world, with the quotas of the earlier zones counted', () => {
+    const { zones, state } = fakeZones(['marketStreet'], ['marketStreet']);
+    const { game, hud, presented } = makeZoneGame(zones, undefined);
+    expect(state.activated).toEqual(['marketStreet']);
+    expect(game.progress).toEqual({ zoneIndex: 1, correctInZone: 0, quotaAnswers: 2, levelComplete: false });
+    expect(hud.orders).toEqual(['Market Street', ZONE_GOALS.marketStreet, 0, 3]);
+    // The zone world's wisp area and the zone's own wisp speed.
+    expect(presented.at(-1)).toMatchObject({ wispArea: { x: 7, z: 8 }, speed: ZONES[1].wispMaxSpeed });
+    // Back to the title swaps the first zone in again, for the title fly through.
+    game.frame(0.016);
+    escape(game);
+    game.quitToTitle();
+    expect(state.activated).toEqual(['marketStreet', 'marketStreet']);
+  });
+
+  it('the answer that meets the quota shows the banner after the burst, instead of the next question', () => {
+    const { zones } = fakeZones(both, both);
+    const { view, seen } = fakeTransitionView();
+    const h = makeZoneGame(zones, view);
+    expect(h.game.progress.zoneIndex).toBe(0);
+    answerRightAndBurst(h);
+    expect(h.game.screen).toBe('playing');
+    expect(h.presented).toHaveLength(2);
+
+    answerRightAndBurst(h);
+    expect(h.game.screen).toBe('zoneTransition');
+    expect(seen.shown).toEqual(['Market Street']);
+    // No new question while the zone changes, and the zone still shows 2 of 2.
+    expect(h.presented).toHaveLength(2);
+    expect(h.game.progress).toMatchObject({ zoneIndex: 0, correctInZone: 2 });
+  });
+
+  it('fades, swaps and teleports through activate, refills the candle, enters the next zone and presents the next question', () => {
+    const { zones, state } = fakeZones(both, both);
+    const { view, seen } = fakeTransitionView();
+    const h = makeZoneGame(zones, view);
+    h.game.setWax(40);
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    state.activated.length = 0;
+    expect(h.game.screen).toBe('zoneTransition');
+
+    const used = runUntil(h.game, () => h.game.screen === 'playing');
+    // Banner 0.8 s, fade out 0.5 s, fade in 0.5 s: 1.8 s, and never past the 2 s of requirement 12.5.
+    expect(used).toBeGreaterThan(1.6);
+    expect(used).toBeLessThanOrEqual(2);
+    expect(seen.phases).toEqual(['fadeOut', 'fadeIn', 'idle']);
+    expect(state.activated).toEqual(['marketStreet']);
+    expect(h.game.progress).toMatchObject({ zoneIndex: 1, correctInZone: 0, quotaAnswers: 2 });
+    h.game.frame(0.016);
+    expect(h.hud.wax).toBe(MAX_WAX);
+    expect(h.hud.orders).toEqual(['Market Street', ZONE_GOALS.marketStreet, 0, 3]);
+    // The next question shows once the fade is over, in the new zone, with its own wisp speed.
+    expect(h.presented).toHaveLength(3);
+    expect(h.presented.at(-1)?.speed).toBe(ZONES[1].wispMaxSpeed);
+    expect(h.presented.at(-1)?.type).toBe('multipleChoice');
+  });
+
+  it('holds on black while the next zone is not built, and continues the moment it is', () => {
+    const { zones, state } = fakeZones(both, ['graveyardGate']);
+    const { view, seen } = fakeTransitionView();
+    const h = makeZoneGame(zones, view);
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    // The build starts at the zone change when nothing started it earlier.
+    expect(state.builds).toEqual(['marketStreet']);
+    state.activated.length = 0;
+
+    runFor(h.game, 6);
+    expect(h.game.screen).toBe('zoneTransition');
+    expect(seen.phases).toEqual(['fadeOut', 'hold']);
+    expect(state.activated).toEqual([]);
+    expect(h.game.progress.zoneIndex).toBe(0);
+
+    state.built.add('marketStreet');
+    const used = runUntil(h.game, () => h.game.screen === 'playing');
+    expect(seen.phases).toEqual(['fadeOut', 'hold', 'fadeIn', 'idle']);
+    expect(state.activated).toEqual(['marketStreet']);
+    expect(h.game.progress.zoneIndex).toBe(1);
+    // Only the fade in is left once the zone is ready.
+    expect(used).toBeLessThanOrEqual(0.75);
+  });
+
+  it('skips the swap and goes on when the next zone has no world, and never touches the zone worlds', () => {
+    const { zones, state } = fakeZones(['graveyardGate'], ['graveyardGate']);
+    const { view } = fakeTransitionView();
+    const h = makeZoneGame(zones, view);
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    state.activated.length = 0;
+    runUntil(h.game, () => h.game.screen === 'playing');
+    expect(h.game.screen).toBe('playing');
+    expect(state.builds).toEqual([]);
+    expect(state.activated).toEqual([]);
+    expect(h.game.progress.zoneIndex).toBe(1);
+  });
+
+  it('works without zone worlds or a view at all', () => {
+    const h = makeZoneGame(undefined, undefined);
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    expect(h.game.screen).toBe('zoneTransition');
+    const used = runUntil(h.game, () => h.game.screen === 'playing');
+    expect(used).toBeLessThanOrEqual(2);
+    expect(h.game.progress).toMatchObject({ zoneIndex: 1, correctInZone: 0 });
+    expect(h.presented.at(-1)?.speed).toBe(ZONES[1].wispMaxSpeed);
+  });
+
+  it('does not hang on black when the next zone fails to build twice', async () => {
+    const { zones, state } = fakeZones(both, ['graveyardGate'], true);
+    const { view, seen } = fakeTransitionView();
+    const h = makeZoneGame(zones, view);
+    state.activated.length = 0;
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    // The first try, then one more.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(state.builds).toEqual(['marketStreet', 'marketStreet']);
+    runUntil(h.game, () => h.game.screen === 'playing');
+    expect(h.game.screen).toBe('playing');
+    expect(state.activated).toEqual([]);
+    expect(seen.phases.at(-1)).toBe('idle');
+    expect(h.game.progress.zoneIndex).toBe(1);
+  });
+
+  it('the burst before the zone change waits under the pause menu, and a restart cancels it', () => {
+    const { zones } = fakeZones(both, both);
+    const { view, seen } = fakeTransitionView();
+    const h = makeZoneGame(zones, view);
+    answerRightAndBurst(h);
+    h.weapon.hit = rightOption(h.game);
+    click(h.game);
+    escape(h.game);
+    for (let i = 0; i < 20; i++) h.game.frame(0.1);
+    expect(seen.shown).toEqual([]);
+    h.game.requestRestart();
+    h.game.confirmRestart();
+    runFor(h.game, 2);
+    expect(seen.shown).toEqual([]);
+    expect(h.game.screen).toBe('playing');
+    expect(h.game.progress.zoneIndex).toBe(0);
+    expect(seen.resets).toBeGreaterThan(0);
+  });
+
+  it('the zone change counts time in real time and ignores the pause key', () => {
+    const { zones } = fakeZones(both, both);
+    const { view } = fakeTransitionView();
+    const h = makeZoneGame(zones, view);
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    escape(h.game);
+    expect(h.game.screen).toBe('zoneTransition');
+    runUntil(h.game, () => h.game.screen === 'playing');
+    expect(h.game.screen).toBe('playing');
   });
 });

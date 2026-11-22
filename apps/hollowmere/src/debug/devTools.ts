@@ -4,6 +4,7 @@ import { MAX_ANSWER_WISPS, type WispsShowOptions } from '../entities/Wisps';
 import { presentAnchorFor } from '../game/zoneAnchors';
 import { TIME_OF_DAY_SCRUB_RATE, type TimeOfDay } from '../render/timeOfDay';
 import type { Renderer } from '../render/Renderer';
+import { LEVEL_ZONES, ZONES, type ZoneId } from '../rules/zones';
 import { Debug, type DebugHud } from '../ui/Debug';
 import { DEBUG_REFRESH_SECONDS } from '../ui/debugModel';
 import { PerfStats, emptyPerfSnapshot, type PerfSnapshot } from './perfStats';
@@ -49,6 +50,8 @@ export interface DevToolsContext {
   readonly camera: PerspectiveCamera;
   readonly timeOfDay: TimeOfDay;
   readonly wisps: DevWisps;
+  /** True when the zone has a world definition (`ZoneWorlds.has`). */
+  readonly hasZoneWorld: (zone: ZoneId) => boolean;
   /** The game, once it exists: the dev tools are installed before `Game` is built. */
   readonly game: () => DevGame | null;
 }
@@ -75,6 +78,11 @@ export interface DevTools {
    * With `?cam=` and no `screen`, the run starts, so the title does not cover the look review.
    */
   readonly startScreen: DevStartScreen;
+  /**
+   * `?zone=<n>`: the index in `LEVEL_ZONES` where the first run starts (a zone without a world is already
+   * replaced by the first zone that has one), or null for the default start.
+   */
+  readonly startZone: number | null;
   /** Call once per frame, right after the renderer has drawn. */
   endFrame(deltaSeconds: number): void;
 }
@@ -106,6 +114,29 @@ export function parseSeedParam(value: string | null): number | null {
   if (value === null || !/^\d{1,10}$/.test(value)) return null;
   const seed = Number(value);
   return seed <= MAX_SEED ? seed : null;
+}
+
+/** `?zone=<n>` as a zone number from 1 to 4, or null when the value is missing or malformed. */
+export function parseZoneParam(value: string | null): number | null {
+  return value !== null && /^[1-4]$/.test(value) ? Number(value) : null;
+}
+
+/**
+ * The index in `levelZones` where `?zone=<zoneNumber>` starts the run, and whether it had to fall back.
+ * The zone must be in the level and have a world; otherwise the first level zone that has a world is used.
+ * Null when no zone was requested, or when no level zone has a world (the game then picks its own start).
+ */
+export function resolveStartZone(
+  zoneNumber: number | null,
+  levelZones: readonly { readonly id: ZoneId }[],
+  hasWorld: (zone: ZoneId) => boolean,
+): { index: number; fellBack: boolean } | null {
+  if (zoneNumber === null) return null;
+  const wanted = ZONES[zoneNumber - 1]?.id;
+  const index = levelZones.findIndex((zone) => zone.id === wanted);
+  if (index >= 0 && hasWorld(levelZones[index]!.id)) return { index, fellBack: false };
+  const first = levelZones.findIndex((zone) => hasWorld(zone.id));
+  return first < 0 ? null : { index: first, fellBack: true };
 }
 
 export function installDevTools(context: DevToolsContext): DevTools {
@@ -191,10 +222,26 @@ export function installDevTools(context: DevToolsContext): DevTools {
   // ?screen=title|play picks the first screen for screenshots and tests. A free camera defaults to play.
   const startScreen = parseScreenParam(params.get('screen')) ?? (freeCamera ? 'play' : 'title');
 
+  // ?zone=<n> (1 to 4) starts the first run in that zone, with the earlier quotas counted and the start
+  // time of day of that zone. A zone without a world falls back to the first zone that has one.
+  const zoneValue = params.get('zone');
+  const zoneNumber = parseZoneParam(zoneValue);
+  if (zoneValue !== null && zoneNumber === null) {
+    console.warn('[dev] ?zone=' + zoneValue + ' is not a zone number from 1 to 4, so it is ignored.');
+  }
+  const start = resolveStartZone(zoneNumber, LEVEL_ZONES, context.hasZoneWorld);
+  if (start?.fellBack) {
+    console.warn(
+      '[dev] ?zone=' + String(zoneNumber) + ' has no world yet, so the run starts in ' + LEVEL_ZONES[start.index]!.name + '.',
+    );
+  }
+  const startZone = start === null ? null : start.index;
+
   return {
     freeCamera,
     seed,
     startScreen,
+    startZone,
     endFrame(deltaSeconds: number): void {
       if (scrubHeld) timeOfDay.scrub((shiftHeld ? -1 : 1) * TIME_OF_DAY_SCRUB_RATE * deltaSeconds);
       debug.endFrame(deltaSeconds);
