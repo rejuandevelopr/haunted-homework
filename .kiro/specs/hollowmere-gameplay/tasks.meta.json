@@ -823,6 +823,18 @@
         "chatSessionId": "sess_ee823551-d11d-4ff8-82b9-b5005b311cc6",
         "timestamp": 1795299717921
       }
+    ],
+    "13. [MUST] Candle health in play: wrong answer wax and the relight (Req 11.1 to 11.11) Visual": [
+      {
+        "executionId": "b4de9cff-4401-4fc7-bee1-80b1615ea821",
+        "chatSessionId": "sess_36ef23bf-a673-4b7a-b0bd-f2fc072e2ff5",
+        "timestamp": 1795299766649
+      },
+      {
+        "executionId": "b4de9cff-4401-4fc7-bee1-80b1615ea821",
+        "chatSessionId": "sess_36ef23bf-a673-4b7a-b0bd-f2fc072e2ff5",
+        "timestamp": 1795300220789
+      }
     ]
   }
 }

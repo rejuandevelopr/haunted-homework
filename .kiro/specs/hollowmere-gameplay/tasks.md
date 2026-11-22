@@ -322,7 +322,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Not done on purpose (later tasks): zone completion and the zone transition after the quota (task 14), the results screen after the last zone (task 16), wax loss for a wrong answer (task 13), the skeleton collapse (task 18). Until then an answer after the quota only shows the next question.
   - [x] 12.7 End of task: app tests, app typecheck, commit "12: correct and wrong answer feedback"
 
-- [-] 13. [MUST] Candle health in play: wrong answer wax and the relight (Req 11.1 to 11.11) Visual
+- [x] 13. [MUST] Candle health in play: wrong answer wax and the relight (Req 11.1 to 11.11) Visual
   - [x] 13.1 Wire `candle.ts` into `Game`: wrong answers cost 5 wax in Zones 2 to 4 and nothing in Zone 1; the candle resets to full at each zone start
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
   - [x] 13.2 Candle out: dim the screen for at most 1 s (after the card is dismissed when it is shown), relight to 50 wax, `SessionHost.resetStreak()`, one `pickLine('candleOut', ...)` line in the subtitle bar through `src/game/Narrator.ts`; position, question, progress, time of day, score and log unchanged
