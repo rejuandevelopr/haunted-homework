@@ -534,7 +534,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Console over the whole session: 0 errors, 0 warnings. App tests: 109 files, 918 tests pass. App typecheck passes.
   - [x] 21.7 End of task: app tests, app typecheck, commit "21: puzzle mechanics"
 
-- [~] 22. [MUST] The Crypt: layout and models (Req 15.7, 15.8, 12.2, 12.8, 12.9) Visual, Budget
+- [x] 22. [MUST] The Crypt: layout and models (Req 15.7, 15.8, 12.2, 12.8, 12.9) Visual, Budget
   - [x] 22.1 Add the Kenney Graveyard Kit crypt walls, pillars, altar and stone wall models to `kitRegistry.ts`, run the optimise and measure scripts, and add each model to `ASSETS.md`
     - _Requirements: 21.7_
   - [x] 22.2 `src/level/crypt.layout.ts`: a vaulted stone hall with places for the order door, the match door and the numeric altar along one path, the exit door at the end, code made door slabs, candle clusters every 8 to 12 m, coffins and debris; layout test for empty floor and light pool spacing
@@ -556,7 +556,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Differences left as is: (1) the concept has pointed vault arches with carved lunettes over each wall bay and wall torches; the hall has a flat slab roof and plain courses of wall pieces, because the Kenney crypt kit has no arch model and the layout was fixed in 22.2 (the arches would be a new modelling task, not a layout fix). (2) The concept hall is teal and brighter; ours is night-navy under the moon, as the palette and the time of day table require at `timeOfDay` 0.5; the candle and jack o' lantern pools give the warm contrast. (3) The order door, match door and exit door are closed slabs with no candle row, chains or ghosts yet, and the exit door is a plain slab: the stations and their props belong to tasks 21 and 23. (4) The question parchment in the world covers the door at the spawn pose; it belongs to the Wisps and world scroll code, not the Crypt. (5) The wall torches of the concept are not in the layout; the lantern pools on the walls come from the candle clusters.
       - Console over the whole session: 0 errors, 0 warnings.
       - End of task checks: `npm run test --workspace apps/hollowmere` 112 files, 940 tests passed; `npm run typecheck --workspace apps/hollowmere` passed.
-  - [-] 22.6 End of task: app tests, app typecheck, commit "22: crypt layout"
+  - [x] 22.6 End of task: app tests, app typecheck, commit "22: crypt layout"
 
 - [ ] 23. [MUST] The Crypt: stations, routing and the exit (Req 15.1 to 15.8) Visual
   - [ ] 23.1 `src/rules/crypt.ts` (`routeQuestion`, `applyResult`, `exitOpen`, `CRYPT_PATH`, `STATION_TYPE`)
