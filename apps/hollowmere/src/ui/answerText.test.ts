@@ -41,6 +41,20 @@ describe('correctAnswerText', () => {
     expect(correctAnswerText(q)).toBe('1/4, then 1/2, then 3/4');
   });
 
+  it('keeps a repeated item text in every place it belongs (the kit checks order by index)', () => {
+    const q: Question = {
+      id: 'o',
+      difficulty: 1,
+      skillTag: 's',
+      prompt: 'p',
+      explanation: 'e',
+      type: 'order',
+      items: ['1/2', '1/4', '1/2'],
+      correctOrder: [1, 0, 2],
+    };
+    expect(correctAnswerText(q)).toBe('1/4, then 1/2, then 1/2');
+  });
+
   it('lists every pair of a match question', () => {
     const q: Question = {
       id: 'm',

@@ -3,9 +3,10 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { buildCardContent, correctAnswerText, RIGHT_ANSWER_PREFIX } from './answerText';
 
-// Texts carry a marker word of their own, so one text can never be a part of another text by accident.
+// Texts carry a marker word of their own and end in "~", a character the body never has. So one text can
+// never be a part of another text by accident ("item-ab~" is not inside "item-abc~").
 const word = (marker: string): fc.Arbitrary<string> =>
-  fc.stringMatching(/^[a-z0-9]{3,12}$/).map((s) => marker + '-' + s);
+  fc.stringMatching(/^[a-z0-9]{3,12}$/).map((s) => marker + '-' + s + '~');
 
 const base = fc.record({
   id: word('id'),
@@ -106,10 +107,10 @@ describe('explanation card content', () => {
             expect(content.rightAnswer).toContain(String(question.answer));
             break;
           case 'order': {
+            // Exact text, not a search for each item: it holds the items in the right order, and it
+            // does not depend on the items being distinct (the kit checks order by index).
             const names = question.correctOrder.map((i) => question.items[i] as string);
-            const at = names.map((name) => content.rightAnswer.indexOf(name));
-            expect(at.every((position) => position >= 0)).toBe(true);
-            expect([...at].sort((a, b) => a - b)).toEqual(at);
+            expect(content.rightAnswer).toBe(RIGHT_ANSWER_PREFIX + names.join(', then '));
             break;
           }
           case 'match':
