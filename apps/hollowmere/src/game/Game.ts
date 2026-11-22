@@ -2,7 +2,15 @@
 // state and the per frame rule structs, and it runs `frame` in the fixed order of the design "Frame loop".
 // This is the skeleton: later tasks fill in the numbered stages (hitscan and answers, HUD, candle effects,
 // skeletons, zone worlds, boss, dawn) without changing the order.
-import { checkAnswer, MAX_WAX, type AnswerResponse, type CurrentQuestion, type QuestionPack } from '@hlk/kit';
+import {
+  buildReport,
+  checkAnswer,
+  MAX_WAX,
+  type AnswerResponse,
+  type CurrentQuestion,
+  type LearningReport,
+  type QuestionPack,
+} from '@hlk/kit';
 import type { DevTools } from '../debug/devTools';
 import type { PlayerController } from '../entities/PlayerController';
 import type { Renderer } from '../render/Renderer';
@@ -277,6 +285,8 @@ export class Game {
   private transitionBuildFailed = false;
   /** The correct answer that met a zone quota is bursting: the zone change starts when the burst ends. */
   private zoneCompleteQueued = false;
+  /** The correct answer that met the quota of the last zone is bursting: the results open when the burst ends. */
+  private levelCompleteQueued = false;
   /** One present anchor per zone index, built from the zone world's wisp area. */
   private readonly worldAnchors: (PresentAnchor | undefined)[] = [];
 
@@ -419,6 +429,34 @@ export class Game {
     if (this.screenState.name !== 'confirmRestart') return;
     this.dispatch({ type: 'confirmRestart' });
     this.beginRun();
+  }
+
+  /**
+   * The level is over (requirement 18.1): the question goes, the pointer lock is released and the results
+   * open. Runs when the last zone of `LEVEL_ZONES` meets its quota. Today that is Market Street, so the
+   * victory screen is passed through at once; the Bell Tower (task 26) shows the victory banner for
+   * `VICTORY_SECONDS` before it calls the same two events. Only works while playing.
+   */
+  finishLevel(): void {
+    if (this.screenState.name !== 'playing') return;
+    if (this.presenter) this.presenter.clear();
+    else this.wisps?.hide();
+    this.vfx?.clear();
+    this.dispatch({ type: 'bossDefeated' });
+    // Entering the results releases the pointer lock (`dispatch`).
+    this.dispatch({ type: 'victoryDone' });
+  }
+
+  /** "Play again" on the results (requirement 18.6): a new session with a new seed, Zone 1, and the pointer lock. */
+  playAgain(): void {
+    if (this.screenState.name !== 'results') return;
+    this.dispatch({ type: 'playAgain' });
+    this.beginRun();
+  }
+
+  /** The learning report of the run so far, from every answer in the session log (requirement 18.5). */
+  learningReport(): LearningReport {
+    return buildReport(this.host.state);
   }
 
   /** "Quit to title" in the pause menu. */
@@ -683,6 +721,10 @@ export class Game {
         if (this.zoneCompleteQueued) {
           this.zoneCompleteQueued = false;
           this.beginZoneTransition();
+        } else if (this.levelCompleteQueued) {
+          // The last zone's quota is met: the level is over and the results open (requirement 18.1).
+          this.levelCompleteQueued = false;
+          this.finishLevel();
         } else {
           this.presentCurrent();
         }
@@ -777,6 +819,7 @@ export class Game {
       if (this.wisps?.resolveCorrect(option, at)) this.vfx?.burstCorrect(at.x, at.y, at.z);
       this.nextQuestionIn = NEXT_QUESTION_DELAY;
       this.zoneCompleteQueued = applied.outcome === 'zoneComplete';
+      this.levelCompleteQueued = applied.outcome === 'levelComplete';
       return;
     }
     // The shot wisp turns red and splits, and the card shows at once (requirements 8.1, 8.2, 8.10).
@@ -821,6 +864,7 @@ export class Game {
   private clearFeedback(): void {
     this.nextQuestionIn = 0;
     this.zoneCompleteQueued = false;
+    this.levelCompleteQueued = false;
     this.vfx?.clear();
     this.card?.hide();
   }

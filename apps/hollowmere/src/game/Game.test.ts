@@ -1341,3 +1341,70 @@ describe('Game Zone 1, Graveyard Gate', () => {
     expect(TITLE_ZONE).toBe('marketStreet');
   });
 });
+
+describe('Game results', () => {
+  /** Plays Zone 1 and the last listed zone with right answers only, ending the burst of the last answer. */
+  function playLevel() {
+    const h = makeZoneGame(undefined, undefined);
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    runUntil(h.game, () => h.game.screen === 'playing');
+    for (let i = 0; i < ZONES[1].quota; i++) answerRightAndBurst(h);
+    return h;
+  }
+
+  it('completing the last zone in LEVEL_ZONES releases the pointer lock and opens the results (requirement 18.1)', () => {
+    const h = makeZoneGame(undefined, undefined);
+    const seen: string[] = [];
+    h.game.onScreenChange = (state) => seen.push(state.name);
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    runUntil(h.game, () => h.game.screen === 'playing');
+    const released = h.locks.released;
+    for (let i = 0; i < ZONES[1].quota - 1; i++) answerRightAndBurst(h);
+    expect(h.game.screen).toBe('playing');
+    answerRightAndBurst(h);
+    expect(h.game.progress.levelComplete).toBe(true);
+    expect(h.game.screen).toBe('results');
+    expect(h.locks.released).toBe(released + 1);
+    expect(seen.at(-1)).toBe('results');
+  });
+
+  it('builds the report from every answer in the session log (requirement 18.5)', () => {
+    const h = playLevel();
+    const report = h.game.learningReport();
+    expect(report.answered).toBe(h.game.host.state.log.length);
+    expect(report.answered).toBe(ZONES[0].quota + ZONES[1].quota);
+    expect(report.correct).toBe(report.answered);
+    expect(report.score).toBe(h.game.host.state.score);
+  });
+
+  it('the scene stands still behind the results and the blaster is hidden', () => {
+    const h = playLevel();
+    const before = h.worldDts.length;
+    h.game.frame(0.05);
+    expect(h.worldDts.at(-1)).toBe(0);
+    expect(h.worldDts.length).toBe(before + 1);
+    expect(h.weapon.visible).toBe(false);
+  });
+
+  it('"Play again" starts a new session with a new seed in Zone 1 and asks for the pointer lock (requirement 18.6)', () => {
+    const h = playLevel();
+    const seedsBefore = h.seeds.length;
+    const lockBefore = h.locks.requested;
+    h.game.playAgain();
+    expect(h.game.screen).toBe('playing');
+    expect(h.seeds).toHaveLength(seedsBefore + 1);
+    expect(h.locks.requested).toBe(lockBefore + 1);
+    expect(h.game.progress).toEqual({ zoneIndex: 0, correctInZone: 0, quotaAnswers: 0, levelComplete: false });
+    expect(h.game.host.state.log).toHaveLength(0);
+    expect(h.game.host.state.score).toBe(0);
+  });
+
+  it('"Play again" does nothing outside the results', () => {
+    const { game, seeds } = makePlaying();
+    game.playAgain();
+    expect(seeds).toHaveLength(1);
+    expect(game.screen).toBe('playing');
+  });
+});

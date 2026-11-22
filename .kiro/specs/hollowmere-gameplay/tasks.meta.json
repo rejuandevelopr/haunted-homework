@@ -91,6 +91,14 @@
     "15.4 Property test: Zone 1 stays easy with the showcase pack": {
       "status": "passed",
       "lastRunTimestamp": 1795363529273
+    },
+    "16.5 Property test: results show stars that agree with the accuracy": {
+      "status": "passed",
+      "lastRunTimestamp": 1795364720443
+    },
+    "16.6 Property test: any valid pack plays from Zone 1 to the results (scripted run over the rule modules and the session, against the `LEVEL_ZONES` of the moment; it covers all four zones once task 26 lists them)": {
+      "status": "passed",
+      "lastRunTimestamp": 1795364720683
     }
   },
   "executionHistory": {
@@ -941,6 +949,13 @@
         "executionId": "b901b7d7-017d-4c40-8181-36eff3827f14",
         "chatSessionId": "sess_cf6bdead-8fb7-4729-8689-93028765df22",
         "timestamp": 1795363902945
+      }
+    ],
+    "16. [MUST] Results screen and the end of the level (Req 18.1 to 18.11, 3.7, 12.10) Visual": [
+      {
+        "executionId": "2c30538a-1963-41d3-b20d-7f236695b914",
+        "chatSessionId": "sess_7c1ae0a4-f40b-4817-9155-77b8522e9999",
+        "timestamp": 1795364181772
       }
     ]
   }

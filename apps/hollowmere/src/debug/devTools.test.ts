@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_ANSWER_WISPS } from '../entities/Wisps';
 import { LEVEL_ZONES, type ZoneId } from '../rules/zones';
-import { devWispOptions, parseScreenParam, parseZoneParam, resolveStartZone } from './devTools';
+import {
+  devWispOptions,
+  MAX_SCRIPT_WRONG,
+  parseScreenParam,
+  parseWrongParam,
+  parseZoneParam,
+  resolveStartZone,
+} from './devTools';
 
 describe('devWispOptions', () => {
   it('gives n distinct options', () => {
@@ -21,16 +28,32 @@ describe('devWispOptions', () => {
 });
 
 describe('parseScreenParam', () => {
-  it('accepts title and play', () => {
+  it('accepts title, play and results', () => {
     expect(parseScreenParam('title')).toBe('title');
     expect(parseScreenParam('play')).toBe('play');
+    expect(parseScreenParam('results')).toBe('results');
   });
 
   it('ignores a missing or unknown value', () => {
     expect(parseScreenParam(null)).toBeNull();
     expect(parseScreenParam('')).toBeNull();
-    expect(parseScreenParam('results')).toBeNull();
+    expect(parseScreenParam('Results')).toBeNull();
     expect(parseScreenParam('Title')).toBeNull();
+  });
+});
+
+describe('parseWrongParam', () => {
+  it('reads a small whole number and clamps it', () => {
+    expect(parseWrongParam('0')).toBe(0);
+    expect(parseWrongParam('3')).toBe(3);
+    expect(parseWrongParam('42')).toBe(MAX_SCRIPT_WRONG);
+  });
+
+  it('gives 0 for a missing or malformed value', () => {
+    expect(parseWrongParam(null)).toBe(0);
+    expect(parseWrongParam('')).toBe(0);
+    expect(parseWrongParam('-1')).toBe(0);
+    expect(parseWrongParam('x')).toBe(0);
   });
 });
 

@@ -26,6 +26,7 @@ import { Sky } from './render/Sky';
 import { NIGHT, TimeOfDay } from './render/timeOfDay';
 import { FOG_GLOW_UNIFORMS, HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
 import type { DevTools } from './debug/devTools';
+import { resolvePackRequest } from './rules/packRequest';
 import { createSafeStorage, loadSettings, saveSettings } from './rules/storage';
 import { LEVEL_ZONES, ZONES } from './rules/zones';
 import { ExplanationCard } from './ui/ExplanationCard';
@@ -285,15 +286,22 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   game.router.attach(window, document);
 
   // Menus follow the screen state. The street shows behind the title, so the HUD is hidden there.
+  const remotePack = resolvePackRequest(window.location.search);
   const menus = new Menus({
     parent: document.body,
     packTitle: pack.title,
     actions: game,
     settings: () => game?.currentSettings ?? settings,
+    // "Try Séance Tutor" exists only when VITE_SEANCE_URL is set; a remote pack goes along by id.
+    seanceUrl: import.meta.env.VITE_SEANCE_URL ?? '',
+    remotePackId: remotePack.kind === 'remote' ? remotePack.id : null,
   });
   game.onScreenChange = (state) => {
     menus.show(state);
-    hud.setVisible(!(state.name === 'title' || (state.name === 'settings' && state.returnTo === 'title')));
+    // The title and the results have their own full screen; the HUD would only show through the veil.
+    const hideHud =
+      state.name === 'title' || state.name === 'results' || (state.name === 'settings' && state.returnTo === 'title');
+    hud.setVisible(!hideHud);
     syncLockHint();
   };
 
@@ -307,6 +315,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   // The title screen opens first. In dev builds `?screen=play` skips it.
   game.start();
   if (dev?.startScreen === 'play') game.play();
+  else if (dev?.startScreen === 'results') dev.showResults();
 
   // With the first zone ready and the title up, the later zones build in the background, one at a time
   // in idle time (design 6.1). A zone that is still building at its transition holds on black.

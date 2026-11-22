@@ -399,6 +399,245 @@
   outline-offset: calc(var(--s-unit) * 0.35);
 }
 
+/* ---------- Results: parchment report, stars on a ribbon, wooden buttons (docs/concept/results.jpg) ---------- */
+
+.hlk-screen-results {
+  /* A little smaller than the menus, so the whole report and the buttons fit at 1080p. */
+  --s-unit: clamp(9px, 1.36vh, 16px);
+  justify-content: center;
+  gap: calc(var(--s-unit) * 1.6);
+  /* The frozen street shows behind, darker than the menus so the parchment reads. */
+  background:
+    radial-gradient(
+      ellipse at 50% 40%,
+      color-mix(in srgb, var(--hlk-dusk-teal) 55%, transparent) 0%,
+      color-mix(in srgb, var(--hlk-ink-night) 82%, transparent) 100%
+    );
+}
+
+.hlk-results-panel {
+  width: min(calc(var(--s-unit) * 56), 100%);
+  gap: calc(var(--s-unit) * 1);
+  padding-top: calc(var(--s-unit) * 1.6);
+  padding-bottom: calc(var(--s-unit) * 1.8);
+}
+
+.hlk-results-panel .hlk-panel-title {
+  font-size: calc(var(--s-unit) * 3.6);
+}
+
+.hlk-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--s-unit) * 0.8);
+  padding: calc(var(--s-unit) * 0.5) calc(var(--s-unit) * 3);
+  background: color-mix(in srgb, var(--hlk-bone) 60%, var(--hlk-candle));
+  border: var(--s-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.4);
+  box-shadow: 0 calc(var(--s-unit) * 0.35) 0 var(--hlk-ink);
+}
+
+.hlk-star {
+  width: calc(var(--s-unit) * 4.6);
+  height: calc(var(--s-unit) * 4.6);
+  stroke: var(--hlk-ink);
+  stroke-width: 7;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+.hlk-star-on {
+  /* Pumpkin on the pale ribbon, so a lit star reads at once (the concept's gold). */
+  fill: var(--hlk-pumpkin);
+  filter: drop-shadow(0 0 calc(var(--s-unit) * 0.6) var(--hlk-pumpkin));
+}
+
+/* An empty star is a dim outline, so the count reads without color. */
+.hlk-star-off {
+  fill: var(--hlk-stone-blue);
+  filter: none;
+}
+
+.hlk-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(var(--s-unit) * 0.8);
+  width: 100%;
+}
+
+.hlk-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--s-unit) * 0.1);
+  padding: calc(var(--s-unit) * 0.6) calc(var(--s-unit) * 0.6) calc(var(--s-unit) * 0.4);
+  background: color-mix(in srgb, var(--hlk-bone) 72%, var(--hlk-candle));
+  border: calc(var(--s-unit) * 0.2) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.5);
+  font-family: var(--s-font-num);
+  font-weight: 800;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.hlk-stat-label {
+  font-size: calc(var(--s-unit) * 1.5);
+  letter-spacing: 0.04em;
+  color: var(--hlk-ink);
+}
+
+.hlk-stat-value {
+  font-size: calc(var(--s-unit) * 3.6);
+  line-height: 1;
+  color: var(--hlk-ink);
+}
+
+.hlk-skills {
+  width: 100%;
+  padding: calc(var(--s-unit) * 0.7) calc(var(--s-unit) * 1.2);
+  background: color-mix(in srgb, var(--hlk-bone) 72%, var(--hlk-candle));
+  border: calc(var(--s-unit) * 0.2) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.5);
+}
+
+.hlk-skills-heading {
+  margin: 0 0 calc(var(--s-unit) * 0.3);
+  font-family: var(--s-font-num);
+  font-weight: 800;
+  font-size: calc(var(--s-unit) * 1.9);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--hlk-ink);
+}
+
+.hlk-skill-list,
+.hlk-tip-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--s-unit) * 0.35);
+}
+
+.hlk-skill-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--s-unit) * 0.8);
+  font-family: var(--s-font-num);
+  font-weight: 700;
+  font-size: calc(var(--s-unit) * 2.2);
+  line-height: 1.15;
+  color: var(--hlk-ink);
+}
+
+.hlk-skill-glyph {
+  flex: none;
+  width: calc(var(--s-unit) * 1.8);
+  text-align: center;
+  font-weight: 800;
+  font-size: calc(var(--s-unit) * 2.4);
+}
+
+.hlk-skill-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The word is always shown, so the color is never the only cue. */
+.hlk-pill {
+  flex: none;
+  min-width: calc(var(--s-unit) * 10.5);
+  padding: calc(var(--s-unit) * 0.2) calc(var(--s-unit) * 0.9);
+  border: calc(var(--s-unit) * 0.2) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.6);
+  font-size: calc(var(--s-unit) * 1.8);
+  text-align: center;
+  color: var(--hlk-ink);
+}
+
+.hlk-pill[data-status='mastered'] {
+  background: var(--hlk-slime);
+}
+
+.hlk-pill[data-status='practising'] {
+  background: var(--hlk-candle);
+}
+
+.hlk-pill[data-status='needs-help'] {
+  background: var(--hlk-blood-candy);
+}
+
+.hlk-skill-empty,
+.hlk-tip {
+  font-family: var(--s-font-text);
+  font-size: calc(var(--s-unit) * 1.4);
+  line-height: 1.3;
+  color: var(--hlk-ink);
+  overflow-wrap: anywhere;
+}
+
+.hlk-tip {
+  padding-left: calc(var(--s-unit) * 1);
+  text-indent: calc(var(--s-unit) * -1);
+}
+
+.hlk-tip::before {
+  content: '\2022\00a0';
+}
+
+/* One row of planks in tab order: Play again (the widest), Share report, and Try Séance Tutor when it exists. */
+.hlk-results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: calc(var(--s-unit) * 1.4);
+  width: min(calc(var(--s-unit) * 78), 100%);
+}
+
+.hlk-results-actions .hlk-plank {
+  flex: 1 1 calc(var(--s-unit) * 24);
+  min-width: 0;
+  font-size: calc(var(--s-unit) * 2.4);
+}
+
+.hlk-results-actions .hlk-plank-big {
+  flex: 1.5 1 calc(var(--s-unit) * 26);
+  font-size: calc(var(--s-unit) * 3.2);
+}
+
+.hlk-results-status {
+  color: var(--hlk-bone);
+}
+
+.hlk-results-manual {
+  width: min(calc(var(--s-unit) * 56), 100%);
+}
+
+.hlk-results-manual:empty {
+  display: none;
+}
+
+.hlk-report-text {
+  width: 100%;
+  padding: calc(var(--s-unit) * 0.8);
+  background: var(--hlk-bone);
+  color: var(--hlk-ink);
+  border: var(--s-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.5);
+  font-family: var(--s-font-text);
+  font-size: calc(var(--s-unit) * 1.4);
+  resize: none;
+}
+
+.hlk-report-text:focus-visible {
+  outline: calc(var(--s-unit) * 0.35) solid var(--hlk-candle);
+  outline-offset: calc(var(--s-unit) * 0.2);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hlk-candle-flame {
     animation: none;

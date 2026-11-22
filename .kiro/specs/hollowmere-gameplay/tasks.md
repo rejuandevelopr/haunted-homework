@@ -388,26 +388,36 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - Other task notes: the title still flies through Market Street (requirement 4.2), so `main.ts` builds both worlds before the title and `Game.quitToTitle` swaps Market Street back in (`TITLE_ZONE`); the first run activates the Graveyard Gate. The look test skeleton is hidden outside Market Street until task 18 replaces it. `graveyardEntries` and `fenceRun` were not exported before: they are now, with optional `ground`, `gateFence` and `yardWalls` parameters whose defaults keep the street layout unchanged. Property 11 holds for Zone 1 runs with at most 3 wrong answers: the showcase has only 4 multiple choice questions of difficulty 1, so a run with about 7 wrong answers would be served a difficulty 2 question (a limit of the pack, not of the rule).
   - [x] 15.7 End of task: app tests, app typecheck, commit "15: graveyard gate"
 
-- [ ] 16. [MUST] Results screen and the end of the level (Req 18.1 to 18.11, 3.7, 12.10) Visual
-  - [ ] 16.1 Results screen from `buildReport(session)`: score, `accuracyPercent`, longest streak, `starsFor` stars, every skill with "Mastered", "Practising" or "Needs help", the weakest skills with tips; "Play again" (new session, Zone 1), "Share report"
+- [-] 16. [MUST] Results screen and the end of the level (Req 18.1 to 18.11, 3.7, 12.10) Visual
+  - [x] 16.1 Results screen from `buildReport(session)`: score, `accuracyPercent`, longest streak, `starsFor` stars, every skill with "Mastered", "Practising" or "Needs help", the weakest skills with tips; "Play again" (new session, Zone 1), "Share report"
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
-  - [ ] 16.2 "Share report" copies `reportToText(report)` and shows "Report copied"; without a clipboard, a read only pre-selected text box
+  - [x] 16.2 "Share report" copies `reportToText(report)` and shows "Report copied"; without a clipboard, a read only pre-selected text box
     - _Requirements: 18.7, 18.8_
-  - [ ] 16.3 `Seance_Available`: `VITE_SEANCE_URL` declared in `src/vite-env.d.ts`; the "Try Séance Tutor" button is created only when it is set, and passes `?pack=<packId>` for remote packs; unit test that the button is absent when the flag is empty
+  - [x] 16.3 `Seance_Available`: `VITE_SEANCE_URL` declared in `src/vite-env.d.ts`; the "Try Séance Tutor" button is created only when it is set, and passes `?pack=<packId>` for remote packs; unit test that the button is absent when the flag is empty
     - _Requirements: 18.9, 18.10_
-  - [ ] 16.4 Completing the last zone in `LEVEL_ZONES` (Market Street for now) releases pointer lock and opens the results
+  - [x] 16.4 Completing the last zone in `LEVEL_ZONES` (Market Street for now) releases pointer lock and opens the results
     - _Requirements: 18.1_
-  - [ ] 16.5 Property test: results show stars that agree with the accuracy
+  - [x] 16.5 Property test: results show stars that agree with the accuracy
     - **Property 30: Results show stars that agree with the accuracy**
     - **Validates: Requirements 18.2, 18.3, 18.4**
-  - [ ] 16.6 Property test: any valid pack plays from Zone 1 to the results (scripted run over the rule modules and the session, against the `LEVEL_ZONES` of the moment; it covers all four zones once task 26 lists them)
+  - [x] 16.6 Property test: any valid pack plays from Zone 1 to the results (scripted run over the rule modules and the session, against the `LEVEL_ZONES` of the moment; it covers all four zones once task 26 lists them)
     - **Property 10: Any valid pack plays from Zone 1 to the results**
     - **Validates: Requirements 3.7, 12.10, 18.5**
-  - [ ] 16.7 Add `?screen=results` to `devTools.ts` (scripted answer list)
+  - [x] 16.7 Add `?screen=results` to `devTools.ts` (scripted answer list)
     - _Requirements: 20.7_
-  - [ ] 16.8 Visual: screenshot with `screen=results&seed=1`, compared with `results.jpg` (parchment, 3 stars, score, accuracy, longest streak, skills, wooden buttons); every button reachable with Tab and Enter
+  - [x] 16.8 Visual: screenshot with `screen=results&seed=1`, compared with `results.jpg` (parchment, 3 stars, score, accuracy, longest streak, skills, wooden buttons); every button reachable with Tab and Enter
     - _Requirements: 18.11_
-  - [ ] 16.9 End of task: app tests, app typecheck, commit "16: results screen"
+    - Task notes (screenshots in `.shots/16-before.png`, `16-pass1.png`, `16-after.png`, `16-fallback.png`, `16-playagain.png`, all 1920x1080, Playwright MCP at `?screen=results&seed=1`; `&wrong=<n>` adds n wrong answers first, dev only):
+      - Matches `results.jpg`: parchment panel with scroll rollers and the "Night Watch Report" title, three stars on a ribbon, three stat boxes (score, accuracy, longest streak), a "Skills targeted" box with one row per skill and a status pill, a "Skills to revise" box with the tips, Play again as the big pumpkin plank, Share report as a dark plank.
+      - Fixed: the first pass was taller than 1080 px (title cut off at the top, Share report cut off at the bottom, a page scrollbar). The results screen now uses a slightly smaller unit (1.36vh) and the three buttons sit in one row, so everything fits at 1080p with no scrollbar.
+      - Fixed: the stat and skill boxes were grey (bone mixed with stone-blue); they now mix bone with candle, the tan of the concept.
+      - Fixed: the lit stars were candle on a candle ribbon and hardly showed; they are pumpkin with an ink outline now. Unlit stars are stone-blue, so the star count reads without color.
+      - Fixed: the text box that appears without a clipboard was a narrow strip; it is as wide as the panel now. The clipboard is read at the click, not when the screen opens.
+      - Status pills have the word and a glyph (a check mark, `~` and `!`) as well as the color: Mastered slime, Practising candle, Needs help blood-candy, all with ink text.
+      - Left as is: the concept's jagged parchment edge, the ribbon tails, the flame and ghost icons, the candy and confetti, the street behind (the frozen Graveyard Gate stands in, dimmed), the lit lanterns, the candle health bar at the bottom left (the HUD is hidden on the results), and the wooden grain on the buttons (palette only, flat CSS shapes). The title is in capitals like the other panels.
+      - Keyboard: Play again has the focus when the screen opens; Tab moves to Share report; Enter copies and shows "Report copied". With `navigator.clipboard` removed, Enter shows "Copy the report from the box below." and a read only, pre-selected text box with focus. Enter on Play again starts a new run and the results go away. "Try Séance Tutor" was not on screen because `VITE_SEANCE_URL` is not set; the model test covers it.
+      - Console: 0 errors, 0 warnings.
+  - [x] 16.9 End of task: app tests, app typecheck, commit "16: results screen"
 
 - [ ] 17. [MUST] Checkpoint: playable end to end (title, Graveyard Gate, Market Street, results)
   - Play the full flow in Chrome with the Playwright MCP tools at 1920x1080: title, Play, Zone 1 with 2 correct answers, one wrong answer with the card, Zone 2 with 3 correct answers, results, Share report, Play again, pause and Restart level

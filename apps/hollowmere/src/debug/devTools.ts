@@ -8,6 +8,7 @@ import { LEVEL_ZONES, ZONES, type ZoneId } from '../rules/zones';
 import { Debug, type DebugHud } from '../ui/Debug';
 import { DEBUG_REFRESH_SECONDS } from '../ui/debugModel';
 import { PerfStats, emptyPerfSnapshot, type PerfSnapshot } from './perfStats';
+import { playScriptedRun, type ScriptHost } from './resultsScript';
 
 /*
  * Every debug helper lives in this file. It is the only importer of `ui/Debug.ts` and
@@ -33,6 +34,12 @@ declare global {
 /** What the dev tools use of the game (`game/Game.ts`). */
 export interface DevGame {
   setWax(wax: number): void;
+  /** The title screen's "Play": a new run with the next seed. */
+  play(): void;
+  /** The session host, which the scripted run answers through. */
+  readonly host: ScriptHost;
+  /** Ends the level and opens the results. */
+  finishLevel(): void;
 }
 
 /** The Answer Wisps as the dev tools use them (`entities/Wisps.ts`). */
@@ -83,6 +90,11 @@ export interface DevTools {
    * replaced by the first zone that has one), or null for the default start.
    */
   readonly startZone: number | null;
+  /**
+   * `?screen=results`: starts a run, plays the scripted answer list (`?wrong=<n>` wrong answers first, then
+   * right ones) to the end of the level and opens the results. Call after `Game.start`.
+   */
+  showResults(): void;
   /** Call once per frame, right after the renderer has drawn. */
   endFrame(deltaSeconds: number): void;
 }
@@ -98,12 +110,21 @@ export function parseCamParam(value: string | null): [number, number, number, nu
   return parts as [number, number, number, number, number];
 }
 
-/** Where `?screen=` starts the game: the title screen, or `play` to skip it and start the run. */
-export type DevStartScreen = 'title' | 'play';
+/** Where `?screen=` starts the game: the title screen, `play` to skip it and start the run, or `results`. */
+export type DevStartScreen = 'title' | 'play' | 'results';
 
-/** `?screen=title` or `?screen=play`, or null when the value is missing or unknown. */
+/** `?screen=title`, `?screen=play` or `?screen=results`, or null when the value is missing or unknown. */
 export function parseScreenParam(value: string | null): DevStartScreen | null {
-  return value === 'title' || value === 'play' ? value : null;
+  return value === 'title' || value === 'play' || value === 'results' ? value : null;
+}
+
+/** Most wrong answers `?wrong=<n>` puts at the start of the scripted run. */
+export const MAX_SCRIPT_WRONG = 9;
+
+/** `?wrong=<n>` as a whole number from 0 to `MAX_SCRIPT_WRONG`, or 0 when the value is missing or malformed. */
+export function parseWrongParam(value: string | null): number {
+  if (value === null || !/^\d{1,2}$/.test(value)) return 0;
+  return Math.min(Number(value), MAX_SCRIPT_WRONG);
 }
 
 /** Largest seed the kit keeps: an unsigned 32 bit integer. */
@@ -237,11 +258,22 @@ export function installDevTools(context: DevToolsContext): DevTools {
   }
   const startZone = start === null ? null : start.index;
 
+  // ?screen=results: the scripted answer list ends the level, then the results open.
+  const scriptWrong = parseWrongParam(params.get('wrong'));
+  const showResults = (): void => {
+    const g = game();
+    if (g === null) return;
+    g.play();
+    playScriptedRun(g.host, scriptWrong);
+    g.finishLevel();
+  };
+
   return {
     freeCamera,
     seed,
     startScreen,
     startZone,
+    showResults,
     endFrame(deltaSeconds: number): void {
       if (scrubHeld) timeOfDay.scrub((shiftHeld ? -1 : 1) * TIME_OF_DAY_SCRUB_RATE * deltaSeconds);
       debug.endFrame(deltaSeconds);
