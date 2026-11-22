@@ -6,6 +6,7 @@ import {
   MAX_SCRIPT_WRONG,
   parseScreenParam,
   parseStressParam,
+  parseTypeParam,
   stressStep,
   parseWrongParam,
   parseZoneParam,
@@ -118,5 +119,15 @@ describe('resolveStartZone', () => {
 
   it('gives null, never a crash, when no level zone has a world', () => {
     expect(resolveStartZone(3, LEVEL_ZONES, () => false)).toBeNull();
+  });
+});
+
+describe('parseTypeParam', () => {
+  it('accepts the four kit question types', () => {
+    for (const type of ['multipleChoice', 'numeric', 'order', 'match'] as const) expect(parseTypeParam(type)).toBe(type);
+  });
+
+  it('ignores a missing or unknown value', () => {
+    for (const bad of [null, '', 'Numeric', 'multiple', 'wisps', ' order']) expect(parseTypeParam(bad), String(bad)).toBeNull();
   });
 });

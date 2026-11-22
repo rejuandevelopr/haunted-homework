@@ -6,6 +6,7 @@ import {
   HIGH_CONTRAST_SIGN_STYLE,
   SIGN_ATLAS_HEIGHT_PX,
   SIGN_ATLAS_WIDTH_PX,
+  SIGN_ATLAS_SLOTS,
   SIGN_SLOTS,
   markerCircleRadius,
   markerPolygon,
@@ -53,6 +54,17 @@ describe('signSlotRect', () => {
         expect(apart).toBe(true);
       }
     }
+  });
+
+  it('lets an atlas with a wider slot limit use all 16 slots of the canvas and rejects the rest', () => {
+    expect(SIGN_ATLAS_SLOTS).toBe(16);
+    expect(signSlotRect(8, SIGN_ATLAS_SLOTS)).toEqual({ x: 0, y: 512, width: 512, height: 256 });
+    expect(signSlotRect(15, SIGN_ATLAS_SLOTS)).toEqual({ x: 1536, y: 768, width: 512, height: 256 });
+    expect(() => signSlotRect(8)).toThrow(RangeError);
+    expect(() => signSlotRect(16, SIGN_ATLAS_SLOTS)).toThrow(RangeError);
+    // A limit above the canvas capacity is capped.
+    expect(() => signSlotRect(16, 99)).toThrow(RangeError);
+    expect(signSlotUv(9, 100, 50, uv(), SIGN_ATLAS_SLOTS).offsetU).toBeCloseTo((512 + 0.5) / SIGN_ATLAS_WIDTH_PX, 9);
   });
 
   it('rejects slots outside 0 to 7', () => {

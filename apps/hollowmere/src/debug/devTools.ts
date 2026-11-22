@@ -1,3 +1,4 @@
+import type { QuestionType } from '@hlk/kit';
 import type { PerspectiveCamera } from 'three';
 import type { PlayerController } from '../entities/PlayerController';
 import { MAX_ANSWER_WISPS, type WispsShowOptions } from '../entities/Wisps';
@@ -114,6 +115,11 @@ export interface DevTools {
    */
   readonly startZone: number | null;
   /**
+   * `?type=<type>`: the question type every pick of the run prefers (`multipleChoice`, `numeric`, `order` or
+   * `match`), replacing the zone types, or null. Use it with `?screen=play&seed=<n>` to reach a mechanic.
+   */
+  readonly forceType: QuestionType | null;
+  /**
    * `?screen=results`: starts a run, plays the scripted answer list (`?wrong=<n>` wrong answers first, then
    * right ones) to the end of the level and opens the results. Call after `Game.start`.
    */
@@ -158,6 +164,18 @@ export function parseSeedParam(value: string | null): number | null {
   if (value === null || !/^\d{1,10}$/.test(value)) return null;
   const seed = Number(value);
   return seed <= MAX_SEED ? seed : null;
+}
+
+/** The question types `?type=` accepts (the kit `type` values). */
+const QUESTION_TYPES: readonly QuestionType[] = ['multipleChoice', 'numeric', 'order', 'match'];
+
+/**
+ * `?type=multipleChoice|numeric|order|match` as a kit question type, or null when the value is missing
+ * or unknown. With it, every pick of the run prefers that type, so a screenshot or a script can reach each
+ * mechanic (the kit still serves another type when none of that type are left in the pack).
+ */
+export function parseTypeParam(value: string | null): QuestionType | null {
+  return QUESTION_TYPES.find((type) => type === value) ?? null;
 }
 
 /** `?stress=1` turns the stress mode on. Anything else leaves it off. */
@@ -332,6 +350,13 @@ export function installDevTools(context: DevToolsContext): DevTools {
   }
   const startZone = start === null ? null : start.index;
 
+  // ?type=<type> makes every pick of the run prefer one question type (screenshots of each mechanic).
+  const typeValue = params.get('type');
+  const forceType = parseTypeParam(typeValue);
+  if (typeValue !== null && forceType === null) {
+    console.warn('[dev] ?type=' + typeValue + ' is not one of multipleChoice, numeric, order or match, so it is ignored.');
+  }
+
   // ?screen=results: the scripted answer list ends the level, then the results open.
   const scriptWrong = parseWrongParam(params.get('wrong'));
   const showResults = (): void => {
@@ -347,6 +372,7 @@ export function installDevTools(context: DevToolsContext): DevTools {
     seed,
     startScreen,
     startZone,
+    forceType,
     showResults,
     endFrame(deltaSeconds: number): void {
       if (stress) applyStress();

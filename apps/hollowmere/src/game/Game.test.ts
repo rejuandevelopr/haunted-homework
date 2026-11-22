@@ -1,4 +1,4 @@
-import { MAX_WAX, NARRATOR_LINES, validatePack, type QuestionPack } from '@hlk/kit';
+import { MAX_WAX, NARRATOR_LINES, validatePack, type AnswerResponse, type QuestionPack } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
 import showcaseJson from '../content/showcase-fractions.json';
 import { DIM_SECONDS, RELIGHT_WAX } from '../rules/candle';
@@ -103,6 +103,23 @@ interface WeaponRecord {
   hit: number;
   nth: Record<number, number>;
   aimed: number;
+}
+
+/** A presenter fake: the four wisp era members from `base`, and puzzle members that do nothing unless `extra` says so. */
+function fakePresenter(
+  base: Pick<GamePresenter, 'begin' | 'present' | 'clear' | 'onHit'>,
+  extra: Partial<GamePresenter> = {},
+): GamePresenter {
+  return {
+    onKey: () => null,
+    resetPuzzle: () => undefined,
+    typing: false,
+    update: () => undefined,
+    writeTargets: () => undefined,
+    answerPoint: () => false,
+    ...base,
+    ...extra,
+  };
 }
 
 interface Harness {
@@ -311,7 +328,7 @@ describe('Game frame', () => {
 
   it('presents the first question of every run with the zone anchor, and clears it on the way to the title', () => {
     const seen = { begins: [] as number[], presented: [] as unknown[], anchors: [] as unknown[], clears: 0 };
-    const presenter: GamePresenter = {
+    const presenter = fakePresenter({
       begin: (seed) => seen.begins.push(seed),
       present: (current, anchor) => {
         seen.presented.push(current);
@@ -321,7 +338,7 @@ describe('Game frame', () => {
         seen.clears += 1;
       },
       onHit: () => null,
-    };
+    });
     const { game, hud, seeds } = makePlaying({ presenter });
     expect(seen.begins).toEqual(seeds);
     expect(seen.presented).toEqual([game.host.state.current]);
@@ -770,14 +787,14 @@ function makeAnswering(overrides: Partial<GameContext> = {}) {
         return true;
       },
     },
-    presenter: {
+    presenter: fakePresenter({
       begin: () => undefined,
       present: () => {
         seen.presented += 1;
       },
       clear: () => undefined,
       onHit: (kind, ref) => (kind === TargetKind.Wisp ? ref : null),
-    },
+    }),
     vfx: {
       burstCorrect: (x, y, z) => seen.bursts.push([x, y, z]),
       puffWrong: (x, y, z) => seen.puffs.push([x, y, z]),
@@ -1114,14 +1131,14 @@ function makeZoneGame(zones: GameZones | undefined, view: GameTransitionView | u
   const harness = makeAnswering({
     zones,
     transitionView: view,
-    presenter: {
+    presenter: fakePresenter({
       begin: () => undefined,
       present: (current, anchor) => {
         presented.push({ type: current?.question.type ?? 'none', wispArea: anchor.wispArea, speed: anchor.wispMaxSpeed });
       },
       clear: () => undefined,
       onHit: (kind, ref) => (kind === TargetKind.Wisp ? ref : null),
-    },
+    }),
   });
   return { ...harness, presented };
 }
@@ -1627,5 +1644,139 @@ describe('Game skeletons', () => {
     const h = makeAnswering({ dev: IN_MARKET, skeletons, settings: { ...DEFAULT_SETTINGS, relaxed: true } });
     runFor(h.game, 30);
     expect(seen.spawns).toBe(0);
+  });
+});
+
+/**
+ * A game whose every pick is of `type` (the dev `?type=`), with a presenter fake that answers the next
+ * hit with `respond(question)`, so a puzzle answer takes the same path as a shot on a wisp.
+ */
+function makePuzzle(type: 'numeric' | 'order' | 'match', respond: (game: Game) => AnswerResponse) {
+  const seen = {
+    resets: 0,
+    keys: [] as string[],
+    bursts: [] as number[][],
+    puffs: [] as number[][],
+    card: null as CardContent | null,
+    cards: 0,
+    presented: 0,
+  };
+  let typing = false;
+  let gameRef: Game | null = null;
+  const presenter = fakePresenter(
+    {
+      begin: () => undefined,
+      present: () => {
+        seen.presented += 1;
+        typing = type === 'numeric';
+      },
+      clear: () => undefined,
+      onHit: () => respond(gameRef!),
+    },
+    {
+      answerPoint: (out) => {
+        out.x = 7;
+        out.y = 8;
+        out.z = 9;
+        return true;
+      },
+      resetPuzzle: () => {
+        seen.resets += 1;
+      },
+      // One shootable target, the way a candle writes its sphere.
+      writeTargets: (targets) => {
+        targets.kind[0] = TargetKind.Candle;
+        targets.ref[0] = 0;
+        targets.count = 1;
+      },
+      onKey: (k) => {
+        seen.keys.push(k);
+        return k === 'Enter' ? respond(gameRef!) : null;
+      },
+    },
+  );
+  // `typing` follows the question on screen, so it is a getter on the finished fake.
+  Object.defineProperty(presenter, 'typing', { get: () => typing });
+  const harness = makePlaying({
+    presenter,
+    dev: { freeCamera: false, endFrame: () => undefined, forceType: type },
+    vfx: {
+      burstCorrect: (x, y, z) => seen.bursts.push([x, y, z]),
+      puffWrong: (x, y, z) => seen.puffs.push([x, y, z]),
+      update: () => undefined,
+      clear: () => undefined,
+    },
+    card: {
+      show: (content) => {
+        seen.cards += 1;
+        seen.card = content;
+      },
+      setReady: () => undefined,
+      hide: () => undefined,
+    },
+  });
+  gameRef = harness.game;
+  // One frame lets the presenter write its target, and a shot hits it.
+  harness.game.frame(0.016);
+  harness.weapon.hit = 0;
+  return { ...harness, seen };
+}
+
+describe('Game puzzle answers', () => {
+  it('a wrong order answer resets the puzzle, puffs at its middle and shows the card with the order (requirements 8.10, 9.8)', () => {
+    const wrong = (game: Game): AnswerResponse => {
+      const q = game.host.state.current?.question;
+      if (q?.type !== 'order') throw new Error('expected an order question');
+      return [...q.correctOrder].reverse();
+    };
+    const { game, seen } = makePuzzle('order', wrong);
+    expect(game.host.state.current?.question.type).toBe('order');
+    click(game);
+    expect(game.screen).toBe('explanation');
+    expect(seen.resets).toBe(1);
+    expect(seen.puffs).toEqual([[7, 8, 9]]);
+    expect(seen.cards).toBe(1);
+    expect(seen.card?.rightAnswer.startsWith('Right answer: ')).toBe(true);
+    expect(seen.card?.rightAnswer).toContain(', then ');
+    expect(game.progress.correctInZone).toBe(0);
+  });
+
+  it('a correct answer of a type outside the zone filter counts toward the quota like any other (9.10, 9.11, 14.4)', () => {
+    const right = (game: Game): AnswerResponse => {
+      const q = game.host.state.current?.question;
+      if (q?.type !== 'numeric') throw new Error('expected a numeric question');
+      return String(q.answer);
+    };
+    // Zone 1 prefers multiple choice only; a numeric question is a fallback there.
+    expect(ZONES[0].types).not.toContain('numeric');
+    const { game, seen } = makePuzzle('numeric', right);
+    expect(game.host.state.current?.question.type).toBe('numeric');
+    key(game, 'Enter', 'Enter');
+    expect(seen.keys).toEqual(['Enter']);
+    expect(seen.bursts).toEqual([[7, 8, 9]]);
+    expect(game.progress.correctInZone).toBe(1);
+    expect(game.progress.quotaAnswers).toBe(1);
+    expect(game.host.state.streak).toBe(1);
+    expect(seen.resets).toBe(0);
+  });
+
+  it('typing on a numeric question goes to the keypad and fires nothing, digits included (9.9)', () => {
+    const { game, seen } = makePuzzle('numeric', () => '0');
+    const shots = game.shots;
+    key(game, 'Digit3', '3');
+    key(game, 'Slash', '/');
+    key(game, 'Space', ' ');
+    key(game, 'Backspace', 'Backspace');
+    expect(seen.keys).toEqual(['3', '/', ' ', 'Backspace']);
+    expect(game.shots).toBe(shots);
+  });
+
+  it('digit keys fire at the Nth target while no keypad is typing (9.9)', () => {
+    const { game, seen, weapon } = makePuzzle('order', () => [0]);
+    weapon.nth[2] = 0;
+    const shots = game.shots;
+    key(game, 'Digit2', '2');
+    expect(seen.keys).toEqual([]);
+    expect(game.shots).toBe(shots + 1);
   });
 });

@@ -10,6 +10,7 @@ import {
   type CurrentQuestion,
   type LearningReport,
   type QuestionPack,
+  type QuestionType,
 } from '@hlk/kit';
 import type { DevTools } from '../debug/devTools';
 import type { PlayerController } from '../entities/PlayerController';
@@ -41,7 +42,7 @@ import { InputRouter, type InputRouterHost } from './InputRouter';
 import { Narrator } from './Narrator';
 import type { PresentAnchor } from './QuestionPresenter';
 import { SessionHost } from './SessionHost';
-import { presentAnchorFor } from './zoneAnchors';
+import { altarInLayoutFor, presentAnchorFor, stationAnchorsFor } from './zoneAnchors';
 
 /** A frame longer than this (a background tab, a breakpoint) counts as this long. */
 export const MAX_FRAME_SECONDS = 0.1;
@@ -185,6 +186,18 @@ export interface GamePresenter {
   clear(): void;
   /** The kit response a hit on target `kind` with reference `ref` gives, or null when the hit completes no answer. */
   onHit(kind: number, ref: number): AnswerResponse | null;
+  /** The kit response a rune keypad key gives (the typed text on Enter, unchanged), or null while the answer is incomplete. */
+  onKey(key: string): AnswerResponse | null;
+  /** Puts the puzzle objects back to their start after a wrong answer (requirement 9.8). */
+  resetPuzzle(): void;
+  /** True while typed keys reach the rune altar (the altar is shown and no complete answer is waiting). */
+  readonly typing: boolean;
+  /** Steps the puzzle views (the lit rune, the flames, the chains) on simulation time. */
+  update(simDt: number): void;
+  /** Appends the hit spheres of the candle row or the spirit chains on screen to the target set. */
+  writeTargets(targets: TargetSet): void;
+  /** Writes the middle of the puzzle on screen to `out`, for the burst or puff. False for the wisps. */
+  answerPoint(out: WispPoint): boolean;
 }
 
 /**
@@ -249,7 +262,7 @@ export interface GameContext {
    * The dev tools, or null in production builds. `startZone` (`?zone=`) is the level index the first run
    * starts in; later runs start in the first zone that has a world.
    */
-  readonly dev: (Pick<DevTools, 'freeCamera' | 'endFrame'> & Partial<Pick<DevTools, 'startZone'>>) | null;
+  readonly dev: (Pick<DevTools, 'freeCamera' | 'endFrame'> & Partial<Pick<DevTools, 'startZone' | 'forceType'>>) | null;
 }
 
 /** Screens with no run on screen: the title (and settings opened from it), loading, errors and results hide the blaster. */
@@ -352,6 +365,12 @@ export class Game {
   private pointerLocked = false;
   /** The dev `?zone=` level index for the first run, or null once it was used (or without it). */
   private devStartZone: number | null = null;
+  /**
+   * The dev `?type=` as the preferred types of every pick, or null. It replaces the zone types so a
+   * screenshot or a script can reach each mechanic; the kit still falls back to any type when none of that
+   * type are left. Null in production builds (the dev tools are not loaded).
+   */
+  private readonly forcedTypes: readonly QuestionType[] | null;
 
   constructor(context: GameContext) {
     this.pack = context.pack;
@@ -365,6 +384,8 @@ export class Game {
     this.settings = context.settings;
     this.dev = context.dev;
     this.devStartZone = context.dev?.startZone ?? null;
+    const forced = context.dev?.forceType ?? null;
+    this.forcedTypes = forced === null ? null : [forced];
     this.weapon = context.weapon;
     this.aim = context.aim;
     this.wisps = context.wisps ?? null;
@@ -378,7 +399,12 @@ export class Game {
     const routerHost: InputRouterHost = {
       screen: () => this.screenState.name,
       pointerLocked: () => this.pointerLocked,
-      numericQuestion: () => this.host.started && this.host.state.current?.question.type === 'numeric',
+      // With a presenter, typing reaches the keypad exactly while the altar is on screen and open to input. During
+      // the burst of a correct answer the session has already moved on, but the old mechanic is still shown.
+      numericQuestion: () =>
+        this.presenter !== null
+          ? this.presenter.typing
+          : this.host.started && this.host.state.current?.question.type === 'numeric',
       onFire: () => this.onFire(),
       onDigit: (n) => this.onDigit(n),
       onKeypad: (key) => this.onKeypad(key),
@@ -532,7 +558,7 @@ export class Game {
     this.platform.placeAtStart(chosen === null ? undefined : ZONES[chosen]?.startTimeOfDay);
     this.activateZone(startIndex);
     const startZone = LEVEL_ZONES[startIndex] ?? ZONES[0];
-    this.host.start(this.pack, seed, startZone.types);
+    this.host.start(this.pack, seed, this.forcedTypes ?? startZone.types);
     this.runProgress = startRunAt(startIndex);
     this.startEnemies();
     // Every zone starts with a full candle (requirement 11.1); the zone change calls this too.
@@ -569,7 +595,13 @@ export class Game {
     if (rule === undefined || area === undefined) return presentAnchorFor(zoneIndex);
     const cached = this.worldAnchors[zoneIndex];
     if (cached !== undefined && cached.wispArea === area) return cached;
-    const anchor: PresentAnchor = { wispArea: area, wispMaxSpeed: rule.wispMaxSpeed };
+    // The other three mechanics stand at the zone's station anchors, so any question type can appear here.
+    const anchor: PresentAnchor = {
+      wispArea: area,
+      wispMaxSpeed: rule.wispMaxSpeed,
+      stations: stationAnchorsFor(rule.id),
+      altarInLayout: altarInLayoutFor(rule.id),
+    };
     this.worldAnchors[zoneIndex] = anchor;
     return anchor;
   }
@@ -742,12 +774,17 @@ export class Game {
       this.titleClock += realDt;
       if (!this.dev?.freeCamera) this.titleCamera.update(this.titleClock);
     }
-    // 5. targets: the set is cleared, then the wisps drift and write their spheres into it. Puzzle
-    // objects and the boss follow (tasks 21, 25); the skeletons write theirs after they moved, below.
+    // 5. targets: the set is cleared, then the wisps drift and write their spheres into it. The puzzle
+    // objects (candles, spirits) step and write theirs next, and the boss follows (task 25); the skeletons
+    // write theirs after they moved, below. The digit keys project every entry of the set (`CameraAim`).
     this.targets.count = 0;
     if (this.wisps) {
       this.wisps.update(simDt);
       this.wisps.writeTargets(this.targets);
+    }
+    if (this.presenter !== null) {
+      this.presenter.update(simDt);
+      this.presenter.writeTargets(this.targets);
     }
     // 6. enemies: the enemy director spawns, the skeleton brains step and the actors move, then their
     // spheres join the target set and a touch takes wax from the candle.
@@ -884,19 +921,21 @@ export class Game {
     const current = this.host.state.current;
     if (current === null) return;
     const question = current.question;
-    const types = typesForNextPick(this.runProgress, checkAnswer(question, response).correct);
+    const types = this.forcedTypes ?? typesForNextPick(this.runProgress, checkAnswer(question, response).correct);
     const entry = this.host.answer(response, types);
     // Only an answer in quota counts for the zone (requirement 7.3). A met quota in Zones 1 to 3 starts the
     // zone change after the burst; level completion follows in task 16.
     const applied = applyAnswer(this.runProgress, entry.correct);
     this.runProgress = applied.progress;
-    // Wisps are answered by option index; the other mechanics bring their own views.
+    // Wisps are answered by option index. A puzzle answer (a string, an index list, a mapping) is no option
+    // and finds no wisp; the burst or the puff then happens at the middle of the puzzle on screen.
     const option = typeof response === 'number' ? response : -1;
     const at = this.shotAt;
 
     if (entry.correct) {
       // The shot wisp bursts into light and candy, the others fade, and the next question follows (requirements 7.2, 7.6).
-      if (this.wisps?.resolveCorrect(option, at)) this.vfx?.burstCorrect(at.x, at.y, at.z);
+      // A solved puzzle bursts at its middle and stays on screen, locked, until the next question shows.
+      if (this.wisps?.resolveCorrect(option, at) || this.presenter?.answerPoint(at)) this.vfx?.burstCorrect(at.x, at.y, at.z);
       // Every skeleton within 10 m collapses into a bone pile, and the answer that meets a zone quota
       // collapses all of them, so the zone is empty when the burst ends (requirements 7.5, 10.8, 10.12).
       if (this.skeletons !== null) {
@@ -908,8 +947,11 @@ export class Game {
       this.levelCompleteQueued = applied.outcome === 'levelComplete';
       return;
     }
-    // The shot wisp turns red and splits, and the card shows at once (requirements 8.1, 8.2, 8.10).
-    if (this.wisps?.resolveWrong(option, at)) this.vfx?.puffWrong(at.x, at.y, at.z);
+    // The shot wisp turns red and splits, and the card shows at once (requirements 8.1, 8.2, 8.10). A wrong
+    // order, match or numeric answer puts the puzzle objects back to their start (requirement 9.8) and shows
+    // the same card: `buildCardContent` handles every question type.
+    if (this.wisps?.resolveWrong(option, at) || this.presenter?.answerPoint(at)) this.vfx?.puffWrong(at.x, at.y, at.z);
+    this.presenter?.resetPuzzle();
     cardLockRules.show(this.cardLock);
     this.card?.show(buildCardContent(question, entry.feedback));
     this.dispatch({ type: 'wrongAnswer' });
@@ -956,8 +998,15 @@ export class Game {
     this.card?.hide();
   }
 
-  private onKeypad(_key: string): void {
-    // The rune altar keypad: task 22.
+  /**
+   * A rune keypad key in play with the altar on screen (requirements 9.1, 9.2): the presenter types it and
+   * returns the text, unchanged, when Enter submits it. The answer then takes the same path as a shot on a
+   * wisp, so the kit alone decides whether it is right.
+   */
+  private onKeypad(key: string): void {
+    if (this.screenState.name !== 'playing' || this.presenter === null) return;
+    const response = this.presenter.onKey(key);
+    if (response !== null) this.answer(response);
   }
 
   /** Any key or click on the card. The lock decides whether the card closes (requirements 8.5, 8.9). */

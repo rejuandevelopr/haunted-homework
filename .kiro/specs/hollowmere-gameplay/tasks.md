@@ -493,18 +493,46 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - **Validates: Requirements 9.1, 9.2**
   - [x] 20.7 End of task: app tests, app typecheck, commit "20: puzzle rules"
 
-- [ ] 21. [MUST] Puzzle mechanics in any zone (Req 9.1 to 9.11) Visual, Budget
-  - [ ] 21.1 `src/entities/RuneAltar.ts`: keypad face with 14 rune keys on one canvas texture and a slate display; a portable altar at the station anchor outside the Crypt
+- [~] 21. [MUST] Puzzle mechanics in any zone (Req 9.1 to 9.11) Visual, Budget
+  - [x] 21.1 `src/entities/RuneAltar.ts`: keypad face with 14 rune keys on one canvas texture and a slate display; a portable altar at the station anchor outside the Crypt
     - _Requirements: 9.1, 9.2_
-  - [ ] 21.2 `src/entities/OrderCandles.ts`: up to 8 candles (instanced wax and flames), number and item tags from a sign atlas; candles are answer targets
+  - [x] 21.2 `src/entities/OrderCandles.ts`: up to 8 candles (instanced wax and flames), number and item tags from a sign atlas; candles are answer targets
     - _Requirements: 9.3, 9.4, 9.9_
-  - [ ] 21.3 `src/entities/MatchSpirits.ts`: left and right spirits on the wisp body mesh with labels, pulsing selection, chains as one instanced mesh of 64 links
+  - [x] 21.3 `src/entities/MatchSpirits.ts`: left and right spirits on the wisp body mesh with labels, pulsing selection, chains as one instanced mesh of 64 links
     - _Requirements: 9.5, 9.6, 9.7, 9.9_
-  - [ ] 21.4 `QuestionPresenter`: `MECHANIC_FOR` for all four types, anchors per zone, `onHit`, `onKey`, `resetPuzzle` after a wrong answer, the explanation card for every type; a fallback question uses the mechanic of its own type in the current zone and counts toward the quota
+  - [x] 21.4 `QuestionPresenter`: `MECHANIC_FOR` for all four types, anchors per zone, `onHit`, `onKey`, `resetPuzzle` after a wrong answer, the explanation card for every type; a fallback question uses the mechanic of its own type in the current zone and counts toward the quota
     - _Requirements: 9.8, 9.10, 9.11, 8.10, 14.4_
-  - [ ] 21.5 Budget: draw calls in Market Street with each mechanic on screen
-  - [ ] 21.6 Visual: screenshots of the candle row, the spirit chains and the rune altar in Market Street (Playwright MCP with `seed=` chosen so each type appears), compared with the mechanics in `zone3-crypt.jpg`
-  - [ ] 21.7 End of task: app tests, app typecheck, commit "21: puzzle mechanics"
+  - [x] 21.5 Budget: draw calls in Market Street with each mechanic on screen
+    - Task notes (`?screen=play&zone=2&seed=1&perf=1&type=<type>`, spawn pose, `window.__perf.drawCallsMax` over 4 to 5 s after 2.5 to 3 s to settle, Playwright Chrome at 1920x1080 with software GL, so fps is meaningless here (about 10); no code was changed; the question parchments stay shown in every row):
+      - Baseline with no wisps and no puzzle object (`multipleChoice`, then `window.__wisps.show(0)`): 131 draw calls.
+      - Without stress, each mechanic on its own (the largest the showcase pack has; the kit and entities allow up to 8 candles and 8 pairs):
+
+        | Mechanic | Content | Draw calls | Over baseline | Parts |
+        |---|---|---|---|---|
+        | `multipleChoice` wisps | 4 wisps | 135 | +4 | wisp bodies and signs, instanced, main and normal pass |
+        | `numeric` rune altar | portable altar | 138 | +7 | altar body 3 (main, normal, shadow), keypad plane 2, slate plane 2 |
+        | `order` candle row | 4 candles (fr-11, fr-12) | 140 | +9 | shelf 3, wax 2, flames 2, tags 2 |
+        | `match` spirits | 4 pairs (fr-13, fr-14), no chain | 135 | +4 | bodies 2, labels 2 |
+        | `match` spirits | 4 pairs, one pair chained | 137 | +6 | the chains mesh adds 2 once a link is shown; confirmed by `.shots/21-5-match-chain.png` |
+
+      - With `stress=1` (3 skeletons walking and 5 wisps, which the stress mode shows for every type, so the puzzle objects come on top of the wisps and this is a dev only upper bound): `multipleChoice` 153, `numeric` 160, `match` 157, `order` 162 draw calls. `multipleChoice` equals the 153 of task 19.6.
+      - The cost of a mechanic does not depend on its item count: the candles, the spirits and the chains are instanced meshes with a `count`, so 8 candles or 8 pairs draw the same number of meshes as 4. The worst row is 162, far under the 280 fail line and the 300 budget. Console over the whole session: 0 errors, 0 warnings.
+  - [x] 21.6 Visual: screenshots of the candle row, the spirit chains and the rune altar in Market Street (Playwright MCP with `seed=` chosen so each type appears), compared with the mechanics in `zone3-crypt.jpg`
+    - Task notes (`?screen=play&zone=2&seed=1&type=order|match|numeric`, Playwright Chrome at 1920x1080 with software GL, dev server on port 5199, stopped afterwards; closer poses with `window.__player.teleport(...)`, digit keys with 2.5 s between shots because the blaster cooldown runs on slow simulation time at about 10 fps; the lit key was captured with `keyboard.down` and an immediate `page.screenshot`):
+      - Screenshots in `.shots/`: `21-6-candles.png` (spawn pose, 8 m), `21-6-candles-near.png` (4 m, unlit), `21-6-candles-lit.png` (3 candles lit), `21-6-spirits.png` (spawn pose), `21-6-spirits-chain.png` (one chained pair; the pulsing selected spirit, yellow to orange, was seen in an earlier capture of the same run that was overwritten, so no file shows it now), `21-6-altar.png` (spawn pose), `21-6-altar-near.png`, `21-6-altar-typed.png` and `21-6-altar-lit.png` (typed "150" on the slate, key 0 lit). The files `21-6-altar-near.png`, `21-6-altar-typed.png` and `21-6-candles-near.png` show the state before the fixes below.
+      - Checked against `zone3-crypt.jpg` and the art rules: toon look with ink outlines on the shelf, the altar and the spirits; palette tokens only (no purple); warm light only from candle flames and the lit key; tags, spirit labels and rune digits legible at 1080p from 4 m; labels of neighbours never touch; the candle row (4 candles, 4.8 m shelf) fits between the facades; the altar and the shelf stand on the cobbles; the colorblind markers stay on the wisps only (the numbered badges on tags and labels are numbers, not color codes).
+      - Fixed:
+        1. Rune altar: the stone column of the portable body stood 0.4 m in front of the panel and hid the bottom keypad row, so the 0 and ENTER keys were not visible (12 of 14 keys). The column now stands behind the keypad face (`RuneAltar.ts`). New test: no vertex of the portable body lies in front of the keypad face; it failed before the fix (body vertex 24, the column) and passes now. `21-6-altar-lit.png` shows all 14 keys, with key 0 lit pumpkin.
+        2. Spirit chains: the links were mist colored, 0.14 m wide, and read as a thin gray sliver in the night. They are now glowing slime links (palette token, emissive 0.6) 0.2 m wide and 0.08 m deep, like the green chains of the concept (`MatchSpirits.ts`).
+        3. Candle row: the wax was a thin 0.09 m post that read as a fence post, and the flame bloomed to white. The wax radius is now 0.12 m and the flame is a pumpkin body with a candle glow of 1.6 (was candle color and 3), so it reads as a yellow flame (`OrderCandles.ts`).
+      - Remaining gaps (not changed, the art direction and the entity APIs stay):
+        - The concept shows five candles on a carved stone shelf with wax drips, flames burning from the start, and a glowing orange keypad on a carved altar. Ours are code made shapes: a plain stone-blue shelf, unlit candles without flames until shot (by design, 9.3), a keypad of stone-blue keys with bone runes and a pumpkin lit key. A model pass can come with the Crypt layout (task 22).
+        - The spirits are two rows (design 5.7) and pale mist colored until bound, not two green columns. They turn slime green when selected or bound.
+        - At the spawn pose, 8 m from the stations, the candle tags and the altar keys are small, and the blaster hides the third candle tag and the keypad bottom row. The player walks up to a station; from 4 m everything reads.
+        - The left spirit row (y 3 m) covers the last line of the world parchment from the spawn pose. The HUD parchment shows the full question, so no text is lost.
+        - The dev "Click to aim with the mouse" hint sits over the lower part of the stations in these captures; it is hidden when the pointer is locked.
+      - Console over the whole session: 0 errors, 0 warnings. App tests: 109 files, 918 tests pass. App typecheck passes.
+  - [-] 21.7 End of task: app tests, app typecheck, commit "21: puzzle mechanics"
 
 - [ ] 22. [MUST] The Crypt: layout and models (Req 15.7, 15.8, 12.2, 12.8, 12.9) Visual, Budget
   - [ ] 22.1 Add the Kenney Graveyard Kit crypt walls, pillars, altar and stone wall models to `kitRegistry.ts`, run the optimise and measure scripts, and add each model to `ASSETS.md`

@@ -5,7 +5,10 @@ import { Blaster } from './entities/Blaster';
 import { buildBlasterModel, createBlasterMaterials } from './entities/models/blasterModel';
 import { PlayerController } from './entities/PlayerController';
 import { PlayerInput } from './entities/PlayerInput';
+import { MatchSpirits } from './entities/MatchSpirits';
+import { OrderCandles } from './entities/OrderCandles';
 import { LOOK_SENSITIVITY } from './entities/playerMath';
+import { RuneAltar } from './entities/RuneAltar';
 import { SkeletonPool } from './entities/SkeletonPool';
 import { TitleFlyThrough } from './entities/TitleFlyThrough';
 import { loadSignFont } from './entities/SignAtlas';
@@ -124,6 +127,14 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   const wisps = new Wisps(camera);
   scene.add(wisps.object);
 
+  // The three puzzle mechanics of the other question types (requirement 9): the rune altar (numeric), the
+  // candle row (order) and the spirit chains (match). Each is hidden until the presenter shows it at the
+  // station anchor of the current zone, and only one shows at a time.
+  const runeAltar = new RuneAltar();
+  const orderCandles = new OrderCandles();
+  const matchSpirits = new MatchSpirits();
+  scene.add(runeAltar.object, orderCandles.object, matchSpirits.object);
+
   // The world parchment over the street: one plane with the prompt on a canvas texture, redrawn
   // only when a question is presented. Hidden until then.
   const worldScroll = new WorldScroll(camera);
@@ -175,12 +186,24 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   // canvas textures now, so presenting the first question does not stall on it.
   const warmMeshes = [wisps.bodies, wisps.signs, worldScroll.mesh];
   for (const mesh of warmMeshes) mesh.visible = true;
+  // The puzzle objects compile with their groups switched on for this one compile.
+  const warmGroups = [runeAltar.object, orderCandles.object, matchSpirits.object];
+  for (const group of warmGroups) group.visible = true;
   // The hidden skeletons, bone heap and daze stars compile now too, so the first spawn does not stall.
   skeletons.showForCompile(true);
   renderer.webgl.compile(scene, camera);
   renderer.webgl.initTexture(wisps.atlas.texture);
   renderer.webgl.initTexture(worldScroll.texture);
+  for (const texture of [
+    runeAltar.keypadTexture,
+    runeAltar.slateTexture,
+    orderCandles.atlas.texture,
+    matchSpirits.atlas.texture,
+  ]) {
+    renderer.webgl.initTexture(texture);
+  }
   for (const mesh of warmMeshes) mesh.visible = false;
+  for (const group of warmGroups) group.visible = false;
   // The sprite shader too: compile it with one sprite shown, then empty the pool again.
   vfx.puffWrong(0, 0, 0);
   renderer.webgl.compile(overlay, camera);
@@ -238,9 +261,12 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     return seed;
   };
 
-  // Shows each question: the prompt on the world parchment and in the HUD scroll, and its wisps.
+  // Shows each question: the prompt on the world parchment and in the HUD scroll, and the mechanic of its type.
   const presenter = new QuestionPresenter({
     wisps,
+    altar: runeAltar,
+    candles: orderCandles,
+    spirits: matchSpirits,
     scroll: worldScroll,
     hud,
     highContrast: () => game?.currentSettings.highContrast ?? settings.highContrast,

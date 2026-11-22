@@ -25,6 +25,11 @@ export const SIGN_ATLAS_COLUMNS = SIGN_ATLAS_WIDTH_PX / SIGN_SLOT_WIDTH_PX;
  * The rows below them stay free for later sign users.
  */
 export const SIGN_SLOTS = 8;
+/**
+ * Every slot the atlas canvas holds: four rows of four. A sign user that needs more than `SIGN_SLOTS` labels
+ * (the match spirits: up to 16) passes this as the slot limit of its own atlas.
+ */
+export const SIGN_ATLAS_SLOTS = SIGN_ATLAS_COLUMNS * (SIGN_ATLAS_HEIGHT_PX / SIGN_SLOT_HEIGHT_PX);
 
 /** Border width of the default sign and of the high contrast sign (requirement 6.4: at least twice). */
 export const SIGN_BORDER_PX = 6;
@@ -86,15 +91,18 @@ export function signStyle(highContrast: boolean): SignStyle {
   return highContrast ? HIGH_CONTRAST_SIGN_STYLE : DEFAULT_SIGN_STYLE;
 }
 
-function checkSlot(slot: number): void {
-  if (!Number.isInteger(slot) || slot < 0 || slot >= SIGN_SLOTS) {
-    throw new RangeError('Sign slot must be an integer from 0 to ' + String(SIGN_SLOTS - 1) + '.');
+function checkSlot(slot: number, limit: number): void {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= limit) {
+    throw new RangeError('Sign slot must be an integer from 0 to ' + String(limit - 1) + '.');
   }
 }
 
-/** The 512 x 256 rectangle of `slot` (0 to 7) in the atlas. Throws for any other slot. */
-export function signSlotRect(slot: number): PixelRect {
-  checkSlot(slot);
+/**
+ * The 512 x 256 rectangle of `slot` (0 to 7) in the atlas. Throws for any other slot. `limit` (default
+ * `SIGN_SLOTS`, at most `SIGN_ATLAS_SLOTS`) is the number of slots the caller's atlas uses.
+ */
+export function signSlotRect(slot: number, limit: number = SIGN_SLOTS): PixelRect {
+  checkSlot(slot, Math.min(limit, SIGN_ATLAS_SLOTS));
   const column = slot % SIGN_ATLAS_COLUMNS;
   const row = Math.floor(slot / SIGN_ATLAS_COLUMNS);
   return {
@@ -111,8 +119,8 @@ export function signSlotRect(slot: number): PixelRect {
  * canvas row 0 is v = 1. The rectangle is inset by half a texel on every side, so linear filtering
  * never reads a neighbouring slot.
  */
-export function signSlotUv(slot: number, widthPx: number, heightPx: number, out: SignUv): SignUv {
-  const rect = signSlotRect(slot);
+export function signSlotUv(slot: number, widthPx: number, heightPx: number, out: SignUv, limit: number = SIGN_SLOTS): SignUv {
+  const rect = signSlotRect(slot, limit);
   const w = widthPx > 1 ? (widthPx < rect.width ? widthPx : rect.width) : 1;
   const h = heightPx > 1 ? (heightPx < rect.height ? heightPx : rect.height) : 1;
   out.offsetU = (rect.x + 0.5) / SIGN_ATLAS_WIDTH_PX;
