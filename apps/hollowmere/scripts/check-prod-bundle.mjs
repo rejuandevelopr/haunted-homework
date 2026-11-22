@@ -25,7 +25,7 @@ import { chromium } from 'playwright-core';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Strings that must not appear in any production .js or .css file. */
-const MARKERS = ['__player', '__game', 'debug-overlay', 'hlk-debug', '__perf', 'playwright'];
+const MARKERS = ['__player', '__game', '__skeletons', 'debug-overlay', 'hlk-debug', '__perf', 'playwright'];
 
 /** Flags shared with scripts/shot.mjs so headless Chrome gets software WebGL. */
 const CHROME_ARGS = [

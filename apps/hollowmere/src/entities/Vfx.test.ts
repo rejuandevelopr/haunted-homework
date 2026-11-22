@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InstancedBufferAttribute } from 'three';
-import { CORRECT_BURST_SPRITES, VFX_CAPACITY, Vfx, WRONG_PUFF_SPRITES } from './Vfx';
+import { CORRECT_BURST_SPRITES, SMOKE_PUFF_SPRITES, VFX_CAPACITY, Vfx, WRONG_PUFF_SPRITES } from './Vfx';
 
 function make(): { vfx: Vfx; posSize: InstancedBufferAttribute } {
   const vfx = new Vfx();
@@ -78,5 +78,13 @@ describe('Vfx pool', () => {
     vfx.clear();
     expect(vfx.activeCount).toBe(0);
     expect(vfx.object.geometry.instanceCount).toBe(0);
+  });
+
+  it('a skeleton smoke puff takes its sprites and they all fade out', () => {
+    const { vfx } = make();
+    vfx.puffSmoke(1, 0.4, 2);
+    expect(vfx.activeCount).toBe(SMOKE_PUFF_SPRITES);
+    for (let i = 0; i < 20; i++) vfx.update(0.1);
+    expect(vfx.activeCount).toBe(0);
   });
 });

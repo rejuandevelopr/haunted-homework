@@ -5,6 +5,8 @@ import {
   devWispOptions,
   MAX_SCRIPT_WRONG,
   parseScreenParam,
+  parseStressParam,
+  stressStep,
   parseWrongParam,
   parseZoneParam,
   resolveStartZone,
@@ -65,6 +67,28 @@ describe('parseZoneParam', () => {
   it('rejects anything else', () => {
     for (const bad of [null, '', '0', '5', '-1', '1.5', '01', '2 ', 'two', '1e0']) {
       expect(parseZoneParam(bad), String(bad)).toBeNull();
+    }
+  });
+});
+
+describe('stress mode', () => {
+  it('is on only for ?stress=1', () => {
+    expect(parseStressParam('1')).toBe(true);
+    for (const other of [null, '', '0', 'true', '2', ' 1']) expect(parseStressParam(other), String(other)).toBe(false);
+  });
+
+  it('fills a zone once when play starts in it, and again after the title, the results or a restart', () => {
+    expect(stressStep(-1, 'playing', 1)).toEqual({ fill: 1, stressedZone: 1 });
+    // The same zone is not filled again, also while paused or reading a card.
+    expect(stressStep(1, 'playing', 1)).toEqual({ fill: -1, stressedZone: 1 });
+    expect(stressStep(1, 'explanation', 1)).toEqual({ fill: -1, stressedZone: 1 });
+    expect(stressStep(1, 'paused', 1)).toEqual({ fill: -1, stressedZone: 1 });
+    // A new zone is.
+    expect(stressStep(0, 'playing', 1)).toEqual({ fill: 1, stressedZone: 1 });
+    // Nothing during menus, and the title, the results and the restart question start it over.
+    expect(stressStep(-1, 'zoneTransition', 1)).toEqual({ fill: -1, stressedZone: -1 });
+    for (const screen of ['title', 'results', 'confirmRestart', 'loading']) {
+      expect(stressStep(1, screen, 1)).toEqual({ fill: -1, stressedZone: -1 });
     }
   });
 });

@@ -4,6 +4,7 @@ import { MAX_ANSWER_WISPS, type WispsShowOptions } from '../entities/Wisps';
 import { presentAnchorFor } from '../game/zoneAnchors';
 import { TIME_OF_DAY_SCRUB_RATE, type TimeOfDay } from '../render/timeOfDay';
 import type { Renderer } from '../render/Renderer';
+import type { SkeletonBrain } from '../rules/skeletonBrain';
 import { LEVEL_ZONES, ZONES, type ZoneId } from '../rules/zones';
 import { Debug, type DebugHud } from '../ui/Debug';
 import { DEBUG_REFRESH_SECONDS } from '../ui/debugModel';
@@ -28,6 +29,8 @@ declare global {
     __wisps?: { readonly count: number; show(n: number): void };
     /** Dev only: game helpers for scripted tests and screenshots. */
     __game?: { setWax(n: number): void };
+    /** Dev only: the skeleton pool, for scripted tests and screenshots (move a brain, hit one, read modes). */
+    __skeletons?: DevSkeletons;
   }
 }
 
@@ -40,6 +43,24 @@ export interface DevGame {
   readonly host: ScriptHost;
   /** Ends the level and opens the results. */
   finishLevel(): void;
+  /** The screen the game shows now. */
+  readonly screen: string;
+  /** Where the run is: the zone index in `ZONES`. */
+  readonly progress: { readonly zoneIndex: number };
+}
+
+/** The skeleton pool as the dev tools use it (`entities/SkeletonPool.ts`). */
+export interface DevSkeletons {
+  /** The brains, in actor order: a script may move one or read its mode. */
+  readonly brains: readonly SkeletonBrain[];
+  /** Skeletons in the zone now. */
+  readonly activeCount: number;
+  /** Puts one skeleton at the next spawn point; `force` skips the distance and view tests. */
+  spawn(force?: boolean): boolean;
+  /** A blaster hit on the skeleton in pool slot `ref`. */
+  hit(ref: number): void;
+  /** Collapses every skeleton within `radius` of the player. */
+  collapseInRange(radius: number): number;
 }
 
 /** The Answer Wisps as the dev tools use them (`entities/Wisps.ts`). */
@@ -59,6 +80,8 @@ export interface DevToolsContext {
   readonly wisps: DevWisps;
   /** True when the zone has a world definition (`ZoneWorlds.has`). */
   readonly hasZoneWorld: (zone: ZoneId) => boolean;
+  /** The skeleton pool. */
+  readonly skeletons: DevSkeletons;
   /** The game, once it exists: the dev tools are installed before `Game` is built. */
   readonly game: () => DevGame | null;
 }
@@ -137,6 +160,29 @@ export function parseSeedParam(value: string | null): number | null {
   return seed <= MAX_SEED ? seed : null;
 }
 
+/** `?stress=1` turns the stress mode on. Anything else leaves it off. */
+export function parseStressParam(value: string | null): boolean {
+  return value === '1';
+}
+
+/** Screens where a stress top up must start over the next time play is on screen. */
+const STRESS_RESET_SCREENS: ReadonlySet<string> = new Set(['title', 'loading', 'results', 'confirmRestart']);
+
+/**
+ * What the stress mode does at one frame. `stressedZone` is the zone index it already filled (-1 for none),
+ * `screen` the game screen and `zoneIndex` the zone of the run. Returns the zone index to fill now (the
+ * caller then spawns the maximum wisps and skeletons), or -1 for nothing, and the stressed zone to keep.
+ */
+export function stressStep(
+  stressedZone: number,
+  screen: string,
+  zoneIndex: number,
+): { fill: number; stressedZone: number } {
+  if (STRESS_RESET_SCREENS.has(screen)) return { fill: -1, stressedZone: -1 };
+  if (screen !== 'playing' || zoneIndex === stressedZone) return { fill: -1, stressedZone };
+  return { fill: zoneIndex, stressedZone: zoneIndex };
+}
+
 /** `?zone=<n>` as a zone number from 1 to 4, or null when the value is missing or malformed. */
 export function parseZoneParam(value: string | null): number | null {
   return value !== null && /^[1-4]$/.test(value) ? Number(value) : null;
@@ -161,7 +207,7 @@ export function resolveStartZone(
 }
 
 export function installDevTools(context: DevToolsContext): DevTools {
-  const { renderer, hud, player, camera, timeOfDay, wisps, game } = context;
+  const { renderer, hud, player, camera, timeOfDay, wisps, skeletons, game } = context;
   const params = new URLSearchParams(window.location.search);
 
   // F3 shows fps and draw calls; P hides the HUD and downloads a PNG (P again shows the HUD).
@@ -192,6 +238,34 @@ export function installDevTools(context: DevToolsContext): DevTools {
       const anchor = presentAnchorFor(0);
       wisps.show({ options, seed: 1, area: anchor.wispArea, maxSpeed: anchor.wispMaxSpeed, highContrast: false });
     },
+  };
+
+  // window.__skeletons is the skeleton pool: scripts move a brain, hit one or read the modes.
+  window.__skeletons = skeletons;
+
+  // ?stress=1: when play starts in a zone, show the most answer wisps (5) at the zone's anchor and spawn the
+  // zone's skeleton cap at its spawn points, ignoring the view and distance tests, so the draw call and frame
+  // time budgets can be read at the busiest moment of the zone (requirement 19.1). Once per zone entry.
+  const stress = parseStressParam(params.get('stress'));
+  let stressedZone = -1;
+  const applyStress = (): void => {
+    const g = game();
+    if (g === null) return;
+    const step = stressStep(stressedZone, g.screen, g.progress.zoneIndex);
+    stressedZone = step.stressedZone;
+    if (step.fill < 0) return;
+    const anchor = presentAnchorFor(step.fill);
+    wisps.show({
+      options: devWispOptions(MAX_ANSWER_WISPS),
+      seed: 1,
+      area: anchor.wispArea,
+      maxSpeed: anchor.wispMaxSpeed,
+      highContrast: false,
+    });
+    const cap = ZONES[step.fill]?.skeletonCap ?? 0;
+    while (skeletons.activeCount < cap && skeletons.spawn(true)) {
+      // spawn() raises activeCount until the zone's cap or the pool is full.
+    }
   };
 
   // ?cam=x,y,z,yawDeg,pitchDeg places the camera (for look review screenshots).
@@ -275,6 +349,7 @@ export function installDevTools(context: DevToolsContext): DevTools {
     startZone,
     showResults,
     endFrame(deltaSeconds: number): void {
+      if (stress) applyStress();
       if (scrubHeld) timeOfDay.scrub((shiftHeld ? -1 : 1) * TIME_OF_DAY_SCRUB_RATE * deltaSeconds);
       debug.endFrame(deltaSeconds);
       if (perfStats && window.__perf) {

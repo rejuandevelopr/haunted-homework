@@ -425,7 +425,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
   - Confirm no console errors and `npm run check:prod --workspace apps/hollowmere` passes
   - Run app tests and app typecheck; ask the user if questions arise; commit "17: end to end checkpoint" if any fixes were made
 
-- [-] 18. [MUST] Skeleton rules: capsule body, brain and director (Req 10.1, 10.3 to 10.11, 10.14, 21.5)
+- [x] 18. [MUST] Skeleton rules: capsule body, brain and director (Req 10.1, 10.3 to 10.11, 10.14, 21.5)
   - [x] 18.1 Extract the capsule collision of `PlayerController` into `src/entities/CapsuleBody.ts` (same algorithm, radius as a parameter); `PlayerController` delegates to it and `PlayerController.test.ts` passes unchanged
     - _Requirements: 10.11_
   - [x] 18.2 Property test: capsules never end up inside colliders
@@ -448,20 +448,32 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - **Validates: Requirements 10.1, 10.14, 13.4, 23.5, 27.2**
   - [x] 18.9 End of task: app tests, app typecheck, commit "18: skeleton rules"
 
-- [ ] 19. [MUST] Skeletons in Market Street (Req 10.1 to 10.15) Visual, Budget
-  - [ ] 19.1 Move the toonify setup and `findIdleClip` (generalised to `findClip`) from `EnemyPreview` into `src/entities/characterModel.ts`, used by both; `EnemyPreview` tests still pass
+- [-] 19. [MUST] Skeletons in Market Street (Req 10.1 to 10.15) Visual, Budget
+  - [x] 19.1 Move the toonify setup and `findIdleClip` (generalised to `findClip`) from `EnemyPreview` into `src/entities/characterModel.ts`, used by both; `EnemyPreview` tests still pass
     - _Requirements: 10.2_
-  - [ ] 19.2 `src/entities/SkeletonPool.ts`: 3 actors created at load from `AssetLoader.instantiate('skeleton')`, skinned parts merged where they share a skeleton and material; walk, hit, collapse and reassemble clips verified by name and stored as constants
+  - [x] 19.2 `src/entities/SkeletonPool.ts`: 3 actors created at load from `AssetLoader.instantiate('skeleton')`, skinned parts merged where they share a skeleton and material; walk, hit, collapse and reassemble clips verified by name and stored as constants
     - _Requirements: 10.2, 10.13_
-  - [ ] 19.3 Bone heap pieces (one instanced mesh, capacity 24), daze stars (one instanced mesh, capacity 12), smoke puffs from `Vfx` on collapse and reassembly; comic look, no blood
+  - [x] 19.3 Bone heap pieces (one instanced mesh, capacity 24), daze stars (one instanced mesh, capacity 12), smoke puffs from `Vfx` on collapse and reassembly; comic look, no blood
     - _Requirements: 10.6, 10.9, 10.15_
-  - [ ] 19.4 Wire into `Game`: director spawns at points out of view and 12 m or more away, movement through `CapsuleBody`, shootable spheres into the `TargetSet`, knockback and daze on a hit, collapse within 10 m on a correct answer, 10 wax on contact with the 1.5 s cooldown, every skeleton cleared when the zone completes
+  - [x] 19.4 Wire into `Game`: director spawns at points out of view and 12 m or more away, movement through `CapsuleBody`, shootable spheres into the `TargetSet`, knockback and daze on a hit, collapse within 10 m on a correct answer, 10 wax on contact with the 1.5 s cooldown, every skeleton cleared when the zone completes
     - _Requirements: 10.1, 10.3, 10.4, 10.8, 10.11, 10.12_
-  - [ ] 19.5 `?stress=1` in `devTools.ts` spawns the zone's maximum wisps and skeletons
+  - [x] 19.5 `?stress=1` in `devTools.ts` spawns the zone's maximum wisps and skeletons
     - _Requirements: 20.7_
-  - [ ] 19.6 Budget: draw calls in Market Street with `stress=1` (3 skeletons and 5 wisps); if parts cannot be merged, record the higher number and confirm it stays under 280
-  - [ ] 19.7 Visual: screenshot in Market Street with skeletons walking, one dazed and one bone pile, compared with `gameplay.jpg` (silhouettes read against the night, cartoon tone)
-  - [ ] 19.8 End of task: app tests, app typecheck, commit "19: skeletons in market street"
+  - [x] 19.6 Budget: draw calls in Market Street with `stress=1` (3 skeletons and 5 wisps); if parts cannot be merged, record the higher number and confirm it stays under 280
+    - Task notes (`?screen=play&zone=2&stress=1&perf=1&seed=3`, headless Chrome with software GL, so fps is meaningless here; `drawCallsMax` over 4 s):
+      - With the parts merged: 153 draw calls (3 skeletons walking, 5 wisps). Market Street with 4 wisps and no skeleton: 135. The three skeletons add 18 (3 actors x 2 skinned meshes x main, normal and shadow pass); the bone heap and the daze stars cost nothing while no pile or star is shown.
+      - Merging needed more than `mergeGeometries`. The optimised GLB is quantized (gltfpack): positions and normals are interleaved normalized Int16, and each of the 8 body parts folds its own range into its inverse bind matrices (parts differ by one scale and shift, the same for every bone). So the parts do not share a skeleton as loaded, and a first version that required equal matrices left 9 skinned meshes per actor: 216 draw calls. `mergeSkinnedParts` now computes that transform per part (and refuses when it is not one transform for all bones), moves the vertices into the space of the first part and stores them as floats. Result: 2 skinned meshes per actor (body and the glowing eyes, which have another material and no uv).
+      - Both numbers are under the 280 limit. Zones 3 and 4 add puzzle objects and the boss, which task 27 measures with `perf.mjs`.
+      - Clip names were checked against the files: `Walking_A` (1.07 s) in `Rig_Medium_MovementBasic`; `Hit_A` (0.67 s), `Death_A` (0.8 s), `Spawn_Ground` (1.3 s) and `Idle_A` (1.07 s) in `Rig_Medium_General`. The pool plays the fall in 0.4 s and the rise in 1 s to match the brain timers.
+  - [x] 19.7 Visual: screenshot in Market Street with skeletons walking, one dazed and one bone pile, compared with `gameplay.jpg` (silhouettes read against the night, cartoon tone)
+    - Task notes (1920x1080, `.shots/19-after.png` before the fixes, `19-pass5.png` after; `19-pass3.png` shows a skeleton at the 0.7 m stand-off):
+      - Matches: the skeletons are bone colored with a red scarf and glowing yellow eyes, so they read clearly against the night street and the stone-blue cobbles; the ink outline and toon bands match the street; the daze stars are candle yellow with an ink rim; the bone pile lies on the cobbles in a comic heap with the collapsed skeleton, no blood. The look test skeleton no longer stands in the street.
+      - Fixed: the daze stars (13 cm) were small and hid behind the wisp heads, now 20 cm on a 36 cm ring, 2.05 m up. The heap bones were thin (3.5 cm shaft), now 5 cm with larger knobs and 55 cm long.
+      - Left as is: a skeleton at the 0.7 m stand-off fills the middle of the screen with its skull (`19-pass3.png`). It is cartoon looking and the player can knock it back, and the 0.7 m limit keeps the camera outside the model; the stand-off is `SKELETON_STAND_OFF` in `SkeletonPool.ts` if playtesting finds it too much. The concept has no skeletons, so their size next to the small ghosts follows the KayKit model (0.85 scale, about player height).
+      - The screenshots lagged the page state by about a frame in the Playwright capture (two captures showed the street before the skeletons were placed), so the final one was taken after a second look at the state through `window.__skeletons`.
+      - Console: 0 errors, 0 warnings.
+    - Other task notes: `rules/skeletonBrain.ts` got `SKELETON_RADIUS`, `SKELETON_HEIGHT`, `CONTACT_MARGIN` and `touchesPlayer`, and `rules/enemyDirector.ts` got `MIN_SPAWN_DISTANCE`, `farEnough`, `SPAWN_RETRY_SECONDS` and `retrySpawn` (a spawn with no usable point gives its count back and tries again after 0.5 s). The "out of view" test of design 3.5 treats a spawn point farther than 26 m as out of view (`SPAWN_VISIBLE_DISTANCE`): at the start of Market Street every spawn point is inside the camera frustum, so a strict test would never spawn while the player looks down the street; at 26 m and more the night fog hides about 80 percent of a skeleton. The player's position is the camera position, read by the pool, so `Game` needs no player position. A touch uses `cardLock.shown` for the candle (a candle that goes out behind a card waits for it, like a wrong answer). `window.__skeletons` (dev only) is a new marker in `check-prod-bundle.mjs`. `Vfx.puffSmoke` was added for the smoke puffs.
+  - [x] 19.8 End of task: app tests, app typecheck, commit "19: skeletons in market street"
 
 - [ ] 20. [MUST] Puzzle rules: candle row, spirit chains and rune keypad (Req 9.1 to 9.7, 21.5)
   - [ ] 20.1 `src/rules/orderPuzzle.ts` (`shootCandle` with the undo of the most recently lit candle, `orderResponse`)

@@ -3,28 +3,22 @@ import {
   Group,
   type AnimationAction,
   type AnimationClip,
-  type Material,
-  type Mesh,
   type Object3D,
-  type SkinnedMesh,
 } from 'three';
 import type { AssetLoader } from '../core/AssetLoader';
-import { getKitEntry, type KitKey } from '../level/kitRegistry';
+import type { KitKey } from '../level/kitRegistry';
 import type { Vec3 } from '../level/layout';
-import { toonify } from '../render/toonMaterials';
+import { ENEMY_EYE_GLOW, SKINNED_BOUNDS_PADDING, findClip, fitSkinnedBounds, prepareCharacter } from './characterModel';
 
 /**
  * Look test enemy (look-test requirement 5): one KayKit skeleton standing in the
  * street, playing its idle loop. No AI, no damage: it only shows how characters
  * sit in the world. The model is cloned with its own skeleton, converted to the
- * shared toon material, and animated by one AnimationMixer.
+ * shared toon material, and animated by one AnimationMixer. The shared character
+ * setup lives in `characterModel.ts`, which the `SkeletonPool` uses too.
  */
 
-/** Emissive strength of the glowing eyes: above the bloom threshold, so they glow in the dark. */
-export const ENEMY_EYE_GLOW = 2.2;
-
-/** Bounding spheres are taken in the first idle pose and padded, so the idle sway never culls a limb. */
-export const SKINNED_BOUNDS_PADDING = 1.25;
+export { ENEMY_EYE_GLOW, SKINNED_BOUNDS_PADDING };
 
 export interface EnemyPreviewOptions {
   /** Character kit key. */
@@ -59,30 +53,7 @@ export const SKELETON_PREVIEW: EnemyPreviewOptions = {
 
 /** The clip named `preferred`, else the first clip whose name contains "idle". Throws if there is none. */
 export function findIdleClip(clips: readonly AnimationClip[], preferred: string): AnimationClip {
-  const clip = clips.find((c) => c.name === preferred) ?? clips.find((c) => /idle/i.test(c.name));
-  if (!clip) {
-    throw new Error(`No idle clip ("${preferred}") among: ${clips.map((c) => c.name).join(', ') || 'none'}`);
-  }
-  return clip;
-}
-
-function isMesh(object: Object3D): object is Mesh {
-  return (object as Mesh).isMesh === true;
-}
-
-function materialsOf(mesh: Mesh): Material[] {
-  return Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-}
-
-/** Raises the emissive strength of glowing source materials (the eyes) before they are converted. */
-function boostGlow(model: Object3D): void {
-  model.traverse((object) => {
-    if (!isMesh(object)) return;
-    for (const material of materialsOf(object)) {
-      const m = material as Material & { emissive?: { getHex(): number }; emissiveIntensity?: number };
-      if (m.emissive && m.emissive.getHex() !== 0) m.emissiveIntensity = ENEMY_EYE_GLOW;
-    }
-  });
+  return findClip(clips, preferred, /idle/i, 'idle clip');
 }
 
 export class EnemyPreview extends Group {
@@ -97,15 +68,7 @@ export class EnemyPreview extends Group {
   constructor(model: Object3D, clips: readonly AnimationClip[], options: EnemyPreviewOptions = SKELETON_PREVIEW) {
     super();
     this.name = `enemy:${options.kit}`;
-    const { remap, meshRemap } = getKitEntry(options.kit);
-    boostGlow(model);
-    // Character materials: lantern light never tints the bones, it only draws a warm rim.
-    toonify(model, { character: true, ...(remap ? { remap } : {}), ...(meshRemap ? { meshRemap } : {}) });
-    model.traverse((object) => {
-      if (!isMesh(object)) return;
-      object.castShadow = true;
-      object.receiveShadow = true;
-    });
+    prepareCharacter(model, options.kit);
     this.add(model);
     this.position.set(...options.pos);
     this.rotation.y = options.rotY;
@@ -117,13 +80,7 @@ export class EnemyPreview extends Group {
     // Pose the rig before the first frame, then fit the culling spheres to that pose.
     this.mixer.update(0);
     this.updateMatrixWorld(true);
-    model.traverse((object) => {
-      const skinned = object as SkinnedMesh;
-      if (skinned.isSkinnedMesh !== true) return;
-      skinned.skeleton.update();
-      skinned.computeBoundingSphere();
-      if (skinned.boundingSphere) skinned.boundingSphere.radius *= SKINNED_BOUNDS_PADDING;
-    });
+    fitSkinnedBounds(model);
   }
 
   /** Advances the idle loop. Allocation free, safe to call every frame. */

@@ -49,6 +49,12 @@ export const POST_REASSEMBLE_SAFE_SECONDS = 1;
 export const CONTACT_COOLDOWN_SECONDS = 1.5;
 export const COLLAPSE_SECONDS = 0.4;
 
+/** Capsule radius and height of a skeleton in meters (the model stands about 1.7 m tall). */
+export const SKELETON_RADIUS = 0.3;
+export const SKELETON_HEIGHT = 1.7;
+/** A skeleton touches the player when the gap between the two capsules is under this (design 5.8). */
+export const CONTACT_MARGIN = 0.15;
+
 const KNOCKBACK_SPEED = KNOCKBACK_DISTANCE / KNOCKBACK_SECONDS;
 /** Distances shorter than this have no direction. */
 const MIN_DISTANCE = 1e-6;
@@ -91,6 +97,17 @@ export function isShootable(b: SkeletonBrain): boolean {
 /** True only while walking with the contact cooldown over; dazed, knocked back and bone piles never hurt. */
 export function canDamage(b: SkeletonBrain): boolean {
   return b.mode === 'walking' && b.contactCooldown <= 0;
+}
+
+/**
+ * True when the horizontal distance to the player is under the two capsule radii plus `CONTACT_MARGIN`
+ * (requirement 10.3). Says nothing about whether the skeleton may hurt: pair it with `canDamage`.
+ */
+export function touchesPlayer(b: SkeletonBrain, playerX: number, playerZ: number, playerRadius: number): boolean {
+  const reach = SKELETON_RADIUS + playerRadius + CONTACT_MARGIN;
+  const dx = b.x - playerX;
+  const dz = b.z - playerZ;
+  return dx * dx + dz * dz < reach * reach;
 }
 
 /** Call when the skeleton hurt the player: no new damage for `CONTACT_COOLDOWN_SECONDS`. */

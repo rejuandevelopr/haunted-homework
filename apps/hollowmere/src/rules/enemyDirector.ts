@@ -8,6 +8,11 @@ export const SPAWN_INTERVAL_SECONDS = 8;
 /** Most enemies of all kinds at once (requirement 23.5). */
 export const MAX_ENEMIES_TOTAL = 4;
 
+/** A skeleton spawns at least this far from the player, in meters (design 3.5). */
+export const MIN_SPAWN_DISTANCE = 12;
+/** Seconds until the next try when a spawn found no usable point or no free skeleton. */
+export const SPAWN_RETRY_SECONDS = 0.5;
+
 export interface EnemyDirector {
   /** Most skeletons alive: the zone's `skeletonCap`, 0 in Relaxed_Mode. */
   cap: number;
@@ -33,6 +38,22 @@ export function startZone(d: EnemyDirector, zone: Pick<ZoneRule, 'skeletonCap'>,
   d.cap = relaxed ? 0 : Math.max(0, Math.min(zone.skeletonCap, MAX_ENEMIES_TOTAL));
   d.spawnTimer = SPAWN_INTERVAL_SECONDS;
   d.alive = 0;
+}
+
+/** True when a spawn point at (x, z) is `MIN_SPAWN_DISTANCE` or more from the player (design 3.5). */
+export function farEnough(playerX: number, playerZ: number, x: number, z: number): boolean {
+  const dx = x - playerX;
+  const dz = z - playerZ;
+  return dx * dx + dz * dz >= MIN_SPAWN_DISTANCE * MIN_SPAWN_DISTANCE;
+}
+
+/**
+ * A spawn that `step` asked for found no usable point or no free skeleton: take the count back and try
+ * again soon, instead of waiting a whole interval.
+ */
+export function retrySpawn(d: EnemyDirector): void {
+  if (d.alive > 0) d.alive -= 1;
+  d.spawnTimer = SPAWN_RETRY_SECONDS;
 }
 
 /**

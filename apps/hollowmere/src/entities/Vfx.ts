@@ -30,6 +30,8 @@ export type VfxKind = (typeof VfxKind)[keyof typeof VfxKind];
 /** Sprites a correct burst and a wrong puff take from the pool. */
 export const CORRECT_BURST_SPRITES = 1 + 4 + 18;
 export const WRONG_PUFF_SPRITES = 1 + 3;
+/** Sprites one skeleton smoke puff takes from the pool. */
+export const SMOKE_PUFF_SPRITES = 5;
 
 /** Downward pull on candy, in m/s squared. */
 const CANDY_GRAVITY = 9;
@@ -246,6 +248,30 @@ export class Vfx {
         0.4,
         0.9 + this.random() * 0.4,
         this.bloodColor,
+        1,
+      );
+    }
+  }
+
+  /**
+   * Puffy bone white smoke at a point: a skeleton collapses into a heap or reassembles (requirement 10.15).
+   * Takes `SMOKE_PUFF_SPRITES` slots. Allocation free.
+   */
+  puffSmoke(x: number, y: number, z: number): void {
+    for (let i = 0; i < SMOKE_PUFF_SPRITES; i++) {
+      const angle = this.random() * Math.PI * 2;
+      this.emit(
+        VfxKind.Smoke,
+        x + Math.cos(angle) * 0.25,
+        y + (this.random() - 0.3) * 0.25,
+        z + Math.sin(angle) * 0.25,
+        Math.cos(angle) * 0.6,
+        0.4 + this.random() * 0.4,
+        Math.sin(angle) * 0.6,
+        0.7 + this.random() * 0.3,
+        0.45,
+        1.3 + this.random() * 0.5,
+        i % 2 === 0 ? this.boneColor : this.mistColor,
         1,
       );
     }

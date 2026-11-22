@@ -28,8 +28,10 @@ import { INITIAL_SCREEN, reduce, type ScreenEvent, type ScreenName, type ScreenS
 import type { Settings } from '../rules/settings';
 import { simScale } from '../rules/timeScale';
 import * as candleRules from '../rules/candle';
+import * as enemyDirectorRules from '../rules/enemyDirector';
+import { COLLAPSE_RADIUS } from '../rules/skeletonBrain';
 import { LEVEL_ZONES, ZONES, type ZoneId } from '../rules/zones';
-import { createTargetSet, type TargetSet } from '../rules/hitscan';
+import { createTargetSet, TargetKind, type TargetSet } from '../rules/hitscan';
 import type { WispArea, WispPoint } from '../rules/wispPath';
 import * as zoneTransitionRules from '../rules/zoneTransition';
 import { buildCardContent, type CardContent } from '../ui/answerText';
@@ -141,6 +143,30 @@ export interface GameVfx {
   clear(): void;
 }
 
+/**
+ * The skeleton pool (`entities/SkeletonPool.ts`). The rules (`rules/skeletonBrain.ts`, `rules/enemyDirector.ts`)
+ * decide; the pool moves the actors through their capsules and reports. The player's position is the camera's,
+ * which the pool reads itself.
+ */
+export interface GameSkeletons {
+  /** Puts one skeleton into the zone at a spawn point out of view and 12 m or more away. False when none fits. */
+  spawn(): boolean;
+  /** Steps the brains and moves and animates the actors on simulation time. */
+  update(simDt: number): void;
+  /** Appends the sphere of every skeleton a shot can hit. */
+  writeTargets(targets: TargetSet): void;
+  /** A blaster shot hit the skeleton in pool slot `ref`: knockback and daze. */
+  hit(ref: number): void;
+  /** How many walking skeletons touch the player now and may hurt (their contact cooldown starts). */
+  contact(): number;
+  /** Collapses every skeleton within `radius` of the player. */
+  collapseInRange(radius: number): number;
+  /** Collapses every skeleton of the zone. */
+  collapseAll(): void;
+  /** Removes every skeleton and bone pile at once. */
+  clearAll(): void;
+}
+
 /** The explanation card (`ui/ExplanationCard.ts`), in the HUD layer. */
 export interface GameCard {
   show(content: CardContent): void;
@@ -204,6 +230,8 @@ export interface GameContext {
   readonly presenter?: GamePresenter;
   /** The comic VFX pool. Optional, so tests without a scene can leave it out. */
   readonly vfx?: GameVfx;
+  /** The skeletons of Zones 2 to 4. Optional, so tests without a scene can leave them out. */
+  readonly skeletons?: GameSkeletons;
   /** The explanation card. Optional, so tests without a DOM can leave it out. */
   readonly card?: GameCard;
   /** The zone worlds. Optional, so tests without a scene can leave them out. */
@@ -273,6 +301,7 @@ export class Game {
   private readonly wisps: GameWisps | null;
   private readonly presenter: GamePresenter | null;
   private readonly vfx: GameVfx | null;
+  private readonly skeletons: GameSkeletons | null;
   private readonly card: GameCard | null;
   private readonly zones: GameZones | null;
   private readonly transitionView: GameTransitionView | null;
@@ -311,6 +340,8 @@ export class Game {
   private titleClock = 0;
   private runProgress: RunProgress = startRunProgress();
   private readonly candle = candleRules.createCandle();
+  /** When the next skeleton spawns, and how many are in the zone (requirement 10.1). */
+  private readonly director = enemyDirectorRules.createDirector();
   /** Mortimer: the narrator generator and the subtitle queue. */
   private readonly narrator = new Narrator();
   /** The subtitle on screen, or null. Written in the frame when the queue changes. */
@@ -339,6 +370,7 @@ export class Game {
     this.wisps = context.wisps ?? null;
     this.presenter = context.presenter ?? null;
     this.vfx = context.vfx ?? null;
+    this.skeletons = context.skeletons ?? null;
     this.card = context.card ?? null;
     this.zones = context.zones ?? null;
     this.transitionView = context.transitionView ?? null;
@@ -441,6 +473,7 @@ export class Game {
     if (this.screenState.name !== 'playing') return;
     if (this.presenter) this.presenter.clear();
     else this.wisps?.hide();
+    this.stopEnemies();
     this.vfx?.clear();
     this.dispatch({ type: 'bossDefeated' });
     // Entering the results releases the pointer lock (`dispatch`).
@@ -466,6 +499,7 @@ export class Game {
     // The title flies through the street: no question, wisps, sprites or card behind the menu.
     this.presenter?.clear();
     this.clearFeedback();
+    this.stopEnemies();
     // The title flies through the street: swap it back in if the run was somewhere else.
     this.activateTitleWorld();
     this.dispatch({ type: 'quitToTitle' });
@@ -500,6 +534,7 @@ export class Game {
     const startZone = LEVEL_ZONES[startIndex] ?? ZONES[0];
     this.host.start(this.pack, seed, startZone.types);
     this.runProgress = startRunAt(startIndex);
+    this.startEnemies();
     // Every zone starts with a full candle (requirement 11.1); the zone change calls this too.
     candleRules.resetForZone(this.candle);
     zoneTransitionRules.reset(this.transition);
@@ -566,10 +601,12 @@ export class Game {
   /**
    * The zone quota was met and its burst is over (requirements 12.5, 12.6): the question and its wisps go,
    * the "Zone complete" banner shows, and the fade timeline starts. The next zone starts building now if
-   * it is not built, so a slow zone holds on black instead of blocking the frame. Skeletons are cleared
-   * here once the enemy director exists (task 18). Runs on an event, so it may allocate.
+   * it is not built, so a slow zone holds on black instead of blocking the frame. The skeletons collapsed
+   * when the quota was met and have been bone piles since the burst; they and their piles go now, before the
+   * fade (requirement 10.12). Runs on an event, so it may allocate.
    */
   private beginZoneTransition(): void {
+    this.stopEnemies();
     const next = LEVEL_ZONES[this.runProgress.zoneIndex + 1];
     const zones = this.zones;
     const target = next !== undefined && zones?.has(next.id) ? next.id : null;
@@ -626,6 +663,20 @@ export class Game {
     if (target !== null && this.zones?.isBuilt(target)) this.zones.activate(target);
     candleRules.resetForZone(this.candle);
     this.runProgress = enterNextZone(this.runProgress);
+    this.startEnemies();
+  }
+
+  /** A zone begins: the director takes its skeleton cap (0 in Zone 1 and in relaxed mode) and starts its timer. */
+  private startEnemies(): void {
+    const zone = ZONES[this.runProgress.zoneIndex];
+    enemyDirectorRules.startZone(this.director, zone, this.settings.relaxed);
+  }
+
+  /** A zone ends or the run stops: no more spawns, and every skeleton and bone pile is removed at once. */
+  private stopEnemies(): void {
+    this.director.cap = 0;
+    this.director.alive = 0;
+    this.skeletons?.clearAll();
   }
 
   /** The fade in is over: play on, and show the question the kit picked with the next zone's types. */
@@ -692,13 +743,15 @@ export class Game {
       if (!this.dev?.freeCamera) this.titleCamera.update(this.titleClock);
     }
     // 5. targets: the set is cleared, then the wisps drift and write their spheres into it. Puzzle
-    // objects, skeletons and the boss follow (tasks 19, 21, 25).
+    // objects and the boss follow (tasks 21, 25); the skeletons write theirs after they moved, below.
     this.targets.count = 0;
     if (this.wisps) {
       this.wisps.update(simDt);
       this.wisps.writeTargets(this.targets);
     }
-    // 6. enemies: enemy director, skeleton brains (task 18).
+    // 6. enemies: the enemy director spawns, the skeleton brains step and the actors move, then their
+    // spheres join the target set and a touch takes wax from the candle.
+    if (this.skeletons !== null) this.stepEnemies(this.skeletons, simDt);
     // 7. boss: seed volleys (task 26).
     // 8. candle: the dim counts real time, the grace after a relight counts simulation time. Then the
     // narrator's subtitle queue moves on (real time). Both stand still under a menu.
@@ -742,6 +795,27 @@ export class Game {
     this.dev?.endFrame(realDt);
   }
 
+  /**
+   * Stage 6 of the frame (requirements 10.1, 10.3). The director spawns one skeleton every 8 seconds while
+   * fewer than the zone cap are alive; a spawn that finds no point out of view and 12 m away is tried again
+   * soon. The answer that meets a zone quota has already collapsed every skeleton, so none spawns after it.
+   * A touch counts only while the world runs, and the wax follows the card rule of any other damage.
+   * Allocation free.
+   */
+  private stepEnemies(skeletons: GameSkeletons, simDt: number): void {
+    const director = this.director;
+    if (!this.zoneCompleteQueued && !this.levelCompleteQueued && enemyDirectorRules.step(director, simDt)) {
+      if (!skeletons.spawn()) enemyDirectorRules.retrySpawn(director);
+    }
+    skeletons.update(simDt);
+    skeletons.writeTargets(this.targets);
+    if (!(simDt > 0)) return;
+    const touches = skeletons.contact();
+    if (touches > 0) {
+      this.onCandleEffect(candleRules.damage(this.candle, candleRules.CONTACT_WAX * touches, 'contact', this.cardLock.shown));
+    }
+  }
+
   /** The pointer lock changed. A lost lock pauses play. */
   onLockChange(locked: boolean): void {
     this.pointerLocked = locked;
@@ -782,14 +856,20 @@ export class Game {
   }
 
   /**
-   * One accepted shot: the recoil, then the hit. A hit on an answer target gives the kit a response
-   * (requirement 7.1). Puzzles and skeletons react in later tasks.
+   * One accepted shot: the recoil, then the hit. A hit on a skeleton knocks it back and dazes it, and
+   * never answers anything (requirement 10.4). A hit on an answer target gives the kit a response
+   * (requirement 7.1). Puzzles react in later tasks.
    */
   private shoot(target: number): void {
     this.shotCount += 1;
     this.lastHit = target;
     this.weapon.recoil();
-    if (target < 0 || target >= this.targets.count || this.presenter === null) return;
+    if (target < 0 || target >= this.targets.count) return;
+    if (this.targets.kind[target] === TargetKind.Skeleton) {
+      this.skeletons?.hit(this.targets.ref[target]!);
+      return;
+    }
+    if (this.presenter === null) return;
     const response = this.presenter.onHit(this.targets.kind[target]!, this.targets.ref[target]!);
     if (response !== null) this.answer(response);
   }
@@ -817,6 +897,12 @@ export class Game {
     if (entry.correct) {
       // The shot wisp bursts into light and candy, the others fade, and the next question follows (requirements 7.2, 7.6).
       if (this.wisps?.resolveCorrect(option, at)) this.vfx?.burstCorrect(at.x, at.y, at.z);
+      // Every skeleton within 10 m collapses into a bone pile, and the answer that meets a zone quota
+      // collapses all of them, so the zone is empty when the burst ends (requirements 7.5, 10.8, 10.12).
+      if (this.skeletons !== null) {
+        this.skeletons.collapseInRange(COLLAPSE_RADIUS);
+        if (applied.outcome === 'zoneComplete' || applied.outcome === 'levelComplete') this.skeletons.collapseAll();
+      }
       this.nextQuestionIn = NEXT_QUESTION_DELAY;
       this.zoneCompleteQueued = applied.outcome === 'zoneComplete';
       this.levelCompleteQueued = applied.outcome === 'levelComplete';
@@ -865,6 +951,7 @@ export class Game {
     this.nextQuestionIn = 0;
     this.zoneCompleteQueued = false;
     this.levelCompleteQueued = false;
+    this.skeletons?.clearAll();
     this.vfx?.clear();
     this.card?.hide();
   }

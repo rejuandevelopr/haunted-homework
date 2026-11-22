@@ -15,6 +15,7 @@ import {
   type GameContext,
   type GameHud,
   type GamePresenter,
+  type GameSkeletons,
   type GameTransitionView,
   type GameZones,
 } from './Game';
@@ -1406,5 +1407,225 @@ describe('Game results', () => {
     game.playAgain();
     expect(seeds).toHaveLength(1);
     expect(game.screen).toBe('playing');
+  });
+});
+
+/** A fake skeleton pool: records what `Game` asked of it. */
+function fakeSkeletons() {
+  const seen = {
+    spawns: 0,
+    spawnResults: [] as boolean[],
+    updates: [] as number[],
+    hits: [] as number[],
+    collapsed: [] as number[],
+    collapseAll: 0,
+    clears: 0,
+    touching: 0,
+    contactCalls: 0,
+    target: false,
+  };
+  const skeletons: GameSkeletons = {
+    spawn: () => {
+      seen.spawns += 1;
+      return seen.spawnResults.shift() ?? true;
+    },
+    update: (dt) => {
+      seen.updates.push(dt);
+    },
+    writeTargets: (targets) => {
+      if (!seen.target) return;
+      const t = targets.count;
+      targets.kind[t] = TargetKind.Skeleton;
+      targets.ref[t] = 2;
+      targets.count = t + 1;
+    },
+    hit: (ref) => {
+      seen.hits.push(ref);
+    },
+    contact: () => {
+      seen.contactCalls += 1;
+      return seen.touching;
+    },
+    collapseInRange: (radius) => {
+      seen.collapsed.push(radius);
+      return 0;
+    },
+    collapseAll: () => {
+      seen.collapseAll += 1;
+    },
+    clearAll: () => {
+      seen.clears += 1;
+    },
+  };
+  return { skeletons, seen };
+}
+
+/** Market Street is zone index 1: the dev start zone puts the run there. */
+const IN_MARKET = { freeCamera: false, endFrame: () => undefined, startZone: 1 };
+
+describe('Game skeletons', () => {
+  it('spawns one skeleton every 8 seconds in Market Street, up to the cap, and none in the Graveyard Gate', () => {
+    const market = fakeSkeletons();
+    const m = makeAnswering({ dev: IN_MARKET, skeletons: market.skeletons });
+    runFor(m.game, 7.5);
+    expect(market.seen.spawns).toBe(0);
+    runFor(m.game, 1);
+    expect(market.seen.spawns).toBe(1);
+    runFor(m.game, 8);
+    expect(market.seen.spawns).toBe(2);
+    runFor(m.game, 8);
+    expect(market.seen.spawns).toBe(3);
+    // At the cap of 3 (the director counts bone piles too) nothing more spawns.
+    runFor(m.game, 30);
+    expect(market.seen.spawns).toBe(3);
+
+    const yard = fakeSkeletons();
+    const y = makeAnswering({ skeletons: yard.skeletons });
+    runFor(y.game, 30);
+    expect(yard.seen.spawns).toBe(0);
+    expect(yard.seen.updates.length).toBeGreaterThan(0);
+  });
+
+  it('a spawn that finds no point is tried again after half a second, not after a whole interval', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    seen.spawnResults.push(false);
+    const h = makeAnswering({ dev: IN_MARKET, skeletons });
+    runFor(h.game, 8.1);
+    expect(seen.spawns).toBe(1);
+    runFor(h.game, 0.6);
+    expect(seen.spawns).toBe(2);
+    runFor(h.game, 7);
+    expect(seen.spawns).toBe(2);
+  });
+
+  it('steps the skeletons on simulation time, which stands still while paused', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons });
+    seen.updates.length = 0;
+    h.game.frame(0.05);
+    expect(seen.updates).toEqual([0.05]);
+    escape(h.game);
+    h.game.frame(0.05);
+    expect(seen.updates.at(-1)).toBe(0);
+  });
+
+  it('a shot that hits a skeleton knocks it back and gives the kit no answer', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons });
+    seen.target = true;
+    h.game.frame(0.016);
+    // The skeleton sphere is the last one in the set.
+    h.weapon.hit = h.game.targets.count - 1;
+    click(h.game);
+    expect(seen.hits).toEqual([2]);
+    expect(h.game.host.state.log).toHaveLength(0);
+    expect(h.game.progress.correctInZone).toBe(0);
+    expect(h.game.screen).toBe('playing');
+  });
+
+  it('a correct answer collapses the skeletons within 10 m', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons });
+    h.weapon.hit = rightOption(h.game);
+    click(h.game);
+    expect(seen.collapsed).toEqual([10]);
+    expect(seen.collapseAll).toBe(0);
+  });
+
+  it('a wrong answer collapses nothing', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons });
+    h.weapon.hit = wrongOption(h.game);
+    click(h.game);
+    expect(seen.collapsed).toEqual([]);
+  });
+
+  it('the answer that meets the quota collapses every skeleton, and the level end removes them all', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons });
+    const clears = seen.clears;
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    expect(seen.collapseAll).toBe(0);
+    expect(seen.clears).toBe(clears);
+    h.weapon.hit = rightOption(h.game);
+    click(h.game);
+    expect(seen.collapseAll).toBe(1);
+    // The burst plays, then the level ends: every skeleton and bone pile goes, before the results show.
+    expect(seen.clears).toBe(clears);
+    runFor(h.game, 0.7);
+    expect(h.game.screen).toBe('results');
+    expect(seen.clears).toBeGreaterThan(clears);
+    // No skeleton spawns after the quota, nor behind the results.
+    const spawns = seen.spawns;
+    runFor(h.game, 20);
+    expect(seen.spawns).toBe(spawns);
+  });
+
+  it('removes every skeleton when a zone completes, and the next zone starts its own spawn timer', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const { zones } = fakeZones(['graveyardGate', 'marketStreet'], ['graveyardGate', 'marketStreet']);
+    const { view } = fakeTransitionView();
+    const h = makeAnswering({ skeletons, zones, transitionView: view });
+    // Zone 1 spawns none, however long it lasts.
+    runFor(h.game, 12);
+    expect(seen.spawns).toBe(0);
+    const clears = seen.clears;
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    expect(seen.clears).toBeGreaterThan(clears);
+    expect(h.game.screen).toBe('zoneTransition');
+    runUntil(h.game, () => h.game.screen === 'playing');
+    expect(h.game.progress.zoneIndex).toBe(1);
+    runFor(h.game, 7);
+    expect(seen.spawns).toBe(0);
+    runFor(h.game, 1.5);
+    expect(seen.spawns).toBe(1);
+  });
+
+  it('a touch takes 10 wax per skeleton, and none while paused', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons });
+    seen.touching = 1;
+    h.game.frame(0.05);
+    expect(h.hud.wax).toBe(MAX_WAX - 10);
+    // The skeleton's own cooldown stops a second touch; the fake reports none now.
+    seen.touching = 0;
+    h.game.frame(0.05);
+    expect(h.hud.wax).toBe(MAX_WAX - 10);
+
+    seen.touching = 2;
+    escape(h.game);
+    const calls = seen.contactCalls;
+    h.game.frame(0.05);
+    expect(seen.contactCalls).toBe(calls);
+    expect(h.hud.wax).toBe(MAX_WAX - 10);
+
+    escape(h.game);
+    h.game.frame(0.05);
+    expect(h.hud.wax).toBe(MAX_WAX - 10 - 20);
+  });
+
+  it('a new run, Quit to title and a restart remove every skeleton', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons });
+    let clears = seen.clears;
+    h.game.startRun(5);
+    expect(seen.clears).toBeGreaterThan(clears);
+    clears = seen.clears;
+    escape(h.game);
+    h.game.quitToTitle();
+    expect(seen.clears).toBeGreaterThan(clears);
+    // The title spawns none, however long it runs.
+    const spawns = seen.spawns;
+    runFor(h.game, 20);
+    expect(seen.spawns).toBe(spawns);
+  });
+
+  it('relaxed mode spawns no skeleton', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons, settings: { ...DEFAULT_SETTINGS, relaxed: true } });
+    runFor(h.game, 30);
+    expect(seen.spawns).toBe(0);
   });
 });

@@ -2,11 +2,11 @@ import type { QuestionPack } from '@hlk/kit';
 import { FogExp2, HemisphereLight, PerspectiveCamera, Scene, Timer } from 'three';
 import { AssetLoader } from './core/AssetLoader';
 import { Blaster } from './entities/Blaster';
-import { EnemyPreview } from './entities/EnemyPreview';
 import { buildBlasterModel, createBlasterMaterials } from './entities/models/blasterModel';
 import { PlayerController } from './entities/PlayerController';
 import { PlayerInput } from './entities/PlayerInput';
 import { LOOK_SENSITIVITY } from './entities/playerMath';
+import { SkeletonPool } from './entities/SkeletonPool';
 import { TitleFlyThrough } from './entities/TitleFlyThrough';
 import { loadSignFont } from './entities/SignAtlas';
 import { Vfx } from './entities/Vfx';
@@ -61,6 +61,11 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   const viewmodel = new Scene();
   const renderer = new Renderer(container, scene, camera, { overlay, viewmodel });
 
+  // The comic sprites of a correct burst, a wrong puff and a skeleton's smoke: one pool, one instanced draw,
+  // in the overlay (no ink lines on sprites). Empty until something happens.
+  const vfx = new Vfx();
+  overlay.add(vfx.object);
+
   // The HUD over the canvas. `Game` writes it every frame through its change only setters.
   // One root element, so screenshot mode can hide it.
   const hud = new Hud();
@@ -83,16 +88,18 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   if (!firstZone) throw new Error('No zone world is defined.');
   const titleZone = zoneWorlds.has(TITLE_ZONE) ? TITLE_ZONE : firstZone.id;
   // The sign font loads with the models, so the first answer signs are measured and drawn with it.
-  const [titleWorld, , skeleton] = await Promise.all([
+  const [titleWorld, , skeletons] = await Promise.all([
     zoneWorlds.build(titleZone),
     zoneWorlds.build(firstZone.id),
-    EnemyPreview.load(assets),
+    SkeletonPool.load(assets, { viewer: camera, vfx }),
     loadSignFont(),
     loadScrollFont(),
   ]);
 
-  // One KayKit skeleton idling in the street, to judge how characters sit in the world.
-  scene.add(skeleton);
+  // The three skeletons of the zones that have them: hidden until the enemy director spawns one. Their
+  // daze stars draw in the overlay, without ink lines.
+  scene.add(skeletons.object);
+  overlay.add(skeletons.stars.mesh);
 
   // The player walks the zone: one BVH over every solid entry, capsule collision,
   // WASD and mouse look (click the canvas to lock the pointer). A zone change gives it the next world.
@@ -102,11 +109,6 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     bounds: titleWorld.def.walkBounds,
     groundHeight: titleWorld.def.groundHeight,
   });
-
-  // The comic sprites of a correct burst and a wrong puff: one pool, one instanced draw, in the overlay
-  // (no ink lines on sprites). Empty until an answer is given.
-  const vfx = new Vfx();
-  overlay.add(vfx.object);
 
   // The explanation card lives in the HUD layer, so it stays outside the simulation time scale.
   const card = new ExplanationCard(hud.root);
@@ -156,6 +158,13 @@ export async function startGame(pack: QuestionPack): Promise<void> {
       const world = zoneWorlds.activate(zone, stage);
       aim.setColliders(world.colliders.bvh);
       worldScroll.placeAt(...world.def.scrollAnchor);
+      // Skeletons walk this zone's floor, stop at its colliders and come from its spawn points.
+      skeletons.setZone({
+        bvh: world.colliders.bvh,
+        bounds: world.def.walkBounds,
+        groundHeight: world.def.groundHeight,
+        spawns: world.def.skeletonSpawns,
+      });
     },
     wispArea: (zone) => ZONE_WORLDS[zone]?.wispArea,
   };
@@ -166,6 +175,8 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   // canvas textures now, so presenting the first question does not stall on it.
   const warmMeshes = [wisps.bodies, wisps.signs, worldScroll.mesh];
   for (const mesh of warmMeshes) mesh.visible = true;
+  // The hidden skeletons, bone heap and daze stars compile now too, so the first spawn does not stall.
+  skeletons.showForCompile(true);
   renderer.webgl.compile(scene, camera);
   renderer.webgl.initTexture(wisps.atlas.texture);
   renderer.webgl.initTexture(worldScroll.texture);
@@ -174,6 +185,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   vfx.puffWrong(0, 0, 0);
   renderer.webgl.compile(overlay, camera);
   vfx.clear();
+  skeletons.showForCompile(false);
 
   // Dev only: F3 overlay, P screenshot mode, T time of day scrub, ?cam=, ?seed=, ?zone=, ?perf=1,
   // window.__player and window.__game. Vite drops this branch and the chunk from production builds.
@@ -188,6 +200,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
       camera,
       timeOfDay,
       wisps,
+      skeletons,
       hasZoneWorld: (zone) => zoneWorlds.has(zone),
       game: () => game,
     });
@@ -242,15 +255,13 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     wisps,
     presenter,
     vfx,
+    skeletons,
     card,
     zones,
     transitionView: new ZoneTransitionView(hud.root),
     renderer,
     world: {
-      update(simDt, elapsed) {
-        skeleton.update(simDt);
-        // The look test skeleton stands in the street only: the Graveyard Gate has no skeletons (requirement 13.4).
-        skeleton.visible = zoneWorlds.active?.def.zone === 'marketStreet';
+      update(_simDt, elapsed) {
         sky.update(elapsed);
         // The embers and the lantern lights of the world that is in the scene.
         zoneWorlds.update(elapsed, camera.position);
