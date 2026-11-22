@@ -1127,6 +1127,92 @@
         "chatSessionId": "sess_bf4fa019-2424-432c-94cf-298044ddfa20",
         "timestamp": 1795374426555
       }
+    ],
+    "21.1 `src/entities/RuneAltar.ts`: keypad face with 14 rune keys on one canvas texture and a slate display; a portable altar at the station anchor outside the Crypt": [
+      {
+        "executionId": "344a0d00-c4bf-4d60-8820-90af60c5536a",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795374876872
+      },
+      {
+        "executionId": "344a0d00-c4bf-4d60-8820-90af60c5536a",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795375144100
+      }
+    ],
+    "21.2 `src/entities/OrderCandles.ts`: up to 8 candles (instanced wax and flames), number and item tags from a sign atlas; candles are answer targets": [
+      {
+        "executionId": "344a0d00-c4bf-4d60-8820-90af60c5536a",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795375148435
+      },
+      {
+        "executionId": "344a0d00-c4bf-4d60-8820-90af60c5536a",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795375849573
+      }
+    ],
+    "21.3 `src/entities/MatchSpirits.ts`: left and right spirits on the wisp body mesh with labels, pulsing selection, chains as one instanced mesh of 64 links": [
+      {
+        "executionId": "344a0d00-c4bf-4d60-8820-90af60c5536a",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795375855221
+      },
+      {
+        "executionId": "344a0d00-c4bf-4d60-8820-90af60c5536a",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795376318516
+      }
+    ],
+    "21.4 `QuestionPresenter`: `MECHANIC_FOR` for all four types, anchors per zone, `onHit`, `onKey`, `resetPuzzle` after a wrong answer, the explanation card for every type; a fallback question uses the mechanic of its own type in the current zone and counts toward the quota": [
+      {
+        "executionId": "344a0d00-c4bf-4d60-8820-90af60c5536a",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795376322176
+      },
+      {
+        "executionId": "25dabd15-c07a-4cef-adca-112634571bb9",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795379345365
+      }
+    ],
+    "21.5 Budget: draw calls in Market Street with each mechanic on screen": [
+      {
+        "executionId": "25dabd15-c07a-4cef-adca-112634571bb9",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795379349273
+      },
+      {
+        "executionId": "25dabd15-c07a-4cef-adca-112634571bb9",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795379795081
+      }
+    ],
+    "21.6 Visual: screenshots of the candle row, the spirit chains and the rune altar in Market Street (Playwright MCP with `seed=` chosen so each type appears), compared with the mechanics in `zone3-crypt.jpg`": [
+      {
+        "executionId": "25dabd15-c07a-4cef-adca-112634571bb9",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795379798787
+      }
+    ],
+    "21.7 End of task: app tests, app typecheck, commit \"21: puzzle mechanics\"": [
+      {
+        "executionId": "25dabd15-c07a-4cef-adca-112634571bb9",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795380919995
+      },
+      {
+        "executionId": "25dabd15-c07a-4cef-adca-112634571bb9",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795380984828
+      }
+    ],
+    "21. [MUST] Puzzle mechanics in any zone (Req 9.1 to 9.11) Visual, Budget": [
+      {
+        "executionId": "25dabd15-c07a-4cef-adca-112634571bb9",
+        "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
+        "timestamp": 1795380984895
+      }
     ]
   }
 }

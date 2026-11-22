@@ -493,7 +493,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - **Validates: Requirements 9.1, 9.2**
   - [x] 20.7 End of task: app tests, app typecheck, commit "20: puzzle rules"
 
-- [~] 21. [MUST] Puzzle mechanics in any zone (Req 9.1 to 9.11) Visual, Budget
+- [x] 21. [MUST] Puzzle mechanics in any zone (Req 9.1 to 9.11) Visual, Budget
   - [x] 21.1 `src/entities/RuneAltar.ts`: keypad face with 14 rune keys on one canvas texture and a slate display; a portable altar at the station anchor outside the Crypt
     - _Requirements: 9.1, 9.2_
   - [x] 21.2 `src/entities/OrderCandles.ts`: up to 8 candles (instanced wax and flames), number and item tags from a sign atlas; candles are answer targets
@@ -532,7 +532,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
         - The left spirit row (y 3 m) covers the last line of the world parchment from the spawn pose. The HUD parchment shows the full question, so no text is lost.
         - The dev "Click to aim with the mouse" hint sits over the lower part of the stations in these captures; it is hidden when the pointer is locked.
       - Console over the whole session: 0 errors, 0 warnings. App tests: 109 files, 918 tests pass. App typecheck passes.
-  - [-] 21.7 End of task: app tests, app typecheck, commit "21: puzzle mechanics"
+  - [x] 21.7 End of task: app tests, app typecheck, commit "21: puzzle mechanics"
 
 - [ ] 22. [MUST] The Crypt: layout and models (Req 15.7, 15.8, 12.2, 12.8, 12.9) Visual, Budget
   - [ ] 22.1 Add the Kenney Graveyard Kit crypt walls, pillars, altar and stone wall models to `kitRegistry.ts`, run the optimise and measure scripts, and add each model to `ASSETS.md`
