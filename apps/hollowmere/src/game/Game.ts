@@ -26,7 +26,7 @@ import type { WispArea, WispPoint } from '../rules/wispPath';
 import * as zoneTransitionRules from '../rules/zoneTransition';
 import { buildCardContent, type CardContent } from '../ui/answerText';
 import type { Hud } from '../ui/Hud';
-import { ZONE_GOALS } from '../ui/hudModel';
+import { ZONE_GOALS, ZONE_HINTS } from '../ui/hudModel';
 import { InputRouter, type InputRouterHost } from './InputRouter';
 import { Narrator } from './Narrator';
 import type { PresentAnchor } from './QuestionPresenter';
@@ -35,6 +35,9 @@ import { presentAnchorFor } from './zoneAnchors';
 
 /** A frame longer than this (a background tab, a breakpoint) counts as this long. */
 export const MAX_FRAME_SECONDS = 0.1;
+
+/** The zone whose world stands behind the title screen: the camera fly through follows Market Street. */
+export const TITLE_ZONE: ZoneId = 'marketStreet';
 
 /** Simulation seconds the burst of a correct answer plays before the next question shows (requirement 7.6). */
 export const NEXT_QUESTION_DELAY = 0.6;
@@ -425,8 +428,8 @@ export class Game {
     // The title flies through the street: no question, wisps, sprites or card behind the menu.
     this.presenter?.clear();
     this.clearFeedback();
-    // The title flies through the first zone: swap it back in if the run got further.
-    this.activateZone(this.startZoneIndex());
+    // The title flies through the street: swap it back in if the run was somewhere else.
+    this.activateTitleWorld();
     this.dispatch({ type: 'quitToTitle' });
   }
 
@@ -451,7 +454,7 @@ export class Game {
    * `zoneIndex` (dev only) starts the run in that zone of `LEVEL_ZONES`, with the earlier quotas counted.
    */
   startRun(seed: number, zoneIndex?: number): void {
-    // The run starts in the first zone that has a world (Market Street until the Graveyard Gate exists).
+    // The run starts in the first zone that has a world: the Graveyard Gate.
     const chosen = zoneIndex !== undefined && LEVEL_ZONES[zoneIndex] !== undefined ? zoneIndex : null;
     const startIndex = chosen ?? this.startZoneIndex();
     this.platform.placeAtStart(chosen === null ? undefined : ZONES[chosen]?.startTimeOfDay);
@@ -504,6 +507,16 @@ export class Game {
     if (zones === null) return 0;
     const index = LEVEL_ZONES.findIndex((zone) => zones.has(zone.id));
     return index < 0 ? 0 : index;
+  }
+
+  /**
+   * Puts the world behind the title in the scene: Market Street, whose street the title camera flies
+   * through (requirement 4.2). Without that world built, the first zone with a world stands in.
+   */
+  private activateTitleWorld(): void {
+    const zones = this.zones;
+    if (zones !== null && zones.has(TITLE_ZONE) && zones.isBuilt(TITLE_ZONE)) zones.activate(TITLE_ZONE);
+    else this.activateZone(this.startZoneIndex());
   }
 
   /** Swaps a built zone into the scene and puts the player at its spawn. A zone that is not built is left alone. */
@@ -596,8 +609,8 @@ export class Game {
     const session = this.host.state;
     const progress = this.runProgress;
     const zone = ZONES[progress.zoneIndex];
-    // Control hints for Zone 1 come with task 15.
-    hud.setOrders(zone.name, ZONE_GOALS[zone.id], progress.correctInZone, zone.quota);
+    // Zone 1 also shows the control hints (move, aim, shoot) from the first frame (requirement 13.5).
+    hud.setOrders(zone.name, ZONE_GOALS[zone.id], progress.correctInZone, zone.quota, ZONE_HINTS[zone.id]);
     // With a presenter, the prompt changes when a question is presented (after the burst or the card),
     // not when the session moves on.
     if (this.presenter === null) {

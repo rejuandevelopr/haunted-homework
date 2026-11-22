@@ -342,33 +342,51 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - Other task notes: wrong answer wax comes from `wrongAnswerWax(zone, relaxed)` in `rules/candle.ts` (Zone 1 and relaxed mode give 0). Zone 1 is the only zone `Game` can reach until task 14, so the 5 wax of Zones 2 to 4 is covered by the unit test of that function; task 14.4 must call `resetForZone` at each zone start (the start of a run already does). `__game` was already in the bundle check markers (task 3), so 13.4 needed no change to `check-prod-bundle.mjs`.
   - [x] 13.6 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "13: candle health and relight"
 
-- [ ] 14. [MUST] Zone worlds and Market Street as Zone 2 (Req 12.1, 12.2, 12.5 to 12.7, 14.1 to 14.4) Budget
-  - [ ] 14.1 `src/level/zoneWorlds.ts` (`ZoneWorldDef`, `ZONE_WORLDS`) and `src/game/ZoneWorlds.ts` (`build` with `parseLayout`, `buildLevel`, `buildColliders`, cached; `activate` swaps scene roots, embers and lantern lights)
+- [x] 14. [MUST] Zone worlds and Market Street as Zone 2 (Req 12.1, 12.2, 12.5 to 12.7, 14.1 to 14.4) Budget
+  - [x] 14.1 `src/level/zoneWorlds.ts` (`ZoneWorldDef`, `ZONE_WORLDS`) and `src/game/ZoneWorlds.ts` (`build` with `parseLayout`, `buildLevel`, `buildColliders`, cached; `activate` swaps scene roots, embers and lantern lights)
     - _Requirements: 12.1, 12.2_
-  - [ ] 14.2 `PlayerController.setWorld(options)` and `TimeOfDay.refresh()`; the existing `PlayerController.test.ts` passes unchanged
+  - [x] 14.2 `PlayerController.setWorld(options)` and `TimeOfDay.refresh()`; the existing `PlayerController.test.ts` passes unchanged
     - _Requirements: 12.2, 12.5_
-  - [ ] 14.3 Market Street def from `STREET_LAYOUT` with spawn, wisp area, station anchors, scroll anchor and skeleton spawns; layout test for empty floor and light pool spacing
+  - [x] 14.3 Market Street def from `STREET_LAYOUT` with spawn, wisp area, station anchors, scroll anchor and skeleton spawns; layout test for empty floor and light pool spacing
     - _Requirements: 14.1, 14.2, 14.4_
-  - [ ] 14.4 Zone transition: "Zone complete" banner, fade under 2 s in total, swap and teleport, `resetForZone`, `enterNextZone`, next question; background builds of later zones; hold on black if a zone is not ready
+  - [x] 14.4 Zone transition: "Zone complete" banner, fade under 2 s in total, swap and teleport, `resetForZone`, `enterNextZone`, next question; background builds of later zones; hold on black if a zone is not ready
     - _Requirements: 12.5, 12.6, 12.7_
-  - [ ] 14.5 `?zone=<n>` in `devTools.ts` (start in a zone with the earlier quotas counted)
+  - [x] 14.5 `?zone=<n>` in `devTools.ts` (start in a zone with the earlier quotas counted)
     - _Requirements: 20.7_
-  - [ ] 14.6 Budget: record draw calls in Market Street with 5 wisps
-  - [ ] 14.7 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "14: zone worlds and market street"
+  - [x] 14.6 Budget: record draw calls in Market Street with 5 wisps
+    - Task notes (Market Street is now Zone 2 from the zone world; `?screen=play&seed=1&perf=1&zone=2`, spawn pose, `window.__perf.drawCallsMax` over 3 s after 0.7 s to settle, Playwright Chrome at 1920x1080, devicePixelRatio 1; the wisp count was forced with the existing dev only hook `window.__wisps.show(n)`, no code was added; the world parchment stays shown in every row):
+      - Natural first question of seed 1 (4 wisps): 162 draw calls.
+      - 0 wisps: 158 draw calls.
+      - 1 wisp: 162 draw calls.
+      - 5 wisps: 162 draw calls. The difference from 1 wisp is 0 (limit 2 of requirement 19.6). Same numbers as the street stand in of task 11.7, so building Market Street as a zone world added no draw calls.
+      - Screenshot `.shots/14-6-market-5-wisps.png` confirms 5 wisps in view in Market Street (1/2, 2/3, 3/4, 4/5, 5/6, each with its shape marker) and the "Market Street" orders box. Far under the 280 fail line.
+      - Known limit: `show(n)` places the wisps at the Zone 1 anchor (`presentAnchorFor(0)`), which is why the dev wisps sit in the Market Street street here; the Zone 2 anchor is only used by the game's own questions. Both gave 162, so the count does not depend on it.
+  - [x] 14.7 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "14: zone worlds and market street"
 
-- [ ] 15. [MUST] Zone 1, Graveyard Gate (Req 13.1 to 13.6) Visual, Budget
-  - [ ] 15.1 Add the Kenney Graveyard Kit trees and any missing iron gate models to `kitRegistry.ts`, run `npm run assets:optimize --workspace apps/hollowmere` and `npm run assets:measure --workspace apps/hollowmere`, and add each model to `ASSETS.md`
+- [-] 15. [MUST] Zone 1, Graveyard Gate (Req 13.1 to 13.6) Visual, Budget
+  - [x] 15.1 Add the Kenney Graveyard Kit trees and any missing iron gate models to `kitRegistry.ts`, run `npm run assets:optimize --workspace apps/hollowmere` and `npm run assets:measure --workspace apps/hollowmere`, and add each model to `ASSETS.md`
     - _Requirements: 13.6, 21.7_
-  - [ ] 15.2 `src/level/graveyard.layout.ts` reusing the exported `graveyardEntries` and `fenceRun` helpers from `street.layout.ts`: fenced yard, iron gate, bare trees, gravestones, candle clusters every 8 to 12 m, Mortimer's radio on a grave; layout test for empty floor and light pool spacing
+  - [x] 15.2 `src/level/graveyard.layout.ts` reusing the exported `graveyardEntries` and `fenceRun` helpers from `street.layout.ts`: fenced yard, iron gate, bare trees, gravestones, candle clusters every 8 to 12 m, Mortimer's radio on a grave; layout test for empty floor and light pool spacing
     - _Requirements: 12.2, 12.9, 13.6_
-  - [ ] 15.3 Zone 1 rules in play: multiple choice only, wisps at 0.5 m/s or less, no skeletons, no wax loss, control hints in the orders box from the first frame
+  - [x] 15.3 Zone 1 rules in play: multiple choice only, wisps at 0.5 m/s or less, no skeletons, no wax loss, control hints in the orders box from the first frame
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5_
-  - [ ] 15.4 Property test: Zone 1 stays easy with the showcase pack
+  - [x] 15.4 Property test: Zone 1 stays easy with the showcase pack
     - **Property 11: Zone 1 stays easy with the showcase pack**
     - **Validates: Requirements 13.2**
-  - [ ] 15.5 Budget: record draw calls in the Graveyard Gate with 4 wisps
-  - [ ] 15.6 Visual: screenshot with `zone=1&seed=1`, compared with `zone1-graveyard.jpg` (iron gate and fence, bare trees, radio and subtitle bar, a question with 4 wisps with shape markers)
-  - [ ] 15.7 End of task: app tests, app typecheck, commit "15: graveyard gate"
+  - [x] 15.5 Budget: record draw calls in the Graveyard Gate with 4 wisps
+    - Task notes (`?screen=play&seed=1&perf=1&zone=1`, spawn pose, `window.__perf.drawCallsMax` after `__perf.reset()` once the scene had settled, Playwright Chrome at 1920x1080; headless Chrome here renders at about 1 to 10 fps, which does not change the draw call count):
+      - Natural first question of seed 1 (4 wisps, world parchment shown): 101 draw calls. Far under the 280 fail line, and under Market Street's 162 because the yard has no houses.
+      - The wisp count was not varied: `__wisps.show(n)` places its wisps at the look test street anchor, which is outside the yard view, so it would not measure the wisps here. The wisp cost is already fixed by task 14.6 (0 to 5 wisps differ by 0 draw calls).
+      - The radio adds 5 meshes (one per palette token), already included in the 101.
+  - [x] 15.6 Visual: screenshot with `zone=1&seed=1`, compared with `zone1-graveyard.jpg` (iron gate and fence, bare trees, radio and subtitle bar, a question with 4 wisps with shape markers)
+    - Task notes (screenshots `.shots/15-6-pass1.png`, `15-6-gate-clear.png` (no wisps), `15-6-side.png` (from the left of the yard, to see the gate pillars), `15-6-pass2.png` (final) and `15-6-subtitle.png` (subtitle bar), all 1920x1080, Playwright MCP at `?screen=play&zone=1&seed=1`; the subtitle was triggered with `window.__game.setWax(0)`, because Mortimer's Zone 1 intro line belongs to task 30):
+      - Matches `zone1-graveyard.jpg`: a spiked iron fence runs across the yard with two stone gate pillars and the gate between them, gravestones of several shapes on both sides and outside the fence, bare forked trees against the moonlit sky, warm candle pools and jack o' lanterns on cold blue ground, Mortimer's radio with a glowing dial on a grave at the lower left, the question scroll at the top, four answer wisps in front of the gate each with its shape marker (circle, square, triangle, diamond), the orders box with the control hints at the top left, candle badge, streak and score as in the concept. The subtitle bar sits above the bottom center, clear of the radio and the candle badge.
+      - Fixed: the radio was small in pass 1 (about 0.46 m wide, 130 px). It is now 1.5 times larger (`scale` on `RadioPlacement`), about 260 px, like the concept's radio in the lower left corner.
+      - Fixed: the layout test found a 4 by 4 m patch of empty floor in front of the spawn (x -4.25 to -0.25, z 31 to 35); a gravestone now stands there. The yard also needed a second grave row and the candles to keep the light pools 8 to 12 m apart.
+      - Left as is: the concept's gate has a tall arched iron top and large stone pillars; the kit only has the flat iron gate and a column, scaled up (gate 3 m, pillars 2.8 m), and the wisps stand in front of the gate as in the concept. The trees fork twice but have no thin twigs (stacked trunk sections only turn up to 15 degrees). The concept's fog is a little lighter, and its floor shows paving with grass; the yard floor is flat stone-blue slabs. The world parchment over the gate (shared with Market Street since task 11) repeats the HUD scroll and covers part of the moon; the concept shows only the HUD scroll. No Mortimer line shows at the start of the zone, which comes with task 30.
+      - Console: 0 errors, 0 warnings.
+    - Other task notes: the title still flies through Market Street (requirement 4.2), so `main.ts` builds both worlds before the title and `Game.quitToTitle` swaps Market Street back in (`TITLE_ZONE`); the first run activates the Graveyard Gate. The look test skeleton is hidden outside Market Street until task 18 replaces it. `graveyardEntries` and `fenceRun` were not exported before: they are now, with optional `ground`, `gateFence` and `yardWalls` parameters whose defaults keep the street layout unchanged. Property 11 holds for Zone 1 runs with at most 3 wrong answers: the showcase has only 4 multiple choice questions of difficulty 1, so a run with about 7 wrong answers would be served a difficulty 2 question (a limit of the pack, not of the rule).
+  - [x] 15.7 End of task: app tests, app typecheck, commit "15: graveyard gate"
 
 - [ ] 16. [MUST] Results screen and the end of the level (Req 18.1 to 18.11, 3.7, 12.10) Visual
   - [ ] 16.1 Results screen from `buildReport(session)`: score, `accuracyPercent`, longest streak, `starsFor` stars, every skill with "Mastered", "Practising" or "Needs help", the weakest skills with tips; "Play again" (new session, Zone 1), "Share report"

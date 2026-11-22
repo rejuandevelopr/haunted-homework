@@ -77,7 +77,7 @@ export const STREET_LAYOUT_BOUNDS: LayoutBounds = {
 // ---------------------------------------------------------------------------
 
 /** Deterministic random numbers (mulberry32), so the layout is the same every load. */
-function rng(seed: number): () => number {
+export function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -90,7 +90,7 @@ function rng(seed: number): () => number {
 
 const round = (n: number): number => Math.round(n * 1000) / 1000 + 0;
 
-function entry(kit: KitKey, x: number, y: number, z: number, rotY = 0, scale = 1, rotZ = 0): LayoutEntry {
+export function entry(kit: KitKey, x: number, y: number, z: number, rotY = 0, scale = 1, rotZ = 0): LayoutEntry {
   const e: LayoutEntry = { kit, pos: [round(x), round(y), round(z)], rotY: round(rotY) };
   if (rotZ !== 0) e.rotZ = round(rotZ);
   if (scale !== 1) e.scale = round(scale);
@@ -101,7 +101,7 @@ function entry(kit: KitKey, x: number, y: number, z: number, rotY = 0, scale = 1
  * Places a prop so the center of its ground footprint lands on (x, z), whatever
  * the model's own pivot. Most kit pivots sit off center (fences, candles).
  */
-function prop(kit: KitKey, x: number, z: number, rotY = 0, scale = 1, y = groundY(x, z)): LayoutEntry {
+export function prop(kit: KitKey, x: number, z: number, rotY = 0, scale = 1, y = groundY(x, z)): LayoutEntry {
   const { min, max } = KIT_BOUNDS[kit];
   const cx = ((min[0] + max[0]) / 2) * scale;
   const cz = ((min[2] + max[2]) / 2) * scale;
@@ -382,7 +382,17 @@ function groundEntries(): LayoutEntry[] {
 // ---------------------------------------------------------------------------
 
 /** A straight fence run from (x0, z0) to (x1, z1), panels of `scale` meters. */
-function fenceRun(x0: number, z0: number, x1: number, z1: number, scale: number, gateAt = -1, brokenAt: readonly number[] = []): LayoutEntry[] {
+export function fenceRun(
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  scale: number,
+  gateAt = -1,
+  brokenAt: readonly number[] = [],
+  /** Floor height at (x, z). Default: the street's ground. */
+  ground: (x: number, z: number) => number = groundY,
+): LayoutEntry[] {
   const out: LayoutEntry[] = [];
   const length = Math.hypot(x1 - x0, z1 - z0);
   const count = Math.max(1, Math.round(length / scale));
@@ -391,21 +401,44 @@ function fenceRun(x0: number, z0: number, x1: number, z1: number, scale: number,
   for (let i = 0; i < count; i += 1) {
     const f = (i + 0.5) / count;
     const kit: KitKey = i === gateAt ? 'fence_gate' : brokenAt.includes(i) ? 'fence_broken' : 'fence';
-    out.push(prop(kit, x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, rotY, scale));
+    const x = x0 + (x1 - x0) * f;
+    const z = z0 + (z1 - z0) * f;
+    out.push(prop(kit, x, z, rotY, scale, ground(x, z)));
   }
   return out;
 }
 
-function graveyardEntries(): LayoutEntry[] {
+/** What `graveyardEntries` builds. The street uses the defaults. */
+export interface GraveyardOptions {
+  /** Floor height at (x, z) under every prop. Default: the street's ground. */
+  readonly ground?: (x: number, z: number) => number;
+  /** The low iron fence with the gate across the street at z 21.4. Default true. */
+  readonly gateFence?: boolean;
+  /** The stone walls that close the yard behind the start (back wall and both sides). Default true. */
+  readonly yardWalls?: boolean;
+}
+
+/**
+ * The graveyard of the look test street: the plot of graves on the left at the start (z 12 to 20), the
+ * iron fence with the gate across the street, and the graves, pumpkins and candles behind it. The
+ * Graveyard Gate zone (graveyard.layout.ts) reuses it with its own floor, its own taller gate and its
+ * own yard walls.
+ */
+export function graveyardEntries(options: GraveyardOptions = {}): LayoutEntry[] {
+  const ground = options.ground ?? groundY;
+  const withGateFence = options.gateFence ?? true;
+  const withYardWalls = options.yardWalls ?? true;
   const out: LayoutEntry[] = [];
   const random = rng(77);
   const wobble = (): number => (random() - 0.5) * 0.3;
+  // Same as `prop`, standing on this call's floor.
+  const stand = (kit: KitKey, x: number, z: number, rotY = 0, scale = 1): LayoutEntry => prop(kit, x, z, rotY, scale, ground(x, z));
 
   // Left plot (z 12 to 20): stone back wall, fence along the street, graves inside.
   for (let z = 20 - MODULE / 2; z > 12; z -= MODULE) {
     out.push(entry('wall_stone', -9 - MODULE / 2, 0, z, 0, MODULE));
   }
-  out.push(...fenceRun(-4.2, 20, -4.2, 12.2, 1.35, 2, [4]));
+  out.push(...fenceRun(-4.2, 20, -4.2, 12.2, 1.35, 2, [4], ground));
   const plotGraves: [KitKey, number, number, number][] = [
     ['grave_cross', -5.4, 18.6, 1.5],
     ['grave_round', -6.9, 18.9, 1.7],
@@ -416,22 +449,24 @@ function graveyardEntries(): LayoutEntry[] {
     ['grave_mound', -7.8, 13.4, 0.55],
     ['grave_round', -6.6, 12.9, 1.5],
   ];
-  for (const [kit, x, z, scale] of plotGraves) out.push(prop(kit, x, z, Math.PI / 2 + wobble(), scale));
-  out.push(prop('pumpkin_small', -6.2, 17.3, 0.4, 0.55));
-  out.push(prop('pumpkin', -8.2, 19.2, 1.1, 0.5));
+  for (const [kit, x, z, scale] of plotGraves) out.push(stand(kit, x, z, Math.PI / 2 + wobble(), scale));
+  out.push(stand('pumpkin_small', -6.2, 17.3, 0.4, 0.55));
+  out.push(stand('pumpkin', -8.2, 19.2, 1.1, 0.5));
 
   // Behind the start: an iron fence across the street with the gate in the middle,
   // graves beyond it, a stone wall closing the view.
-  out.push(...fenceRun(-4.5, 21.4, 4.5, 21.4, 1.5, 3, [1]));
-  for (let x = -9 - MODULE / 2; x < 9; x += MODULE) {
-    out.push(entry('wall_stone', x + MODULE / 2, 0, 29 + MODULE / 2, Math.PI / 2, MODULE));
-  }
-  // Right side of the graveyard (the right house row starts at z 20).
-  for (let z = 20 + MODULE / 2; z < 29; z += MODULE) {
-    out.push(entry('wall_stone', STREET.halfWidth + MODULE / 2, 0, z, Math.PI, MODULE));
-  }
-  for (let z = 20 + MODULE / 2; z < 29; z += MODULE) {
-    out.push(entry('wall_stone', -9 - MODULE / 2, 0, z, 0, MODULE));
+  if (withGateFence) out.push(...fenceRun(-4.5, 21.4, 4.5, 21.4, 1.5, 3, [1], ground));
+  if (withYardWalls) {
+    for (let x = -9 - MODULE / 2; x < 9; x += MODULE) {
+      out.push(entry('wall_stone', x + MODULE / 2, 0, 29 + MODULE / 2, Math.PI / 2, MODULE));
+    }
+    // Right side of the graveyard (the right house row starts at z 20).
+    for (let z = 20 + MODULE / 2; z < 29; z += MODULE) {
+      out.push(entry('wall_stone', STREET.halfWidth + MODULE / 2, 0, z, Math.PI, MODULE));
+    }
+    for (let z = 20 + MODULE / 2; z < 29; z += MODULE) {
+      out.push(entry('wall_stone', -9 - MODULE / 2, 0, z, 0, MODULE));
+    }
   }
   const gateGraves: [KitKey, number, number, number][] = [
     ['grave_cross', -2.8, 23.2, 1.5],
@@ -444,9 +479,9 @@ function graveyardEntries(): LayoutEntry[] {
     ['grave_cross', 2.4, 27.4, 1.5],
     ['grave_round', -5.8, 27.5, 1.6],
   ];
-  for (const [kit, x, z, scale] of gateGraves) out.push(prop(kit, x, z, wobble(), scale));
+  for (const [kit, x, z, scale] of gateGraves) out.push(stand(kit, x, z, wobble(), scale));
   // Candles by the gate: the light pool of the graveyard.
-  out.push(prop('candle_cluster', -1.9, 22.0, 0.3, 0.8));
+  out.push(stand('candle_cluster', -1.9, 22.0, 0.3, 0.8));
   return out;
 }
 

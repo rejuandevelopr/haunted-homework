@@ -7,6 +7,7 @@ import type { AssetLoader } from '../core/AssetLoader';
 import type { PlayerOptions } from '../entities/PlayerController';
 import { buildColliders, type LevelColliders } from '../level/colliders';
 import { parseLayout } from '../level/layout';
+import { buildRadio } from '../level/radioProp';
 import { buildLevel, type BuiltLevel } from '../level/SceneBuilder';
 import { ZONE_WORLDS, type ZoneWorldDef } from '../level/zoneWorlds';
 import { Embers } from '../render/Embers';
@@ -180,6 +181,8 @@ export class ZoneWorlds {
     // Every layout passes the parser before it reaches the scene builder.
     const entries = parseLayout(def.layout, def.layoutBounds);
     const level = await buildLevel(entries, this.assets, def.cobbles ? { cobbles: def.cobbles } : {});
+    // Mortimer's radio is code made, so it joins the level root here instead of coming from the layout.
+    if (def.radio) level.root.add(buildRadio(def.radio));
     const colliders = buildColliders(entries);
     // Warm light only at the lanterns nearest the camera; the rest glow through their emissive glass.
     const lanternLights = new LanternLights(level.pointLights);

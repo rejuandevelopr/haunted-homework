@@ -130,11 +130,24 @@ export const KIT_REGISTRY = {
   grave_round: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/gravestone-round.glb', category: 'prop', remap: 'stone' },
   grave_mound: { path: 'models/KayKit_HalloweenBits_1.0_FREE/Assets/gltf/grave_A.glb', category: 'prop', remap: 'stone' },
   coffin: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/coffin.glb', category: 'prop', remap: 'wood' },
+  // Graveyard Gate (Zone 1) gravestones: a broken slab, a wide slab and a bevelled slab
+  grave_broken: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/gravestone-broken.glb', category: 'prop', remap: 'stone' },
+  grave_wide: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/gravestone-wide.glb', category: 'prop', remap: 'stone' },
+  grave_bevel: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/gravestone-bevel.glb', category: 'prop', remap: 'stone' },
 
   // Fences
   fence: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/iron-fence.glb', category: 'prop', remap: 'iron' },
   fence_gate: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/iron-fence-border-gate.glb', category: 'prop', remap: 'iron' },
   fence_broken: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/iron-fence-damaged.glb', category: 'prop', remap: 'iron' },
+  // Stone gate pillar with an iron finial: stands at each side of the Graveyard Gate
+  fence_column: {
+    path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/iron-fence-border-column.glb',
+    category: 'prop',
+    remap: 'iron',
+  },
+
+  // Bare trees of the Graveyard Gate: tapering stacks of this trunk section (dark wood remap)
+  tree_trunk_long: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/trunk-long.glb', category: 'prop', remap: 'wood' },
 
   // KayKit Skeletons: enemies plus the shared Rig_Medium animation clips
   skeleton: {

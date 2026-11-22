@@ -13,7 +13,7 @@ import { Vfx } from './entities/Vfx';
 import { Wisps } from './entities/Wisps';
 import { loadScrollFont, WorldScroll } from './entities/WorldScroll';
 import { CameraAim } from './game/CameraAim';
-import { Game, type GameZones } from './game/Game';
+import { Game, TITLE_ZONE, type GameZones } from './game/Game';
 import { QuestionPresenter } from './game/QuestionPresenter';
 import { randomSeed } from './game/SessionHost';
 import { ZoneWorlds, type ZoneStage } from './game/ZoneWorlds';
@@ -76,11 +76,14 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   // the colliders, the lantern lights and the embers (design 6.1). Built worlds are cached and kept.
   const assets = new AssetLoader();
   const zoneWorlds = new ZoneWorlds(assets);
-  // The first zone of the level that has a world also stands behind the title.
+  // The first zone of the level that has a world (the Graveyard Gate) is where a run starts. The title
+  // flies through Market Street (requirement 4.2), so that world is built too and stands behind the title.
   const firstZone = LEVEL_ZONES.find((zone) => zoneWorlds.has(zone.id));
   if (!firstZone) throw new Error('No zone world is defined.');
+  const titleZone = zoneWorlds.has(TITLE_ZONE) ? TITLE_ZONE : firstZone.id;
   // The sign font loads with the models, so the first answer signs are measured and drawn with it.
-  const [firstWorld, skeleton] = await Promise.all([
+  const [titleWorld, , skeleton] = await Promise.all([
+    zoneWorlds.build(titleZone),
     zoneWorlds.build(firstZone.id),
     EnemyPreview.load(assets),
     loadSignFont(),
@@ -94,9 +97,9 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   // WASD and mouse look (click the canvas to lock the pointer). A zone change gives it the next world.
   const lockHint = document.getElementById('lock-hint');
   const player = new PlayerController(camera, {
-    bvh: firstWorld.colliders.bvh,
-    bounds: firstWorld.def.walkBounds,
-    groundHeight: firstWorld.def.groundHeight,
+    bvh: titleWorld.colliders.bvh,
+    bounds: titleWorld.def.walkBounds,
+    groundHeight: titleWorld.def.groundHeight,
   });
 
   // The comic sprites of a correct burst and a wrong puff: one pool, one instanced draw, in the overlay
@@ -111,7 +114,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   // ray against the targets, stopped by the street's colliders.
   const blaster = new Blaster(camera, buildBlasterModel(createBlasterMaterials()), { hemisphere, keyLight });
   viewmodel.add(blaster.object);
-  const aim = new CameraAim(camera, firstWorld.colliders.bvh);
+  const aim = new CameraAim(camera, titleWorld.colliders.bvh);
 
   // The Answer Wisps: two instanced meshes (bodies and signs) and the shared sign atlas. Hidden until
   // a multiple choice question is presented.
@@ -125,7 +128,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
 
   // The play area for the shadow map: the box around every layout entry, so the whole
   // zone casts and receives shadows. The frustum is fitted to it, and a zone change refits it.
-  const shadowArea = firstWorld.level.bounds.clone();
+  const shadowArea = titleWorld.level.bounds.clone();
 
   const timeOfDay = new TimeOfDay(
     {
@@ -155,8 +158,8 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     },
     wispArea: (zone) => ZONE_WORLDS[zone]?.wispArea,
   };
-  // The first zone is in the scene before the warm up below, so its materials compile with it.
-  zones.activate(firstZone.id);
+  // The title world is in the scene before the warm up below, so its materials compile with it.
+  zones.activate(titleZone);
 
   // Warm up the hidden wisp and parchment meshes once at load: compile their shaders and upload their
   // canvas textures now, so presenting the first question does not stall on it.
@@ -245,6 +248,8 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     world: {
       update(simDt, elapsed) {
         skeleton.update(simDt);
+        // The look test skeleton stands in the street only: the Graveyard Gate has no skeletons (requirement 13.4).
+        skeleton.visible = zoneWorlds.active?.def.zone === 'marketStreet';
         sky.update(elapsed);
         // The embers and the lantern lights of the world that is in the scene.
         zoneWorlds.update(elapsed, camera.position);

@@ -7,10 +7,11 @@ import { DEFAULT_SETTINGS, type Settings } from '../rules/settings';
 import { ZONES, type ZoneId } from '../rules/zones';
 import type { TransitionPhase } from '../rules/zoneTransition';
 import type { CardContent } from '../ui/answerText';
-import { ZONE_GOALS } from '../ui/hudModel';
+import { ZONE_GOALS, ZONE_HINTS } from '../ui/hudModel';
 import {
   Game,
   MAX_FRAME_SECONDS,
+  TITLE_ZONE,
   type GameContext,
   type GameHud,
   type GamePresenter,
@@ -429,7 +430,8 @@ describe('Game HUD', () => {
   it('shows the new run at once: Zone 1 orders, the session question, a full candle, streak and score 0', () => {
     const { game, hud } = makePlaying();
     const zone = ZONES[0];
-    expect(hud.orders).toEqual([zone.name, ZONE_GOALS[zone.id], 0, zone.quota]);
+    // Zone 1 shows the control hints from the first frame (requirement 13.5).
+    expect(hud.orders).toEqual([zone.name, ZONE_GOALS[zone.id], 0, zone.quota, ZONE_HINTS.graveyardGate]);
     expect(hud.question).toEqual([game.host.state.current?.question.prompt, false]);
     expect(hud.wax).toBe(MAX_WAX);
     expect(hud.streak).toBe(0);
@@ -1297,5 +1299,45 @@ describe('Game zone transition', () => {
     expect(h.game.screen).toBe('zoneTransition');
     runUntil(h.game, () => h.game.screen === 'playing');
     expect(h.game.screen).toBe('playing');
+  });
+});
+
+describe('Game Zone 1, Graveyard Gate', () => {
+  const both: ZoneId[] = ['graveyardGate', 'marketStreet'];
+
+  it('starts the run in the Graveyard Gate with wisps that drift at 0.5 m/s or less (requirement 13.3)', () => {
+    const { zones, state } = fakeZones(both, both);
+    const h = makeZoneGame(zones, undefined);
+    expect(state.activated).toEqual(['graveyardGate']);
+    expect(h.game.progress.zoneIndex).toBe(0);
+    expect(h.presented.at(-1)?.speed).toBeLessThanOrEqual(0.5);
+    expect(h.presented.at(-1)?.type).toBe('multipleChoice');
+  });
+
+  it('shows the move, aim and shoot hints in the orders box from the first frame, and none in Market Street (requirement 13.5)', () => {
+    const { zones } = fakeZones(both, both);
+    const h = makeZoneGame(zones, undefined);
+    // Before any frame ran: the run start already wrote the HUD.
+    const hints = h.hud.orders?.[4] as readonly string[] | undefined;
+    expect(hints).toBe(ZONE_HINTS.graveyardGate);
+    for (const word of [/move/i, /aim/i, /shoot/i]) expect(hints?.some((hint) => word.test(hint))).toBe(true);
+    h.game.frame(0.016);
+    expect(h.hud.orders?.[4]).toBe(ZONE_HINTS.graveyardGate);
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    runUntil(h.game, () => h.game.screen === 'playing');
+    expect(h.game.progress.zoneIndex).toBe(1);
+    h.game.frame(0.016);
+    expect(h.hud.orders).toEqual(['Market Street', ZONE_GOALS.marketStreet, 0, 3]);
+  });
+
+  it('puts Market Street behind the title again after a run in the Graveyard Gate', () => {
+    const { zones, state } = fakeZones(both, both);
+    const h = makeZoneGame(zones, undefined);
+    state.activated.length = 0;
+    escape(h.game);
+    h.game.quitToTitle();
+    expect(state.activated).toEqual([TITLE_ZONE]);
+    expect(TITLE_ZONE).toBe('marketStreet');
   });
 });

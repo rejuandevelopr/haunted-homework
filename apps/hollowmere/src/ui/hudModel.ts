@@ -81,6 +81,15 @@ export const ZONE_GOALS: Readonly<Record<ZoneId, string>> = {
   bellTower: "Crack the Pumpkin Warden's shell",
 };
 
+/**
+ * Control hints under the goal in the orders box (requirement 13.5): move, aim and shoot, for Zone 1 only.
+ * They show from the first frame of play and stay for the whole zone. Zones without an entry show none.
+ * One fixed array per zone, so the per frame HUD sync passes the same reference every frame.
+ */
+export const ZONE_HINTS: Readonly<Partial<Record<ZoneId, readonly string[]>>> = {
+  graveyardGate: ['WASD to move', 'Mouse or arrow keys to aim', 'Click or Space to shoot', 'Keys 1 to 4 shoot a ghost'],
+};
+
 /** True when both lists hold the same strings in the same order. */
 export function sameStrings(a: readonly string[], b: readonly string[]): boolean {
   if (a === b) return true;

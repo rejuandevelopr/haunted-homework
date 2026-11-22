@@ -5,7 +5,9 @@ import type { ZoneId } from '../rules/zones';
 import type { WispArea } from '../rules/wispPath';
 import type { CobbleStreet } from './cobbles';
 import type { LayoutBounds, LayoutEntry, Vec3 } from './layout';
+import { GRAVEYARD_GATE_WORLD } from './graveyardGate';
 import { MARKET_STREET_WORLD } from './marketStreet';
+import type { RadioPlacement } from './radioProp';
 
 /** Where the player starts a zone. `yaw` 0 looks down -Z. */
 export interface ZoneSpawn {
@@ -37,6 +39,8 @@ export interface ZoneWorldDef {
   readonly skeletonSpawns: readonly Vec3[];
   /** Street lamp positions, for the dawn lamps (SHOULD tier, requirement 26.10). */
   readonly streetLamps: readonly Vec3[];
+  /** Mortimer's radio, built in code and added to the level (Graveyard Gate only). */
+  readonly radio?: RadioPlacement;
   // `cryptStations` joins with the Crypt definition (task 22.3), when `StationId` exists.
 }
 
@@ -46,5 +50,6 @@ export interface ZoneWorldDef {
  * world yet, and `LEVEL_ZONES` lists only zones that have one.
  */
 export const ZONE_WORLDS: Readonly<Partial<Record<ZoneId, ZoneWorldDef>>> = {
+  graveyardGate: GRAVEYARD_GATE_WORLD,
   marketStreet: MARKET_STREET_WORLD,
 };
