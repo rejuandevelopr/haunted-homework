@@ -87,6 +87,10 @@
     "12.5 Property test: the explanation card teaches the right answer": {
       "status": "passed",
       "lastRunTimestamp": 1795298082526
+    },
+    "15.4 Property test: Zone 1 stays easy with the showcase pack": {
+      "status": "passed",
+      "lastRunTimestamp": 1795363529273
     }
   },
   "executionHistory": {
@@ -834,6 +838,109 @@
         "executionId": "b4de9cff-4401-4fc7-bee1-80b1615ea821",
         "chatSessionId": "sess_36ef23bf-a673-4b7a-b0bd-f2fc072e2ff5",
         "timestamp": 1795300220789
+      }
+    ],
+    "14. [MUST] Zone worlds and Market Street as Zone 2 (Req 12.1, 12.2, 12.5 to 12.7, 14.1 to 14.4) Budget": [
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795360689347
+      },
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795362259885
+      }
+    ],
+    "14.1 `src/level/zoneWorlds.ts` (`ZoneWorldDef`, `ZONE_WORLDS`) and `src/game/ZoneWorlds.ts` (`build` with `parseLayout`, `buildLevel`, `buildColliders`, cached; `activate` swaps scene roots, embers and lantern lights)": [
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795360704745
+      },
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795360908120
+      }
+    ],
+    "14.2 `PlayerController.setWorld(options)` and `TimeOfDay.refresh()`; the existing `PlayerController.test.ts` passes unchanged": [
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795360914338
+      },
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795360972320
+      }
+    ],
+    "14.3 Market Street def from `STREET_LAYOUT` with spawn, wisp area, station anchors, scroll anchor and skeleton spawns; layout test for empty floor and light pool spacing": [
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795360973636
+      },
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795361116914
+      }
+    ],
+    "14.4 Zone transition: \"Zone complete\" banner, fade under 2 s in total, swap and teleport, `resetForZone`, `enterNextZone`, next question; background builds of later zones; hold on black if a zone is not ready": [
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795361117757
+      },
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795361887201
+      }
+    ],
+    "14.5 `?zone=<n>` in `devTools.ts` (start in a zone with the earlier quotas counted)": [
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795361887285
+      },
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795362068024
+      }
+    ],
+    "14.6 Budget: record draw calls in Market Street with 5 wisps": [
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795362068094
+      }
+    ],
+    "14.7 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit \"14: zone worlds and market street\"": [
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795362173926
+      },
+      {
+        "executionId": "dbb7ddbe-024e-4077-bd7f-6c5d456e54c2",
+        "chatSessionId": "sess_9f774a8b-05f3-41f4-be2a-2fbc8243be9e",
+        "timestamp": 1795362259839
+      }
+    ],
+    "15. [MUST] Zone 1, Graveyard Gate (Req 13.1 to 13.6) Visual, Budget": [
+      {
+        "executionId": "b901b7d7-017d-4c40-8181-36eff3827f14",
+        "chatSessionId": "sess_cf6bdead-8fb7-4729-8689-93028765df22",
+        "timestamp": 1795362515860
+      },
+      {
+        "executionId": "b901b7d7-017d-4c40-8181-36eff3827f14",
+        "chatSessionId": "sess_cf6bdead-8fb7-4729-8689-93028765df22",
+        "timestamp": 1795363902945
       }
     ]
   }

@@ -363,7 +363,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Known limit: `show(n)` places the wisps at the Zone 1 anchor (`presentAnchorFor(0)`), which is why the dev wisps sit in the Market Street street here; the Zone 2 anchor is only used by the game's own questions. Both gave 162, so the count does not depend on it.
   - [x] 14.7 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit "14: zone worlds and market street"
 
-- [-] 15. [MUST] Zone 1, Graveyard Gate (Req 13.1 to 13.6) Visual, Budget
+- [x] 15. [MUST] Zone 1, Graveyard Gate (Req 13.1 to 13.6) Visual, Budget
   - [x] 15.1 Add the Kenney Graveyard Kit trees and any missing iron gate models to `kitRegistry.ts`, run `npm run assets:optimize --workspace apps/hollowmere` and `npm run assets:measure --workspace apps/hollowmere`, and add each model to `ASSETS.md`
     - _Requirements: 13.6, 21.7_
   - [x] 15.2 `src/level/graveyard.layout.ts` reusing the exported `graveyardEntries` and `fenceRun` helpers from `street.layout.ts`: fenced yard, iron gate, bare trees, gravestones, candle clusters every 8 to 12 m, Mortimer's radio on a grave; layout test for empty floor and light pool spacing
