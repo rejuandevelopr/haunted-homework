@@ -425,28 +425,28 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
   - Confirm no console errors and `npm run check:prod --workspace apps/hollowmere` passes
   - Run app tests and app typecheck; ask the user if questions arise; commit "17: end to end checkpoint" if any fixes were made
 
-- [ ] 18. [MUST] Skeleton rules: capsule body, brain and director (Req 10.1, 10.3 to 10.11, 10.14, 21.5)
-  - [ ] 18.1 Extract the capsule collision of `PlayerController` into `src/entities/CapsuleBody.ts` (same algorithm, radius as a parameter); `PlayerController` delegates to it and `PlayerController.test.ts` passes unchanged
+- [-] 18. [MUST] Skeleton rules: capsule body, brain and director (Req 10.1, 10.3 to 10.11, 10.14, 21.5)
+  - [x] 18.1 Extract the capsule collision of `PlayerController` into `src/entities/CapsuleBody.ts` (same algorithm, radius as a parameter); `PlayerController` delegates to it and `PlayerController.test.ts` passes unchanged
     - _Requirements: 10.11_
-  - [ ] 18.2 Property test: capsules never end up inside colliders
+  - [x] 18.2 Property test: capsules never end up inside colliders
     - **Property 18: Capsules never end up inside colliders**
     - **Validates: Requirements 10.11**
-  - [ ] 18.3 `src/rules/skeletonBrain.ts` with the modes, constants and transitions of design section 3.4 (`hit`, `collapse`, `step`, `canDamage`, `isShootable`); only `zoneCleared` leads to `inactive`
+  - [x] 18.3 `src/rules/skeletonBrain.ts` with the modes, constants and transitions of design section 3.4 (`hit`, `collapse`, `step`, `canDamage`, `isShootable`); only `zoneCleared` leads to `inactive`
     - _Requirements: 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10_
-  - [ ] 18.4 Property test: skeletons follow the state machine and are never removed by the blaster
+  - [x] 18.4 Property test: skeletons follow the state machine and are never removed by the blaster
     - **Property 15: Skeletons follow the state machine and are never removed by the blaster**
     - **Validates: Requirements 10.3, 10.4, 10.5, 10.6, 10.7, 10.9, 10.10**
-  - [ ] 18.5 `collapseInRange(brains, px, pz, radius)` in `skeletonBrain.ts`
+  - [x] 18.5 `collapseInRange(brains, px, pz, radius)` in `skeletonBrain.ts`
     - _Requirements: 7.5, 10.8_
-  - [ ] 18.6 Property test: a correct answer collapses exactly the skeletons in range
+  - [x] 18.6 Property test: a correct answer collapses exactly the skeletons in range
     - **Property 16: A correct answer collapses exactly the skeletons in range**
     - **Validates: Requirements 7.5, 10.8, 22.5**
-  - [ ] 18.7 `src/rules/enemyDirector.ts` (cap from `ZONES`, 8 s spawn interval, bone piles count as alive)
+  - [x] 18.7 `src/rules/enemyDirector.ts` (cap from `ZONES`, 8 s spawn interval, bone piles count as alive)
     - _Requirements: 10.1, 10.14, 13.4_
-  - [ ] 18.8 Property test: the enemy director respects caps and the spawn interval
+  - [x] 18.8 Property test: the enemy director respects caps and the spawn interval
     - **Property 17: The enemy director respects caps and the spawn interval**
     - **Validates: Requirements 10.1, 10.14, 13.4, 23.5, 27.2**
-  - [ ] 18.9 End of task: app tests, app typecheck, commit "18: skeleton rules"
+  - [x] 18.9 End of task: app tests, app typecheck, commit "18: skeleton rules"
 
 - [ ] 19. [MUST] Skeletons in Market Street (Req 10.1 to 10.15) Visual, Budget
   - [ ] 19.1 Move the toonify setup and `findIdleClip` (generalised to `findClip`) from `EnemyPreview` into `src/entities/characterModel.ts`, used by both; `EnemyPreview` tests still pass
