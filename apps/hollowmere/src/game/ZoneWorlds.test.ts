@@ -104,6 +104,19 @@ describe('ZoneWorlds.build', () => {
   });
 });
 
+describe('ZoneWorlds doors', () => {
+  it('adds the door slabs of a definition to the level root and keeps them by id', async () => {
+    const door = { id: 'orderDoor', x: 0, z: 4, rotY: 0, width: 2.4, height: 3.2 } as const;
+    const { worlds } = setup({ crypt: def('crypt', { doors: [door] }), marketStreet: def('marketStreet') });
+    const crypt = await worlds.build('crypt');
+    expect(Object.keys(crypt.doors)).toEqual(['orderDoor']);
+    expect(crypt.level.root.children).toContain(crypt.doors.orderDoor!.root);
+    expect(crypt.doors.orderDoor!.root.position.z).toBe(4);
+    // A zone without doors has none.
+    expect((await worlds.build('marketStreet')).doors).toEqual({});
+  });
+});
+
 describe('ZoneWorlds.buildLater', () => {
   it('builds the later zones one at a time from the scheduler, and skips built zones and zones without a world', async () => {
     const { worlds } = setup({ marketStreet: def('marketStreet'), graveyardGate: def('graveyardGate'), crypt: def('crypt') });

@@ -6,7 +6,7 @@ import { presentAnchorFor } from '../game/zoneAnchors';
 import { TIME_OF_DAY_SCRUB_RATE, type TimeOfDay } from '../render/timeOfDay';
 import type { Renderer } from '../render/Renderer';
 import type { SkeletonBrain } from '../rules/skeletonBrain';
-import { LEVEL_ZONES, ZONES, type ZoneId } from '../rules/zones';
+import { LEVEL_ZONES, ZONES, type ZoneId, type ZoneRule } from '../rules/zones';
 import { Debug, type DebugHud } from '../ui/Debug';
 import { DEBUG_REFRESH_SECONDS } from '../ui/debugModel';
 import { PerfStats, emptyPerfSnapshot, type PerfSnapshot } from './perfStats';
@@ -224,6 +224,20 @@ export function resolveStartZone(
   return first < 0 ? null : { index: first, fellBack: true };
 }
 
+/**
+ * Dev only, until task 23.4 lists The Crypt in `LEVEL_ZONES`: so that `?zone=3` can reach the Crypt world,
+ * adds the Crypt rule to the end of the level list when the list is a prefix that ends at Market Street and
+ * the Crypt has a world. It does nothing once the Crypt is listed, or when the list has other zones. Returns
+ * true when it added the zone. Only the dev tools call it, so production builds never change the level.
+ */
+export function listCryptForDev(levelZones: ZoneRule[], hasWorld: (zone: ZoneId) => boolean): boolean {
+  const crypt = ZONES[2];
+  if (levelZones.some((zone) => zone.id === crypt.id) || !hasWorld(crypt.id)) return false;
+  if (levelZones.length !== 2 || levelZones[1]!.id !== ZONES[1].id) return false;
+  levelZones.push(crypt);
+  return true;
+}
+
 export function installDevTools(context: DevToolsContext): DevTools {
   const { renderer, hud, player, camera, timeOfDay, wisps, skeletons, game } = context;
   const params = new URLSearchParams(window.location.search);
@@ -342,6 +356,7 @@ export function installDevTools(context: DevToolsContext): DevTools {
   if (zoneValue !== null && zoneNumber === null) {
     console.warn('[dev] ?zone=' + zoneValue + ' is not a zone number from 1 to 4, so it is ignored.');
   }
+  if (zoneNumber === 3) listCryptForDev(LEVEL_ZONES as ZoneRule[], context.hasZoneWorld);
   const start = resolveStartZone(zoneNumber, LEVEL_ZONES, context.hasZoneWorld);
   if (start?.fellBack) {
     console.warn(

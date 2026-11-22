@@ -5,6 +5,9 @@ import type { ZoneId } from '../rules/zones';
 import type { WispArea } from '../rules/wispPath';
 import type { CobbleStreet } from './cobbles';
 import type { LayoutBounds, LayoutEntry, Vec3 } from './layout';
+import type { CryptStationName } from './crypt.layout';
+import { CRYPT_WORLD } from './crypt';
+import type { DoorPlacement } from './doorSlabs';
 import { GRAVEYARD_GATE_WORLD } from './graveyardGate';
 import { MARKET_STREET_WORLD } from './marketStreet';
 import type { RadioPlacement } from './radioProp';
@@ -41,7 +44,15 @@ export interface ZoneWorldDef {
   readonly streetLamps: readonly Vec3[];
   /** Mortimer's radio, built in code and added to the level (Graveyard Gate only). */
   readonly radio?: RadioPlacement;
-  // `cryptStations` joins with the Crypt definition (task 22.3), when `StationId` exists.
+  /**
+   * The three Crypt stations (design 3.6 `StationId`, same names as `CryptStationName`): `anchor` is the ground
+   * point of the mechanic, `door` the point that shows the station is open. The Crypt only.
+   */
+  readonly cryptStations?: Readonly<Record<CryptStationName, { readonly anchor: Vec3; readonly door: Vec3 }>>;
+  /** Code made door slabs (`buildDoorSlab`), added to the level root by `ZoneWorlds`. The Crypt only. */
+  readonly doors?: readonly DoorPlacement[];
+  /** Where the player leaves the zone: the exit door of the Crypt. The Crypt only. */
+  readonly exit?: Vec3;
 }
 
 /**
@@ -52,4 +63,5 @@ export interface ZoneWorldDef {
 export const ZONE_WORLDS: Readonly<Partial<Record<ZoneId, ZoneWorldDef>>> = {
   graveyardGate: GRAVEYARD_GATE_WORLD,
   marketStreet: MARKET_STREET_WORLD,
+  crypt: CRYPT_WORLD,
 };

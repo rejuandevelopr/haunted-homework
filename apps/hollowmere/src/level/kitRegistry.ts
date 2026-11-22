@@ -8,7 +8,7 @@
  * `assets/models`.
  *
  * Scope: only what Hollowmere Lane needs (buildings, cobblestone, lanterns,
- * pumpkins, graves, fences, skeletons). The game loads a model only when a
+ * pumpkins, graves, fences, crypt stonework, skeletons). The game loads a model only when a
  * level layout references its key, never a whole folder. Keep the sum of all
  * entries well under the 15 MB first load budget.
  *
@@ -148,6 +148,25 @@ export const KIT_REGISTRY = {
 
   // Bare trees of the Graveyard Gate: tapering stacks of this trunk section (dark wood remap)
   tree_trunk_long: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/trunk-long.glb', category: 'prop', remap: 'wood' },
+
+  // The Crypt (Zone 3): vaulted stone hall. Walls and pillars are scaled up in the layout
+  // (one wall piece is 1 m wide and 0.725 m high at scale 1). The `stone` remap turns every
+  // lavender grey, and the few orange trim texels of the large pillar, into stone tokens.
+  crypt_wall: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/stone-wall.glb', category: 'building', remap: 'stone' },
+  crypt_wall_column: {
+    path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/stone-wall-column.glb',
+    category: 'building',
+    remap: 'stone',
+  },
+  crypt_wall_damaged: {
+    path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/stone-wall-damaged.glb',
+    category: 'building',
+    remap: 'stone',
+  },
+  crypt_pillar: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/pillar-square.glb', category: 'building', remap: 'stone' },
+  crypt_pillar_large: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/pillar-large.glb', category: 'building', remap: 'stone' },
+  // Stone altar slab
+  crypt_altar: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/altar-stone.glb', category: 'prop', remap: 'stone' },
 
   // KayKit Skeletons: enemies plus the shared Rig_Medium animation clips
   skeleton: {

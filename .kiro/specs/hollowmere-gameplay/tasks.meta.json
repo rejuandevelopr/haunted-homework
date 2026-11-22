@@ -1213,6 +1213,63 @@
         "chatSessionId": "sess_454b1b56-dc80-49ff-b11f-3d90ad2731f6",
         "timestamp": 1795380984895
       }
+    ],
+    "22.1 Add the Kenney Graveyard Kit crypt walls, pillars, altar and stone wall models to `kitRegistry.ts`, run the optimise and measure scripts, and add each model to `ASSETS.md`": [
+      {
+        "executionId": "8ce912eb-e1ea-41ea-85ca-5bd322528972",
+        "chatSessionId": "sess_658c4001-7831-432b-89da-f87485933327",
+        "timestamp": 1795381199085
+      },
+      {
+        "executionId": "8ce912eb-e1ea-41ea-85ca-5bd322528972",
+        "chatSessionId": "sess_658c4001-7831-432b-89da-f87485933327",
+        "timestamp": 1795381360628
+      }
+    ],
+    "22.2 `src/level/crypt.layout.ts`: a vaulted stone hall with places for the order door, the match door and the numeric altar along one path, the exit door at the end, code made door slabs, candle clusters every 8 to 12 m, coffins and debris; layout test for empty floor and light pool spacing": [
+      {
+        "executionId": "8ce912eb-e1ea-41ea-85ca-5bd322528972",
+        "chatSessionId": "sess_658c4001-7831-432b-89da-f87485933327",
+        "timestamp": 1795381364143
+      },
+      {
+        "executionId": "8ce912eb-e1ea-41ea-85ca-5bd322528972",
+        "chatSessionId": "sess_658c4001-7831-432b-89da-f87485933327",
+        "timestamp": 1795382034157
+      }
+    ],
+    "22.3 Crypt `ZoneWorldDef` with `cryptStations`, skeleton spawns and spawn point": [
+      {
+        "executionId": "8ce912eb-e1ea-41ea-85ca-5bd322528972",
+        "chatSessionId": "sess_658c4001-7831-432b-89da-f87485933327",
+        "timestamp": 1795382039651
+      },
+      {
+        "executionId": "8ce912eb-e1ea-41ea-85ca-5bd322528972",
+        "chatSessionId": "sess_658c4001-7831-432b-89da-f87485933327",
+        "timestamp": 1795382219890
+      }
+    ],
+    "22.4 Budget: draw calls in the Crypt with `stress=1`": [
+      {
+        "executionId": "8ce912eb-e1ea-41ea-85ca-5bd322528972",
+        "chatSessionId": "sess_658c4001-7831-432b-89da-f87485933327",
+        "timestamp": 1795382225835
+      }
+    ],
+    "22.5 Visual: screenshot with `zone=3&seed=1` and a `cam=` pose per station, compared with `zone3-crypt.jpg`": [
+      {
+        "executionId": "8ce912eb-e1ea-41ea-85ca-5bd322528972",
+        "chatSessionId": "sess_658c4001-7831-432b-89da-f87485933327",
+        "timestamp": 1795382665856
+      }
+    ],
+    "22.6 End of task: app tests, app typecheck, commit \"22: crypt layout\"": [
+      {
+        "executionId": "8ce912eb-e1ea-41ea-85ca-5bd322528972",
+        "chatSessionId": "sess_658c4001-7831-432b-89da-f87485933327",
+        "timestamp": 1795383198365
+      }
     ]
   }
 }

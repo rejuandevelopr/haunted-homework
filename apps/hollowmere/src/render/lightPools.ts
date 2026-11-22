@@ -128,7 +128,13 @@ export function poolLightAt(x: number, z: number): number {
   return light;
 }
 
-/** Fragment helpers, included by the toon shader patch. Needs `vHlkWorldXZ`. */
+/**
+ * Highest world Y (meters) that still gets a flat pool. Street stones, curbs, sidewalk slabs and doorsteps
+ * all lie below 1 m; the Crypt's slab roof (underside at about 6.5 m) is above and stays unlit.
+ */
+export const LIGHT_POOL_MAX_HEIGHT = 2.5;
+
+/** Fragment helpers, included by the toon shader patch. Needs `vHlkWorldXZ` and `vHlkWorldY` (toon fog chunk). */
 export const LIGHT_POOL_PARS_GLSL = /* glsl */ `
 #ifdef HLK_LIGHT_POOLS
 varying vec2 vHlkWorldXZ;
@@ -147,6 +153,7 @@ vec3 hlkLightPool( const in vec3 albedo ) {
     float core = 1.0 - smoothstep( pool.w * hlkPoolShape.x - hlkPoolShape.y, pool.w * hlkPoolShape.x, d );
     light += pool.y * ( hlkPoolStrength.y * ring * ( 1.0 - core ) + hlkPoolStrength.x * core );
   }
-  return hlkPoolColor * albedo * light;
+  // Ground only: a slab above LIGHT_POOL_MAX_HEIGHT (the Crypt's roof, seen from below) gets no pool.
+  return hlkPoolColor * albedo * light * ( 1.0 - step( ${LIGHT_POOL_MAX_HEIGHT.toFixed(1)}, vHlkWorldY ) );
 }
 #endif`;

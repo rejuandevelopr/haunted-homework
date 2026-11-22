@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { Box3, MeshStandardMaterial, Vector3 } from 'three';
+import { CRYPT_CEILING_Y } from '../level/crypt.layout';
 import { DOORSTEP_STEPS, facadeDetails } from '../level/facadeDetails';
 import { parseLayout } from '../level/layout';
 import { glowPools, lightAnchors } from '../level/SceneBuilder';
 import { STREET, STREET_LAYOUT, STREET_LAYOUT_BOUNDS } from '../level/street.layout';
 import {
   DEFAULT_LIGHT_POOLS,
+  LIGHT_POOL_MAX_HEIGHT,
   LIGHT_POOL_PARS_GLSL,
   LIGHT_POOL_UNIFORMS,
   MAX_LIGHT_POOLS,
@@ -104,5 +106,12 @@ describe('light pools', () => {
     expect(shader.fragmentShader).toContain('hlkLightPool( diffuseColor.rgb )');
     expect(shader.vertexShader).toContain('vHlkWorldXZ = hlkWorld.xz;');
     expect(shader.uniforms['hlkPools']).toBe(LIGHT_POOL_UNIFORMS.hlkPools);
+  });
+
+  it('gives no pool above the ground: the Crypt roof underside stays unlit', () => {
+    expect(LIGHT_POOL_PARS_GLSL).toContain(`step( ${LIGHT_POOL_MAX_HEIGHT.toFixed(1)}, vHlkWorldY )`);
+    // Street stones, curbs and doorsteps lie under 1 m, the roof is above 6 m.
+    expect(LIGHT_POOL_MAX_HEIGHT).toBeGreaterThan(1);
+    expect(CRYPT_CEILING_Y).toBeGreaterThan(LIGHT_POOL_MAX_HEIGHT);
   });
 });

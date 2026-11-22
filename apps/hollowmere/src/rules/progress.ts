@@ -14,7 +14,10 @@ export interface RunProgress {
 
 export type ProgressOutcome = 'none' | 'counted' | 'zoneComplete' | 'levelComplete';
 
-const LAST_LEVEL_INDEX = LEVEL_ZONES.length - 1;
+/** Index of the last zone of the level, read live so the dev tools can list one more zone (`?zone=3`). */
+function lastLevelIndex(): number {
+  return LEVEL_ZONES.length - 1;
+}
 
 /** Progress at the start of a new run: Zone 1, nothing answered. */
 export function startRun(): RunProgress {
@@ -26,7 +29,7 @@ export function startRun(): RunProgress {
  * count as done, so `quotaAnswers` keeps the run total. An index outside the level gives Zone 1.
  */
 export function startRunAt(zoneIndex: number): RunProgress {
-  if (!Number.isInteger(zoneIndex) || zoneIndex <= 0 || zoneIndex > LAST_LEVEL_INDEX) return startRun();
+  if (!Number.isInteger(zoneIndex) || zoneIndex <= 0 || zoneIndex > lastLevelIndex()) return startRun();
   let quotaAnswers = 0;
   for (let i = 0; i < zoneIndex; i++) quotaAnswers += ZONES[i]!.quota;
   return { zoneIndex: zoneIndex as RunProgress['zoneIndex'], correctInZone: 0, quotaAnswers, levelComplete: false };
@@ -53,7 +56,7 @@ export function applyAnswer(p: RunProgress, correct: boolean): { progress: RunPr
   if (correctInZone < ZONES[p.zoneIndex].quota) {
     return { progress: { ...p, correctInZone, quotaAnswers }, outcome: 'counted' };
   }
-  if (p.zoneIndex >= LAST_LEVEL_INDEX) {
+  if (p.zoneIndex >= lastLevelIndex()) {
     return { progress: { ...p, correctInZone, quotaAnswers, levelComplete: true }, outcome: 'levelComplete' };
   }
   return { progress: { ...p, correctInZone, quotaAnswers }, outcome: 'zoneComplete' };
@@ -64,7 +67,7 @@ export function applyAnswer(p: RunProgress, correct: boolean): { progress: RunPr
  * and does nothing in the last zone of the level.
  */
 export function enterNextZone(p: RunProgress): RunProgress {
-  if (p.levelComplete || p.zoneIndex >= LAST_LEVEL_INDEX) return p;
+  if (p.levelComplete || p.zoneIndex >= lastLevelIndex()) return p;
   if (p.correctInZone < ZONES[p.zoneIndex].quota) return p;
   return { ...p, zoneIndex: (p.zoneIndex + 1) as RunProgress['zoneIndex'], correctInZone: 0 };
 }
@@ -77,6 +80,6 @@ export function enterNextZone(p: RunProgress): RunProgress {
 export function typesForNextPick(p: RunProgress, correct: boolean): readonly QuestionType[] {
   const zone = ZONES[p.zoneIndex];
   if (!correct || !meetsQuotaWith(p)) return zone.types;
-  const next = p.zoneIndex < LAST_LEVEL_INDEX ? LEVEL_ZONES[p.zoneIndex + 1] : undefined;
+  const next = p.zoneIndex < lastLevelIndex() ? LEVEL_ZONES[p.zoneIndex + 1] : undefined;
   return next === undefined ? zone.types : next.types;
 }

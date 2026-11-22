@@ -6,6 +6,7 @@ import type { Box3, Object3D, Vector3 } from 'three';
 import type { AssetLoader } from '../core/AssetLoader';
 import type { PlayerOptions } from '../entities/PlayerController';
 import { buildColliders, type LevelColliders } from '../level/colliders';
+import { buildDoorSlab, type BuiltDoor, type DoorId } from '../level/doorSlabs';
 import { parseLayout } from '../level/layout';
 import { buildRadio } from '../level/radioProp';
 import { buildLevel, type BuiltLevel } from '../level/SceneBuilder';
@@ -22,6 +23,8 @@ export interface BuiltZoneWorld {
   readonly colliders: LevelColliders;
   readonly lanternLights: LanternLights;
   readonly embers: Embers;
+  /** The code made door slabs by id (the Crypt's order door, match door and exit). Empty in other zones. */
+  readonly doors: Readonly<Partial<Record<DoorId, BuiltDoor>>>;
 }
 
 /**
@@ -183,11 +186,18 @@ export class ZoneWorlds {
     const level = await buildLevel(entries, this.assets, def.cobbles ? { cobbles: def.cobbles } : {});
     // Mortimer's radio is code made, so it joins the level root here instead of coming from the layout.
     if (def.radio) level.root.add(buildRadio(def.radio));
+    // So are the Crypt door slabs. Each stays in `doors` so its station can move the slab when it opens.
+    const doors: Partial<Record<DoorId, BuiltDoor>> = {};
+    for (const placement of def.doors ?? []) {
+      const door = buildDoorSlab(placement);
+      level.root.add(door.root);
+      doors[placement.id] = door;
+    }
     const colliders = buildColliders(entries);
     // Warm light only at the lanterns nearest the camera; the rest glow through their emissive glass.
     const lanternLights = new LanternLights(level.pointLights);
     const embers = new Embers(level.lightAnchors);
     embers.setResolution(this.emberHeight, this.emberFov);
-    return { def, level, colliders, lanternLights, embers };
+    return { def, level, colliders, lanternLights, embers, doors };
   }
 }
