@@ -127,6 +127,10 @@
     "20.6 Property test: the rune keypad keeps what was typed": {
       "status": "passed",
       "lastRunTimestamp": 1795374318797
+    },
+    "23.2 Property test: crypt routing always finds a closed station": {
+      "status": "passed",
+      "lastRunTimestamp": 1795384150957
     }
   },
   "executionHistory": {
@@ -1281,6 +1285,73 @@
         "executionId": "8ce912eb-e1ea-41ea-85ca-5bd322528972",
         "chatSessionId": "sess_658c4001-7831-432b-89da-f87485933327",
         "timestamp": 1795383284512
+      }
+    ],
+    "23.1 `src/rules/crypt.ts` (`routeQuestion`, `applyResult`, `exitOpen`, `CRYPT_PATH`, `STATION_TYPE`)": [
+      {
+        "executionId": "6a95e89a-b4ee-4833-bcd9-92ee9af42dad",
+        "chatSessionId": "sess_6fb1732c-6ebc-4423-ad16-fb128c81cba9",
+        "timestamp": 1795384041690
+      },
+      {
+        "executionId": "6a95e89a-b4ee-4833-bcd9-92ee9af42dad",
+        "chatSessionId": "sess_6fb1732c-6ebc-4423-ad16-fb128c81cba9",
+        "timestamp": 1795384104400
+      }
+    ],
+    "23.2 Property test: crypt routing always finds a closed station": [
+      {
+        "executionId": "6a95e89a-b4ee-4833-bcd9-92ee9af42dad",
+        "chatSessionId": "sess_6fb1732c-6ebc-4423-ad16-fb128c81cba9",
+        "timestamp": 1795384107347
+      },
+      {
+        "executionId": "6a95e89a-b4ee-4833-bcd9-92ee9af42dad",
+        "chatSessionId": "sess_6fb1732c-6ebc-4423-ad16-fb128c81cba9",
+        "timestamp": 1795384167092
+      }
+    ],
+    "23.3 Wire the Crypt into `Game`: the question goes to the routed station, a correct answer opens that door or altar, a wrong answer keeps it closed, the exit opens when 2 stations are open, up to 2 skeletons": [
+      {
+        "executionId": "6a95e89a-b4ee-4833-bcd9-92ee9af42dad",
+        "chatSessionId": "sess_6fb1732c-6ebc-4423-ad16-fb128c81cba9",
+        "timestamp": 1795384170537
+      },
+      {
+        "executionId": "6a95e89a-b4ee-4833-bcd9-92ee9af42dad",
+        "chatSessionId": "sess_6fb1732c-6ebc-4423-ad16-fb128c81cba9",
+        "timestamp": 1795384702779
+      }
+    ],
+    "23.4 Add The Crypt to `LEVEL_ZONES`, so the level now ends after Zone 3": [
+      {
+        "executionId": "6a95e89a-b4ee-4833-bcd9-92ee9af42dad",
+        "chatSessionId": "sess_6fb1732c-6ebc-4423-ad16-fb128c81cba9",
+        "timestamp": 1795384708083
+      },
+      {
+        "executionId": "6a95e89a-b4ee-4833-bcd9-92ee9af42dad",
+        "chatSessionId": "sess_6fb1732c-6ebc-4423-ad16-fb128c81cba9",
+        "timestamp": 1795385021943
+      }
+    ],
+    "23.5 Visual: screenshot of an opened door and the open exit, compared with `zone3-crypt.jpg`": [
+      {
+        "executionId": "6a95e89a-b4ee-4833-bcd9-92ee9af42dad",
+        "chatSessionId": "sess_6fb1732c-6ebc-4423-ad16-fb128c81cba9",
+        "timestamp": 1795385028031
+      },
+      {
+        "executionId": "6a95e89a-b4ee-4833-bcd9-92ee9af42dad",
+        "chatSessionId": "sess_6fb1732c-6ebc-4423-ad16-fb128c81cba9",
+        "timestamp": 1795386211231
+      }
+    ],
+    "23.6 End of task: app tests, app typecheck, commit \"23: crypt stations\"": [
+      {
+        "executionId": "6a95e89a-b4ee-4833-bcd9-92ee9af42dad",
+        "chatSessionId": "sess_6fb1732c-6ebc-4423-ad16-fb128c81cba9",
+        "timestamp": 1795386218022
       }
     ]
   }

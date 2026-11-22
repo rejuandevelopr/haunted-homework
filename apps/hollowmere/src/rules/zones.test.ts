@@ -36,8 +36,8 @@ describe('ZONES', () => {
 });
 
 describe('LEVEL_ZONES', () => {
-  it('lists only Graveyard Gate and Market Street for now, as a prefix of ZONES', () => {
-    expect(LEVEL_ZONES.map((z) => z.id)).toEqual(['graveyardGate', 'marketStreet']);
+  it('lists Graveyard Gate, Market Street and The Crypt for now, as a prefix of ZONES', () => {
+    expect(LEVEL_ZONES.map((z) => z.id)).toEqual(['graveyardGate', 'marketStreet', 'crypt']);
     LEVEL_ZONES.forEach((zone, i) => expect(zone).toBe(ZONES[i]));
   });
 });

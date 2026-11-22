@@ -112,8 +112,12 @@ describe('ZoneWorlds doors', () => {
     expect(Object.keys(crypt.doors)).toEqual(['orderDoor']);
     expect(crypt.level.root.children).toContain(crypt.doors.orderDoor!.root);
     expect(crypt.doors.orderDoor!.root.position.z).toBe(4);
+    // The openings that move the slabs come with the doors.
+    expect(crypt.cryptDoors?.ids).toEqual(['orderDoor']);
     // A zone without doors has none.
-    expect((await worlds.build('marketStreet')).doors).toEqual({});
+    const market = await worlds.build('marketStreet');
+    expect(market.doors).toEqual({});
+    expect(market.cryptDoors).toBeNull();
   });
 });
 

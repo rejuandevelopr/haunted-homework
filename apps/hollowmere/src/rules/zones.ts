@@ -70,6 +70,6 @@ export const TOTAL_QUOTA = 10;
 
 /**
  * The zones the level plays today, in order. A prefix of `ZONES`.
- * Task 23 adds The Crypt and task 26 adds the Bell Tower.
+ * The level ends after The Crypt. Task 26 adds the Bell Tower.
  */
-export const LEVEL_ZONES: readonly ZoneRule[] = [ZONES[0], ZONES[1]];
+export const LEVEL_ZONES: readonly ZoneRule[] = [ZONES[0], ZONES[1], ZONES[2]];

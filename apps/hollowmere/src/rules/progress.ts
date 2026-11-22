@@ -14,7 +14,7 @@ export interface RunProgress {
 
 export type ProgressOutcome = 'none' | 'counted' | 'zoneComplete' | 'levelComplete';
 
-/** Index of the last zone of the level, read live so the dev tools can list one more zone (`?zone=3`). */
+/** Index of the last zone of the level, read from `LEVEL_ZONES`. */
 function lastLevelIndex(): number {
   return LEVEL_ZONES.length - 1;
 }

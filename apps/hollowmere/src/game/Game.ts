@@ -13,9 +13,11 @@ import {
   type QuestionType,
 } from '@hlk/kit';
 import type { DevTools } from '../debug/devTools';
+import type { CryptOpening } from '../entities/CryptDoors';
 import type { PlayerController } from '../entities/PlayerController';
 import type { Renderer } from '../render/Renderer';
 import * as blasterRules from '../rules/blaster';
+import { applyResult, createCrypt, exitOpen, routeQuestion, type CryptState, type StationId } from '../rules/crypt';
 import * as cardLockRules from '../rules/explanationLock';
 import {
   applyAnswer,
@@ -42,7 +44,7 @@ import { InputRouter, type InputRouterHost } from './InputRouter';
 import { Narrator } from './Narrator';
 import type { PresentAnchor } from './QuestionPresenter';
 import { SessionHost } from './SessionHost';
-import { altarInLayoutFor, presentAnchorFor, stationAnchorsFor } from './zoneAnchors';
+import { altarInLayoutFor, CRYPT_PRESENT_ANCHORS, presentAnchorFor, stationAnchorsFor } from './zoneAnchors';
 
 /** A frame longer than this (a background tab, a breakpoint) counts as this long. */
 export const MAX_FRAME_SECONDS = 0.1;
@@ -215,6 +217,21 @@ export interface GameZones {
   activate(zone: ZoneId): void;
   /** Where the zone's answer wisps drift, or undefined when it has no world. */
   wispArea(zone: ZoneId): WispArea | undefined;
+  /**
+   * The Crypt's doors, altar glow and exit (`entities/CryptDoors.ts`), or null while the Crypt is not built. They
+   * belong to the built Crypt world, so they keep their state while another zone is in the scene.
+   */
+  cryptDoors?(): GameCryptDoors | null;
+}
+
+/** The openings of the Crypt as `Game` drives them. */
+export interface GameCryptDoors {
+  /** Starts opening a station or the exit (requirements 15.4, 15.6). */
+  open(id: CryptOpening): void;
+  /** Shuts everything at once (a new run). */
+  closeAll(): void;
+  /** Moves the opening doors on simulation time. */
+  update(simDt: number): void;
 }
 
 /** The banner and fade (`ui/ZoneTransitionView.ts`), in the HUD layer. */
@@ -332,6 +349,11 @@ export class Game {
   /** One present anchor per zone index, built from the zone world's wisp area. */
   private readonly worldAnchors: (PresentAnchor | undefined)[] = [];
 
+  /** Which Crypt stations are open this run (design 3.6). All closed outside the Crypt and at the start of a run. */
+  private crypt: CryptState = createCrypt();
+  /** The Crypt station the question on screen was presented at, or null outside the Crypt. */
+  private cryptStation: StationId | null = null;
+
   /** Where the last shot wisp was, for the burst. Written in place, so a shot allocates no point. */
   private readonly shotAt: WispPoint = { x: 0, y: 0, z: 0 };
   /** Simulation seconds until the next question shows after a correct answer. 0 when none is waiting. */
@@ -427,6 +449,16 @@ export class Game {
     return this.settings;
   }
 
+  /** Which Crypt stations are open in this run. */
+  get cryptState(): CryptState {
+    return this.crypt;
+  }
+
+  /** The Crypt station the question on screen stands at, or null when it is not a Crypt question. */
+  get routedStation(): StationId | null {
+    return this.cryptStation;
+  }
+
   /** Accepted shots since the run started. */
   get shots(): number {
     return this.shotCount;
@@ -491,7 +523,7 @@ export class Game {
 
   /**
    * The level is over (requirement 18.1): the question goes, the pointer lock is released and the results
-   * open. Runs when the last zone of `LEVEL_ZONES` meets its quota. Today that is Market Street, so the
+   * open. Runs when the last zone of `LEVEL_ZONES` meets its quota. Today that is The Crypt, so the
    * victory screen is passed through at once; the Bell Tower (task 26) shows the victory banner for
    * `VICTORY_SECONDS` before it calls the same two events. Only works while playing.
    */
@@ -560,6 +592,10 @@ export class Game {
     const startZone = LEVEL_ZONES[startIndex] ?? ZONES[0];
     this.host.start(this.pack, seed, this.forcedTypes ?? startZone.types);
     this.runProgress = startRunAt(startIndex);
+    // Every Crypt station starts closed (requirement 15.2), the doors of a Crypt built earlier included.
+    this.crypt = createCrypt();
+    this.cryptStation = null;
+    this.zones?.cryptDoors?.()?.closeAll();
     this.startEnemies();
     // Every zone starts with a full candle (requirement 11.1); the zone change calls this too.
     candleRules.resetForZone(this.candle);
@@ -583,9 +619,22 @@ export class Game {
     this.syncHud();
   }
 
-  /** Presents the session's current question at the current zone's anchor. Runs on events, not per frame. */
+  /**
+   * Presents the session's current question at the current zone's anchor. Runs on events, not per frame.
+   * In the Crypt the question goes to the routed station (requirement 15.3): the closed station of its own
+   * type, else the first closed station along the path. It keeps the mechanic of its own type.
+   */
   private presentCurrent(): void {
-    this.presenter?.present(this.host.state.current, this.anchorFor(this.runProgress.zoneIndex));
+    const current = this.host.state.current;
+    const zoneIndex = this.runProgress.zoneIndex;
+    if (current !== null && ZONES[zoneIndex].id === 'crypt') {
+      const station = routeQuestion(this.crypt, current.question.type);
+      this.cryptStation = station;
+      this.presenter?.present(current, CRYPT_PRESENT_ANCHORS[station]);
+      return;
+    }
+    this.cryptStation = null;
+    this.presenter?.present(current, this.anchorFor(zoneIndex));
   }
 
   /** The present anchor of a zone: its world's wisp area when it has one, else the look test street's. */
@@ -821,6 +870,8 @@ export class Game {
       }
     }
     this.vfx?.update(simDt);
+    // The Crypt's doors slide on simulation time (they idle outside the Crypt and cost one loop of 4).
+    this.zones?.cryptDoors?.()?.update(simDt);
     this.world.update(simDt, this.elapsed);
     this.weapon.setVisible(showsWeapon(this.screenState));
     this.weapon.update(realDt);
@@ -927,6 +978,7 @@ export class Game {
     // zone change after the burst; level completion follows in task 16.
     const applied = applyAnswer(this.runProgress, entry.correct);
     this.runProgress = applied.progress;
+    this.updateCrypt(entry.correct);
     // Wisps are answered by option index. A puzzle answer (a string, an index list, a mapping) is no option
     // and finds no wisp; the burst or the puff then happens at the middle of the puzzle on screen.
     const option = typeof response === 'number' ? response : -1;
@@ -959,6 +1011,22 @@ export class Game {
     // The card is shown, so a candle that goes out waits for it to be dismissed (requirement 11.5).
     const wax = candleRules.wrongAnswerWax(ZONES[this.runProgress.zoneIndex], this.settings.relaxed);
     if (wax > 0) this.onCandleEffect(candleRules.damage(this.candle, wax, 'wrong', true));
+  }
+
+  /**
+   * The Crypt reacts to the kit result (requirements 15.4 to 15.6): a correct answer opens the station the
+   * question stood at, a wrong one leaves it closed (`applyResult`; the puzzle reset and the card are the
+   * common wrong answer path). The exit to the Bell Tower opens with the second station. The zone then
+   * completes through the zone quota of 2, which is the same two answers. Does nothing outside the Crypt.
+   */
+  private updateCrypt(correct: boolean): void {
+    const station = this.cryptStation;
+    if (station === null) return;
+    this.crypt = applyResult(this.crypt, station, correct);
+    if (!correct) return;
+    const doors = this.zones?.cryptDoors?.() ?? null;
+    doors?.open(station);
+    if (exitOpen(this.crypt)) doors?.open('exit');
   }
 
   /**

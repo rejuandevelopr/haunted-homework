@@ -1,7 +1,16 @@
-import { MAX_WAX, NARRATOR_LINES, validatePack, type AnswerResponse, type QuestionPack } from '@hlk/kit';
+import {
+  MAX_WAX,
+  NARRATOR_LINES,
+  validatePack,
+  type AnswerResponse,
+  type QuestionPack,
+  type QuestionType,
+} from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
 import showcaseJson from '../content/showcase-fractions.json';
+import type { CryptOpening } from '../entities/CryptDoors';
 import { DIM_SECONDS, RELIGHT_WAX } from '../rules/candle';
+import { createCrypt, exitOpen, routeQuestion } from '../rules/crypt';
 import { TargetKind } from '../rules/hitscan';
 import { DEFAULT_SETTINGS, type Settings } from '../rules/settings';
 import { ZONES, type ZoneId } from '../rules/zones';
@@ -13,13 +22,15 @@ import {
   MAX_FRAME_SECONDS,
   TITLE_ZONE,
   type GameContext,
+  type GameCryptDoors,
   type GameHud,
   type GamePresenter,
   type GameSkeletons,
   type GameTransitionView,
   type GameZones,
 } from './Game';
-import { presentAnchorFor } from './zoneAnchors';
+import type { PresentAnchor } from './QuestionPresenter';
+import { CRYPT_PRESENT_ANCHORS, presentAnchorFor } from './zoneAnchors';
 
 const validated = validatePack(showcaseJson);
 if (!validated.ok) throw new Error('the showcase pack must be valid');
@@ -1361,27 +1372,31 @@ describe('Game Zone 1, Graveyard Gate', () => {
 });
 
 describe('Game results', () => {
-  /** Plays Zone 1 and the last listed zone with right answers only, ending the burst of the last answer. */
+  /**
+   * Plays the last listed zone, The Crypt (the run starts there, as with the dev `?zone=3`), with right answers
+   * only, ending the burst of the last answer.
+   */
   function playLevel() {
-    const h = makeZoneGame(undefined, undefined);
-    answerRightAndBurst(h);
-    answerRightAndBurst(h);
-    runUntil(h.game, () => h.game.screen === 'playing');
-    for (let i = 0; i < ZONES[1].quota; i++) answerRightAndBurst(h);
+    const h = makeCrypt();
+    for (let i = 0; i < ZONES[2].quota; i++) {
+      click(h.game);
+      runFor(h.game, 0.6);
+    }
     return h;
   }
 
   it('completing the last zone in LEVEL_ZONES releases the pointer lock and opens the results (requirement 18.1)', () => {
-    const h = makeZoneGame(undefined, undefined);
+    const h = makeCrypt();
     const seen: string[] = [];
     h.game.onScreenChange = (state) => seen.push(state.name);
-    answerRightAndBurst(h);
-    answerRightAndBurst(h);
-    runUntil(h.game, () => h.game.screen === 'playing');
     const released = h.locks.released;
-    for (let i = 0; i < ZONES[1].quota - 1; i++) answerRightAndBurst(h);
+    for (let i = 0; i < ZONES[2].quota - 1; i++) {
+      click(h.game);
+      runFor(h.game, 0.6);
+    }
     expect(h.game.screen).toBe('playing');
-    answerRightAndBurst(h);
+    click(h.game);
+    runFor(h.game, 0.6);
     expect(h.game.progress.levelComplete).toBe(true);
     expect(h.game.screen).toBe('results');
     expect(h.locks.released).toBe(released + 1);
@@ -1392,7 +1407,7 @@ describe('Game results', () => {
     const h = playLevel();
     const report = h.game.learningReport();
     expect(report.answered).toBe(h.game.host.state.log.length);
-    expect(report.answered).toBe(ZONES[0].quota + ZONES[1].quota);
+    expect(report.answered).toBe(ZONES[2].quota);
     expect(report.correct).toBe(report.answered);
     expect(report.score).toBe(h.game.host.state.score);
   });
@@ -1557,7 +1572,7 @@ describe('Game skeletons', () => {
     expect(seen.collapsed).toEqual([]);
   });
 
-  it('the answer that meets the quota collapses every skeleton, and the level end removes them all', () => {
+  it('the answer that meets the quota collapses every skeleton, and the zone change removes them all', () => {
     const { skeletons, seen } = fakeSkeletons();
     const h = makeAnswering({ dev: IN_MARKET, skeletons });
     const clears = seen.clears;
@@ -1568,7 +1583,26 @@ describe('Game skeletons', () => {
     h.weapon.hit = rightOption(h.game);
     click(h.game);
     expect(seen.collapseAll).toBe(1);
-    // The burst plays, then the level ends: every skeleton and bone pile goes, before the results show.
+    // The burst plays, then the zone changes (Market Street is no longer the last zone): every skeleton and
+    // bone pile goes, before the banner shows.
+    expect(seen.clears).toBe(clears);
+    const spawns = seen.spawns;
+    runFor(h.game, 0.7);
+    expect(h.game.screen).toBe('zoneTransition');
+    expect(seen.clears).toBeGreaterThan(clears);
+    // No skeleton spawns after the quota.
+    expect(seen.spawns).toBe(spawns);
+  });
+
+  it('the Crypt quota collapses every skeleton, and the level end removes them all', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeCrypt({ skeletons });
+    const clears = seen.clears;
+    click(h.game);
+    runFor(h.game, 0.6);
+    expect(seen.collapseAll).toBe(0);
+    click(h.game);
+    expect(seen.collapseAll).toBe(1);
     expect(seen.clears).toBe(clears);
     runFor(h.game, 0.7);
     expect(h.game.screen).toBe('results');
@@ -1778,5 +1812,239 @@ describe('Game puzzle answers', () => {
     key(game, 'Digit2', '2');
     expect(seen.keys).toEqual([]);
     expect(game.shots).toBe(shots + 1);
+  });
+});
+
+/** The right answer to the question on screen, whatever its type (read from the pack data, not from the kit result). */
+function rightResponse(game: Game): AnswerResponse {
+  const q = game.host.state.current?.question;
+  if (q === undefined) throw new Error('no question');
+  switch (q.type) {
+    case 'multipleChoice':
+      return q.correctIndex;
+    case 'numeric':
+      return String(q.answer);
+    case 'order':
+      return q.correctOrder;
+    case 'match':
+      return Object.fromEntries(q.pairs.map((pair) => [pair.left, pair.right]));
+  }
+}
+
+/** A wrong answer of the right shape for the question on screen. */
+function wrongResponse(game: Game): AnswerResponse {
+  const q = game.host.state.current?.question;
+  if (q === undefined) throw new Error('no question');
+  switch (q.type) {
+    case 'multipleChoice':
+      return (q.correctIndex + 1) % q.options.length;
+    case 'numeric':
+      return '9999999';
+    case 'order':
+      return [...q.correctOrder].reverse();
+    case 'match':
+      return Object.fromEntries(q.pairs.map((pair, i) => [pair.left, q.pairs[(i + 1) % q.pairs.length]!.right]));
+  }
+}
+
+/** A game that starts in the Crypt (the dev `?zone=3`), with fakes that record the anchor of each question and the doors. */
+function makeCrypt(overrides: Partial<GameContext> = {}) {
+  const seen = { presented: [] as { type: QuestionType; anchor: PresentAnchor }[], resets: 0 };
+  const doors = { opened: [] as CryptOpening[], closes: 0, updates: [] as number[] };
+  const cryptDoors: GameCryptDoors = {
+    open: (id) => doors.opened.push(id),
+    closeAll: () => {
+      doors.closes += 1;
+    },
+    update: (dt) => doors.updates.push(dt),
+  };
+  const all: ZoneId[] = ['graveyardGate', 'marketStreet', 'crypt'];
+  const { zones } = fakeZones(all, all);
+  zones.cryptDoors = () => cryptDoors;
+  const answer = { next: 'right' as 'right' | 'wrong' };
+  let gameRef: Game | null = null;
+  const presenter = fakePresenter(
+    {
+      begin: () => undefined,
+      present: (current, anchor) => {
+        if (current !== null) seen.presented.push({ type: current.question.type, anchor });
+      },
+      clear: () => undefined,
+      onHit: () => (answer.next === 'right' ? rightResponse(gameRef!) : wrongResponse(gameRef!)),
+    },
+    {
+      answerPoint: (out) => {
+        out.x = 7;
+        out.y = 8;
+        out.z = 9;
+        return true;
+      },
+      resetPuzzle: () => {
+        seen.resets += 1;
+      },
+      // One shootable target, the way a candle or a wisp writes its sphere.
+      writeTargets: (targets) => {
+        targets.kind[0] = TargetKind.Candle;
+        targets.ref[0] = 0;
+        targets.count = 1;
+      },
+    },
+  );
+  const harness = makePlaying({
+    zones,
+    presenter,
+    dev: { freeCamera: false, endFrame: () => undefined, startZone: 2 },
+    ...overrides,
+  });
+  gameRef = harness.game;
+  harness.game.frame(0.016);
+  harness.weapon.hit = 0;
+  return { ...harness, seen, doors, answer };
+}
+
+describe('Game Crypt stations', () => {
+  it('starts with every station closed and presents the first question at the station the router picks (15.2, 15.3)', () => {
+    const { game, seen } = makeCrypt();
+    expect(game.progress).toMatchObject({ zoneIndex: 2, correctInZone: 0 });
+    expect(game.cryptState).toEqual(createCrypt());
+    const type = game.host.state.current!.question.type;
+    const expected = routeQuestion(createCrypt(), type);
+    expect(game.routedStation).toBe(expected);
+    expect(seen.presented.at(-1)?.anchor).toBe(CRYPT_PRESENT_ANCHORS[expected]);
+    expect(seen.presented.at(-1)?.type).toBe(type);
+  });
+
+  it('a correct answer opens the station of the question, and the next question goes to a closed one (15.3, 15.4)', () => {
+    const { game, seen, doors, weapon } = makeCrypt();
+    const first = game.routedStation!;
+    weapon.hit = 0;
+    click(game);
+    expect(game.cryptState.open[first]).toBe(true);
+    expect(doors.opened).toEqual([first]);
+    expect(exitOpen(game.cryptState)).toBe(false);
+    runFor(game, 0.6);
+    expect(game.screen).toBe('playing');
+    const second = game.routedStation!;
+    expect(second).not.toBe(first);
+    expect(game.cryptState.open[second]).toBe(false);
+    expect(seen.presented.at(-1)?.anchor).toBe(CRYPT_PRESENT_ANCHORS[second]);
+  });
+
+  it('a wrong answer keeps the station closed, resets the puzzle and shows the card (15.5)', () => {
+    const { game, seen, doors, answer } = makeCrypt();
+    answer.next = 'wrong';
+    click(game);
+    expect(game.screen).toBe('explanation');
+    expect(game.cryptState).toEqual(createCrypt());
+    expect(doors.opened).toEqual([]);
+    expect(seen.resets).toBe(1);
+    expect(game.progress.correctInZone).toBe(0);
+    // The card goes, and the next question is routed to a closed station again.
+    runFor(game, 1.6);
+    key(game, 'Space', ' ');
+    expect(game.screen).toBe('playing');
+    expect(game.routedStation).not.toBeNull();
+    expect(game.cryptState.open[game.routedStation!]).toBe(false);
+  });
+
+  it('opens the exit with the second station and completes the Zone (15.6)', () => {
+    const { game, doors } = makeCrypt();
+    const first = game.routedStation!;
+    click(game);
+    runFor(game, 0.6);
+    const second = game.routedStation!;
+    expect(doors.opened).toEqual([first]);
+    click(game);
+    expect(doors.opened).toEqual([first, second, 'exit']);
+    expect(exitOpen(game.cryptState)).toBe(true);
+    // The Crypt is the last zone of `LEVEL_ZONES`, so its quota of 2 ends the level after the burst.
+    expect(game.progress).toMatchObject({ zoneIndex: 2, correctInZone: 2 });
+    runFor(game, 0.6);
+    expect(game.screen).toBe('results');
+  });
+
+  it('the zone change after Market Street builds and activates the Crypt, and finishing the Crypt ends the level (12.1)', () => {
+    const { zones, state } = fakeZones(['graveyardGate', 'marketStreet', 'crypt'], ['graveyardGate', 'marketStreet']);
+    zones.cryptDoors = () => ({ open: () => undefined, closeAll: () => undefined, update: () => undefined });
+    const h = makeCrypt({ zones, dev: { freeCamera: false, endFrame: () => undefined, startZone: 1 } });
+    expect(h.game.progress).toMatchObject({ zoneIndex: 1, correctInZone: 0 });
+    for (let i = 0; i < ZONES[1].quota; i++) {
+      click(h.game);
+      runFor(h.game, 0.6);
+    }
+    // Market Street is complete but is not the end of the level any more: the zone change starts and builds the Crypt.
+    expect(h.game.screen).toBe('zoneTransition');
+    expect(h.game.progress).toMatchObject({ zoneIndex: 1, correctInZone: ZONES[1].quota, levelComplete: false });
+    expect(state.builds).toEqual(['crypt']);
+    state.built.add('crypt');
+    state.activated.length = 0;
+    runUntil(h.game, () => h.game.screen === 'playing');
+    expect(state.activated).toEqual(['crypt']);
+    expect(h.game.progress).toMatchObject({ zoneIndex: 2, correctInZone: 0, levelComplete: false });
+    expect(h.game.routedStation).not.toBeNull();
+    // Both Crypt answers end the level.
+    for (let i = 0; i < ZONES[2].quota; i++) {
+      expect(h.game.screen).toBe('playing');
+      click(h.game);
+      runFor(h.game, 0.6);
+    }
+    expect(h.game.progress.levelComplete).toBe(true);
+    expect(h.game.screen).toBe('results');
+  });
+
+  it('a wrong answer between two right ones leaves the exit shut until the second right one', () => {
+    const { game, doors, answer } = makeCrypt();
+    click(game);
+    runFor(game, 0.6);
+    answer.next = 'wrong';
+    click(game);
+    runFor(game, 1.6);
+    key(game, 'Space', ' ');
+    expect(doors.opened).toHaveLength(1);
+    expect(exitOpen(game.cryptState)).toBe(false);
+    answer.next = 'right';
+    click(game);
+    expect(doors.opened.at(-1)).toBe('exit');
+    expect(doors.opened).toHaveLength(3);
+  });
+
+  it('a new run closes every station and the doors again (15.2)', () => {
+    const { game, doors } = makeCrypt();
+    click(game);
+    expect(game.cryptState.open[doors.opened[0] as 'orderDoor' | 'matchDoor' | 'numericAltar']).toBe(true);
+    const closes = doors.closes;
+    game.startRun(7, 2);
+    expect(game.cryptState).toEqual(createCrypt());
+    expect(doors.closes).toBe(closes + 1);
+  });
+
+  it('routes nothing outside the Crypt', () => {
+    const { game } = makeAnswering();
+    expect(game.routedStation).toBeNull();
+    expect(game.cryptState).toEqual(createCrypt());
+  });
+
+  it('steps the doors on simulation time, which stands still while paused', () => {
+    const { game, doors } = makeCrypt();
+    doors.updates.length = 0;
+    game.frame(0.05);
+    expect(doors.updates).toEqual([0.05]);
+    escape(game);
+    game.frame(0.05);
+    expect(doors.updates.at(-1)).toBe(0);
+  });
+
+  it('runs the skeleton pressure at a cap of 2 in the Crypt (15.8)', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeCrypt({ skeletons });
+    runFor(h.game, 7.5);
+    expect(seen.spawns).toBe(0);
+    runFor(h.game, 1);
+    expect(seen.spawns).toBe(1);
+    runFor(h.game, 8);
+    expect(seen.spawns).toBe(2);
+    // At the cap nothing more spawns, however long the player stays.
+    runFor(h.game, 30);
+    expect(seen.spawns).toBe(2);
   });
 });

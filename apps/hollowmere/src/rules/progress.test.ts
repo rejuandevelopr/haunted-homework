@@ -58,6 +58,21 @@ describe('progress', () => {
     expect(applyAnswer(p, true).outcome).toBe('none');
   });
 
+  it('completing Market Street is a zone change into The Crypt, and only The Crypt ends the level', () => {
+    let p = startRunAt(1);
+    for (let i = 0; i < ZONES[1].quota - 1; i++) p = applyAnswer(p, true).progress;
+    expect(typesForNextPick(p, true)).toEqual(ZONES[2].types);
+    const last = applyAnswer(p, true);
+    expect(last.outcome).toBe('zoneComplete');
+    const crypt = enterNextZone(last.progress);
+    expect(crypt).toEqual({ zoneIndex: 2, correctInZone: 0, quotaAnswers: ZONES[0].quota + ZONES[1].quota, levelComplete: false });
+    const first = applyAnswer(crypt, true);
+    expect(first.outcome).toBe('counted');
+    const second = applyAnswer(first.progress, true);
+    expect(second.outcome).toBe('levelComplete');
+    expect(second.progress.quotaAnswers).toBe(ZONES[0].quota + ZONES[1].quota + ZONES[2].quota);
+  });
+
   it('picks the next zone types only for the correct answer that meets a quota', () => {
     const start = startRun();
     expect(typesForNextPick(start, true)).toEqual(ZONES[0].types);

@@ -178,6 +178,8 @@ export async function startGame(pack: QuestionPack): Promise<void> {
       });
     },
     wispArea: (zone) => ZONE_WORLDS[zone]?.wispArea,
+    // The doors belong to the built Crypt, so they keep their state while another zone is in the scene.
+    cryptDoors: () => zoneWorlds.get('crypt')?.cryptDoors ?? null,
   };
   // The title world is in the scene before the warm up below, so its materials compile with it.
   zones.activate(titleZone);

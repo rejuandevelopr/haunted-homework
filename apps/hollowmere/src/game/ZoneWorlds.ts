@@ -4,6 +4,7 @@
 // area and the time of day at the new world.
 import type { Box3, Object3D, Vector3 } from 'three';
 import type { AssetLoader } from '../core/AssetLoader';
+import { CryptDoors } from '../entities/CryptDoors';
 import type { PlayerOptions } from '../entities/PlayerController';
 import { buildColliders, type LevelColliders } from '../level/colliders';
 import { buildDoorSlab, type BuiltDoor, type DoorId } from '../level/doorSlabs';
@@ -25,6 +26,8 @@ export interface BuiltZoneWorld {
   readonly embers: Embers;
   /** The code made door slabs by id (the Crypt's order door, match door and exit). Empty in other zones. */
   readonly doors: Readonly<Partial<Record<DoorId, BuiltDoor>>>;
+  /** The Crypt's openings (slabs that sink, the altar glow), or null in a zone without doors. */
+  readonly cryptDoors: CryptDoors | null;
 }
 
 /**
@@ -193,11 +196,17 @@ export class ZoneWorlds {
       level.root.add(door.root);
       doors[placement.id] = door;
     }
+    // The openings move those slabs and light the altar when a station opens (requirements 15.4, 15.6).
+    const altar = def.cryptStations?.numericAltar.anchor;
+    const cryptDoors =
+      def.doors !== undefined && def.doors.length > 0
+        ? new CryptDoors(doors, def.doors, altar === undefined ? null : { x: altar[0], z: altar[2] }, level.root)
+        : null;
     const colliders = buildColliders(entries);
     // Warm light only at the lanterns nearest the camera; the rest glow through their emissive glass.
     const lanternLights = new LanternLights(level.pointLights);
     const embers = new Embers(level.lightAnchors);
     embers.setResolution(this.emberHeight, this.emberFov);
-    return { def, level, colliders, lanternLights, embers, doors };
+    return { def, level, colliders, lanternLights, embers, doors, cryptDoors };
   }
 }

@@ -3,7 +3,6 @@ import { MAX_ANSWER_WISPS } from '../entities/Wisps';
 import { LEVEL_ZONES, type ZoneId } from '../rules/zones';
 import {
   devWispOptions,
-  listCryptForDev,
   MAX_SCRIPT_WRONG,
   parseScreenParam,
   parseStressParam,
@@ -106,6 +105,7 @@ describe('resolveStartZone', () => {
   it('maps the zone number to its index in the level when the zone has a world', () => {
     expect(resolveStartZone(1, LEVEL_ZONES, both)).toEqual({ index: 0, fellBack: false });
     expect(resolveStartZone(2, LEVEL_ZONES, both)).toEqual({ index: 1, fellBack: false });
+    expect(resolveStartZone(3, LEVEL_ZONES, both)).toEqual({ index: 2, fellBack: false });
     expect(resolveStartZone(2, LEVEL_ZONES, marketOnly)).toEqual({ index: 1, fellBack: false });
   });
 
@@ -120,25 +120,6 @@ describe('resolveStartZone', () => {
 
   it('gives null, never a crash, when no level zone has a world', () => {
     expect(resolveStartZone(3, LEVEL_ZONES, () => false)).toBeNull();
-  });
-});
-
-describe('listCryptForDev', () => {
-  const both = (): boolean => true;
-
-  it('adds the Crypt after Market Street, so ?zone=3 reaches it, and only once', () => {
-    const level = LEVEL_ZONES.slice(0, 2);
-    expect(listCryptForDev(level, both)).toBe(true);
-    expect(level.map((zone) => zone.id)).toEqual(['graveyardGate', 'marketStreet', 'crypt']);
-    expect(resolveStartZone(3, level, both)).toEqual({ index: 2, fellBack: false });
-    expect(listCryptForDev(level, both)).toBe(false);
-    expect(level).toHaveLength(3);
-  });
-
-  it('does nothing without a Crypt world', () => {
-    const level = LEVEL_ZONES.slice(0, 2);
-    expect(listCryptForDev(level, () => false)).toBe(false);
-    expect(level).toHaveLength(2);
   });
 });
 
