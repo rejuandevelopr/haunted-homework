@@ -3,10 +3,11 @@
 //
 // The keypad accepts digits, "/", ".", space, Backspace and Enter. Typed characters build up `text`, at most
 // NUMERIC_MAX_LENGTH of them. Enter submits `text` as it is: the app never trims or rewrites it, so the kit sees
-// forms such as "3/4", "1 1/2" and "0.75" exactly as typed and parses them itself. An empty text never submits.
+// forms such as "3/4", "1 1/2" and "0.75" exactly as typed and parses them itself. An empty or spaces only text never
+// submits. Any text with at least one non space character submits unchanged, so " 1 " is sent with its spaces.
 //
 // Typing is a puzzle edit, not an answer. Only `numericResponse` produces something for the kit, and only
-// after Enter on a non empty text. The view reads it once, sends it to the kit, and then calls `resetNumericEntry`
+// after Enter on a text that is not empty or spaces only. The view reads it once, sends it to the kit, and then calls `resetNumericEntry`
 // (after a wrong answer, requirement 9.8) or drops the altar state (after a right one).
 
 /** The most characters the keypad holds. */
@@ -33,14 +34,14 @@ export function isNumericChar(key: string): boolean {
  * Applies one key press.
  * - A digit, "/", "." or space is appended while the text is shorter than NUMERIC_MAX_LENGTH.
  * - "Backspace" removes the last character.
- * - "Enter" submits the text unchanged when it is not empty.
+ * - "Enter" submits the text unchanged (no trimming) unless it is empty or spaces only.
  * - Any other key is ignored.
  * Any change to the text clears `submitted`. Returns the same object when nothing changes (a full or empty
- * keypad, an ignored key, Enter on an empty text, Enter again after a submit).
+ * keypad, an ignored key, Enter on an empty or spaces only text, Enter again after a submit).
  */
 export function typeKey(state: NumericEntry, key: string): NumericEntry {
   if (key === 'Enter') {
-    if (state.text.length === 0 || state.submitted === state.text) return state;
+    if (state.text.trim().length === 0 || state.submitted === state.text) return state;
     return { text: state.text, submitted: state.text };
   }
   if (key === 'Backspace') {

@@ -58,17 +58,25 @@ describe('numericEntry', () => {
   });
 
   it('Enter submits the typed text unchanged, keeping spaces', () => {
-    for (const text of ['3/4', '1 1/2', '0.75', ' 1 ', '  ']) {
+    for (const text of ['3/4', '1 1/2', '0.75', ' 1 ']) {
       expect(numericResponse(typeKey(typeText(text), 'Enter')), JSON.stringify(text)).toBe(text);
     }
   });
 
-  it('Enter on an empty text does not submit and returns the same object', () => {
+  it('Enter on an empty or spaces only text does not submit and returns the same object', () => {
     const empty = createNumericEntry();
     expect(typeKey(empty, 'Enter')).toBe(empty);
     expect(numericResponse(empty)).toBeNull();
     const cleared = typeKey(typeText('5'), 'Backspace');
     expect(typeKey(cleared, 'Enter')).toBe(cleared);
+    for (const text of [' ', '  ']) {
+      const blank = typeText(text);
+      expect(blank.text).toBe(text);
+      expect(typeKey(blank, 'Enter'), JSON.stringify(text)).toBe(blank);
+      expect(numericResponse(typeKey(blank, 'Enter'))).toBeNull();
+    }
+    // Spaces can still be Backspaced.
+    expect(typeKey(typeText('  '), 'Backspace').text).toBe(' ');
   });
 
   it('a second Enter returns the same object, and an edit clears the submission', () => {

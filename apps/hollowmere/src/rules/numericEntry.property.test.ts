@@ -12,9 +12,14 @@ interface Model {
   submitted: string | null;
 }
 
+// Empty or spaces only: Enter never submits these.
+function isBlank(text: string): boolean {
+  return /^ *$/.test(text);
+}
+
 // The reference model, written from requirements 9.1 and 9.2 and not from the module.
 function modelKey(m: Model, key: string): Model {
-  if (key === 'Enter') return m.text === '' ? m : { text: m.text, submitted: m.text };
+  if (key === 'Enter') return isBlank(m.text) ? m : { text: m.text, submitted: m.text };
   if (key === 'Backspace') return m.text === '' ? m : { text: m.text.slice(0, -1), submitted: null };
   if (key.length === 1 && ALLOWED.includes(key) && m.text.length < NUMERIC_MAX_LENGTH) {
     return { text: m.text + key, submitted: null };
@@ -41,13 +46,18 @@ const arbKeys = fc
     fc.oneof(
       { weight: 5, arbitrary: arbKey.map((k): string[] => [k]) },
       { weight: 1, arbitrary: fc.array(arbTyped, { minLength: NUMERIC_MAX_LENGTH + 1, maxLength: NUMERIC_MAX_LENGTH + 4 }) },
+      // Runs of spaces, so Enter meets spaces only texts.
+      { weight: 2, arbitrary: fc.array(fc.constant(' '), { minLength: 1, maxLength: 4 }) },
     ),
     { maxLength: 25 },
   )
   .map((groups) => groups.flat());
 
-// Up to 12 allowed characters, spaces included.
-const arbAllowedText = fc.array(arbTyped, { maxLength: NUMERIC_MAX_LENGTH }).map((chars) => chars.join(''));
+// Up to 12 allowed characters, spaces included. Half the runs are spaces only (or empty) so that rule is exercised.
+const arbAllowedText = fc.oneof(
+  fc.array(arbTyped, { maxLength: NUMERIC_MAX_LENGTH }).map((chars) => chars.join('')),
+  fc.integer({ min: 0, max: NUMERIC_MAX_LENGTH }).map((n) => ' '.repeat(n)),
+);
 
 function typeText(text: string): NumericEntry {
   return Array.from(text).reduce(typeKey, createNumericEntry());
@@ -70,6 +80,8 @@ describe('numeric entry properties', () => {
     let submits = 0;
     let ignored = 0;
     let fullStops = 0;
+    let blankEnters = 0;
+    let spacesOnlyEnters = 0;
 
     fc.assert(
       fc.property(arbKeys, (keys) => {
@@ -112,10 +124,12 @@ describe('numeric entry properties', () => {
             expect(state).toBe(before);
           }
 
-          // Enter submits exactly the typed text, unchanged, and never on an empty text.
+          // Enter submits exactly the typed text, unchanged, and never on an empty or spaces only text.
           if (key === 'Enter') {
             expect(state.text).toBe(before.text);
-            if (before.text === '') {
+            if (isBlank(before.text)) {
+              blankEnters += 1;
+              if (before.text !== '') spacesOnlyEnters += 1;
               expect(state.submitted).toBeNull();
               expect(state).toBe(before);
             } else {
@@ -136,6 +150,8 @@ describe('numeric entry properties', () => {
     expect(submits).toBeGreaterThan(0);
     expect(ignored).toBeGreaterThan(0);
     expect(fullStops).toBeGreaterThan(0);
+    expect(blankEnters).toBeGreaterThan(0);
+    expect(spacesOnlyEnters).toBeGreaterThan(0);
   });
 
   // Feature: hollowmere-gameplay, Property 26: The rune keypad keeps what was typed
@@ -148,7 +164,8 @@ describe('numeric entry properties', () => {
         expect(typed.submitted).toBeNull();
 
         const sent = typeKey(typed, 'Enter');
-        if (text === '') {
+        if (isBlank(text)) {
+          // Empty and spaces only texts never submit.
           expect(sent).toBe(typed);
           expect(numericResponse(sent)).toBeNull();
         } else {

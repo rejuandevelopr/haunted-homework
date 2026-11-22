@@ -709,15 +709,22 @@ export function shootLeft(p: MatchPuzzle, left: number): MatchPuzzle;     // bou
 export function shootRight(p: MatchPuzzle, right: number): MatchPuzzle;   // with a selected left -> bind (moves the right if bound elsewhere); bound right with none selected -> release
 export function matchResponse(p: MatchPuzzle, pairs: readonly MatchPair[]): MatchResponse | null;   // { leftValue: rightValue } when every left is bound
 
-// numeric: rune altar keypad buffer
+// numeric: rune altar keypad
 export const NUMERIC_MAX_LENGTH = 12;
-export function typeKey(buffer: string, key: string): { buffer: string; submit: boolean };
-// digits, '/', '.', ' ' append (up to the max); 'Backspace' removes one; 'Enter' submits a non empty buffer
+export interface NumericEntry { readonly text: string; readonly submitted: string | null }   // submitted: what Enter sent, unchanged
+export function createNumericEntry(): NumericEntry;                                          // { text: '', submitted: null }
+export function isNumericChar(key: string): boolean;                                         // a digit, '/', '.' or ' '
+export function typeKey(state: NumericEntry, key: string): NumericEntry;
+// isNumericChar keys append (up to the max); 'Backspace' removes one; 'Enter' sets submitted = text unless the text is
+// empty or spaces only; any other key is ignored. Any edit that changes text clears submitted. The same object is
+// returned when nothing changes (full or empty keypad, ignored key, Enter on an empty or spaces only text, a second Enter).
+export function numericResponse(state: NumericEntry): string | null;                         // submitted, exactly as typed
+export function resetNumericEntry(state: NumericEntry): NumericEntry;                        // after a wrong answer (requirement 9.8)
 ```
 
 The undo on the most recently lit candle is an approved design choice: a mis-aimed shot can be taken back the same way a chain can be released in the match puzzle. An undo is a puzzle edit, not an answer. `shootCandle` only changes `lit`; the response goes to the kit only when `orderResponse` returns a full list. So an undo never sends a kit `answer` event, never adds a log entry, never changes the score or streak, and never costs wax. Property 24 checks this.
 
-The numeric buffer is passed to the kit unchanged, so `"1 1/2"` keeps its space (requirement 9.2).
+The submitted text is passed to the kit unchanged, with no trimming, so `"1 1/2"` keeps its space and `" 1 "` is sent as typed (requirement 9.2). Enter on an empty or spaces only text does nothing, because such a text has no value for the kit to parse. Spaces can still be typed and removed with Backspace. Typing is a puzzle edit, not an answer: only `numericResponse` yields something for the kit.
 
 #### 3.12 Dawn (`dawn.ts`, SHOULD, per frame for the blend)
 
@@ -886,7 +893,7 @@ The card is shown for every wrong answer of every type (requirement 8.10). In th
 
 #### 5.5 Rune altar, numeric (requirement 9.1, 9.2)
 
-`RuneAltar.ts`: in the Crypt the altar is part of the layout and the entity adds a stone keypad face with 14 rune keys (`0` to `9`, `/`, `.`, `space`, `enter`) drawn on one canvas texture, and a slate display plane that shows the buffer. In other zones a small portable altar is placed at the zone's station anchor. Keys light up when typed. Typing works while the numeric question is current. On a wrong answer the buffer is cleared (requirement 9.8).
+`RuneAltar.ts`: in the Crypt the altar is part of the layout and the entity adds a stone keypad face with 14 rune keys (`0` to `9`, `/`, `.`, `space`, `enter`) drawn on one canvas texture, and a slate display plane that shows `NumericEntry.text`. In other zones a small portable altar is placed at the zone's station anchor. Keys light up when typed. Typing works while the numeric question is current. Enter on an empty or spaces only text does nothing. On a wrong answer the view calls `resetNumericEntry` (requirement 9.8).
 
 #### 5.6 Candle row, order (requirement 9.3, 9.4)
 
@@ -1452,7 +1459,7 @@ Properties 1 to 6 cover the kit, 7 to 34 the app MUST tier, and 35 to 38 the SHO
 
 ### Property 26: The rune keypad keeps what was typed
 
-*For any* sequence of key presses, the buffer holds only digits, "/", ".", and spaces and is at most 12 characters long. *For any* string of allowed characters up to 12 long, typing it key by key then pressing Enter submits exactly that string.
+*For any* sequence of key presses, `NumericEntry.text` holds only digits, "/", ".", and spaces and is at most 12 characters long, and any edit that changes the text clears `submitted`. *For any* string of allowed characters up to 12 long, typing it key by key then pressing Enter submits exactly that string (no trimming), unless the string is empty or spaces only, in which case Enter does nothing and returns the same state.
 
 **Validates: Requirements 9.1, 9.2**
 
