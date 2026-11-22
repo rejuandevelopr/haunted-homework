@@ -448,7 +448,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - **Validates: Requirements 10.1, 10.14, 13.4, 23.5, 27.2**
   - [x] 18.9 End of task: app tests, app typecheck, commit "18: skeleton rules"
 
-- [-] 19. [MUST] Skeletons in Market Street (Req 10.1 to 10.15) Visual, Budget
+- [x] 19. [MUST] Skeletons in Market Street (Req 10.1 to 10.15) Visual, Budget
   - [x] 19.1 Move the toonify setup and `findIdleClip` (generalised to `findClip`) from `EnemyPreview` into `src/entities/characterModel.ts`, used by both; `EnemyPreview` tests still pass
     - _Requirements: 10.2_
   - [x] 19.2 `src/entities/SkeletonPool.ts`: 3 actors created at load from `AssetLoader.instantiate('skeleton')`, skinned parts merged where they share a skeleton and material; walk, hit, collapse and reassemble clips verified by name and stored as constants
@@ -475,23 +475,23 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - Other task notes: `rules/skeletonBrain.ts` got `SKELETON_RADIUS`, `SKELETON_HEIGHT`, `CONTACT_MARGIN` and `touchesPlayer`, and `rules/enemyDirector.ts` got `MIN_SPAWN_DISTANCE`, `farEnough`, `SPAWN_RETRY_SECONDS` and `retrySpawn` (a spawn with no usable point gives its count back and tries again after 0.5 s). The "out of view" test of design 3.5 treats a spawn point farther than 26 m as out of view (`SPAWN_VISIBLE_DISTANCE`): at the start of Market Street every spawn point is inside the camera frustum, so a strict test would never spawn while the player looks down the street; at 26 m and more the night fog hides about 80 percent of a skeleton. The player's position is the camera position, read by the pool, so `Game` needs no player position. A touch uses `cardLock.shown` for the candle (a candle that goes out behind a card waits for it, like a wrong answer). `window.__skeletons` (dev only) is a new marker in `check-prod-bundle.mjs`. `Vfx.puffSmoke` was added for the smoke puffs.
   - [x] 19.8 End of task: app tests, app typecheck, commit "19: skeletons in market street"
 
-- [ ] 20. [MUST] Puzzle rules: candle row, spirit chains and rune keypad (Req 9.1 to 9.7, 21.5)
-  - [ ] 20.1 `src/rules/orderPuzzle.ts` (`shootCandle` with the undo of the most recently lit candle, `orderResponse`)
+- [~] 20. [MUST] Puzzle rules: candle row, spirit chains and rune keypad (Req 9.1 to 9.7, 21.5)
+  - [x] 20.1 `src/rules/orderPuzzle.ts` (`shootCandle` with the undo of the most recently lit candle, `orderResponse`)
     - _Requirements: 9.3, 9.4_
-  - [ ] 20.2 Property test: the candle row submits the lighting order, and an undo never sends a kit answer and never costs wax
+  - [x] 20.2 Property test: the candle row submits the lighting order, and an undo never sends a kit answer and never costs wax
     - **Property 24: The candle row submits the lighting order**
     - **Validates: Requirements 9.3, 9.4**
-  - [ ] 20.3 `src/rules/matchPuzzle.ts` (`shootLeft`, `shootRight`, `matchResponse`)
+  - [x] 20.3 `src/rules/matchPuzzle.ts` (`shootLeft`, `shootRight`, `matchResponse`)
     - _Requirements: 9.5, 9.6, 9.7_
-  - [ ] 20.4 Property test: spirit chains form a one to one binding
+  - [x] 20.4 Property test: spirit chains form a one to one binding
     - **Property 25: Spirit chains form a one to one binding**
     - **Validates: Requirements 9.5, 9.6, 9.7**
-  - [ ] 20.5 `src/rules/numericEntry.ts` (`typeKey`, `NUMERIC_MAX_LENGTH = 12`)
+  - [x] 20.5 `src/rules/numericEntry.ts` (`typeKey`, `NUMERIC_MAX_LENGTH = 12`)
     - _Requirements: 9.1, 9.2_
-  - [ ] 20.6 Property test: the rune keypad keeps what was typed
+  - [x] 20.6 Property test: the rune keypad keeps what was typed
     - **Property 26: The rune keypad keeps what was typed**
     - **Validates: Requirements 9.1, 9.2**
-  - [ ] 20.7 End of task: app tests, app typecheck, commit "20: puzzle rules"
+  - [-] 20.7 End of task: app tests, app typecheck, commit "20: puzzle rules"
 
 - [ ] 21. [MUST] Puzzle mechanics in any zone (Req 9.1 to 9.11) Visual, Budget
   - [ ] 21.1 `src/entities/RuneAltar.ts`: keypad face with 14 rune keys on one canvas texture and a slate display; a portable altar at the station anchor outside the Crypt
