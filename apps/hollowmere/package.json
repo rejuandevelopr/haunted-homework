@@ -11,6 +11,8 @@
     "assets:optimize": "node scripts/optimize-assets.mjs",
     "assets:measure": "node scripts/measure-kits.mjs",
     "check:prod": "node scripts/check-prod-bundle.mjs",
+    "perf": "node scripts/perf.mjs",
+    "alloc": "node scripts/alloc-check.mjs",
     "test": "vitest run"
   },
   "dependencies": {

@@ -342,6 +342,9 @@ export function installDevTools(context: DevToolsContext): DevTools {
   const applyStress = (): void => {
     const g = game();
     if (g === null) return;
+    // The common frame: play on in the zone that is already filled. `stressStep` says "nothing" for it too, but
+    // returns a new object to say so, and this runs every frame.
+    if (g.screen === 'playing' && g.progress.zoneIndex === stressedZone) return;
     const step = stressStep(stressedZone, g.screen, g.progress.zoneIndex);
     stressedZone = step.stressedZone;
     if (step.fill < 0) return;

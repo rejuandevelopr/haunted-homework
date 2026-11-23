@@ -267,7 +267,8 @@ function leaveTimedMode(b: SkeletonBrain): void {
 function walkToward(b: SkeletonBrain, seconds: number, playerX: number, playerZ: number, out: StepOut): void {
   const dx = playerX - b.x;
   const dz = playerZ - b.z;
-  const distance = Math.hypot(dx, dz);
+  // `Math.sqrt`, not `Math.hypot`: hypot is a builtin call that boxes its result on every call.
+  const distance = Math.sqrt(dx * dx + dz * dz);
   if (distance <= MIN_DISTANCE) return;
   const move = Math.min(SKELETON_SPEED * seconds, distance);
   out.moveX += (dx / distance) * move;

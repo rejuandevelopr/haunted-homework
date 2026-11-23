@@ -76,7 +76,8 @@ export class CapsuleBody {
 
   /** Moves by (dx, dz) in sub steps, sliding along colliders. Allocation free. */
   moveBy(dx: number, dz: number): void {
-    const distance = Math.hypot(dx, dz);
+    // `Math.sqrt`, not `Math.hypot`: hypot is a builtin call that boxes its result on every call.
+    const distance = Math.sqrt(dx * dx + dz * dz);
     if (!(distance > 0)) return;
     const steps = stepCount(distance);
     const stepX = dx / steps;
@@ -118,7 +119,7 @@ export class CapsuleBody {
 
     const dx = capPoint.x - triPoint.x;
     const dz = capPoint.z - triPoint.z;
-    const length = Math.hypot(dx, dz);
+    const length = Math.sqrt(dx * dx + dz * dz);
     let pushX: number;
     let pushZ: number;
 
@@ -134,7 +135,7 @@ export class CapsuleBody {
       // The capsule axis touches the triangle: leave along its horizontal normal, to the side the body is on.
       const { normal } = this;
       triangle.getNormal(normal);
-      const horizontal = Math.hypot(normal.x, normal.z);
+      const horizontal = Math.sqrt(normal.x * normal.x + normal.z * normal.z);
       if (horizontal < MIN_HORIZONTAL_NORMAL) return;
       const side =
         (segment.start.x - triangle.a.x) * normal.x +

@@ -148,7 +148,7 @@ export class PlayerController {
     this.vx += (this.wish.x * WALK_SPEED - this.vx) * follow;
     this.vz += (this.wish.z * WALK_SPEED - this.vz) * follow;
 
-    const distance = Math.hypot(this.vx, this.vz) * dt;
+    const distance = Math.sqrt(this.vx * this.vx + this.vz * this.vz) * dt;
     if (distance > 1e-6) {
       this.body.moveBy(this.vx * dt, this.vz * dt);
     } else {

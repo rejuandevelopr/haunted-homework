@@ -66,7 +66,8 @@ export function wishDirection(yaw: number, forward: number, strafe: number, out:
   const cos = Math.cos(yaw);
   let x = -sin * forward + cos * strafe;
   let z = -cos * forward - sin * strafe;
-  const length = Math.hypot(x, z);
+  // `Math.sqrt`, not `Math.hypot`: hypot is a builtin call that boxes its result on every call.
+  const length = Math.sqrt(x * x + z * z);
   if (length > 1) {
     x /= length;
     z /= length;

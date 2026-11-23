@@ -1,4 +1,5 @@
 import { createBrand, createPlankButton, createScreenRoot, focusFirst } from './screenDom';
+import { markTitleReady } from './titleReady';
 
 export interface TitleScreenOptions {
   /** The pack title. Written with `textContent`, so pack text never runs as markup. */
@@ -39,5 +40,7 @@ export function showTitleScreen(parent: HTMLElement, options: TitleScreenOptions
   root.append(top, menu);
   parent.appendChild(root);
   focusFirst(root);
+  // The buttons are in the page, enabled and focused: the first load is done (requirement 19.3).
+  markTitleReady();
   return { root, dispose: () => root.remove() };
 }
