@@ -579,7 +579,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Checks: `npm run test --workspace apps/hollowmere` 115 files, 968 tests passed; `npm run typecheck --workspace apps/hollowmere` passed; `npm run check:prod --workspace apps/hollowmere` passed.
   - [x] 23.6 End of task: app tests, app typecheck, commit "23: crypt stations"
 
-- [~] 24. [MUST] Bell Tower: layout and bells (Req 16.12, 12.2, 12.8, 12.9) Visual, Budget
+- [x] 24. [MUST] Bell Tower: layout and bells (Req 16.12, 12.2, 12.8, 12.9) Visual, Budget
   - [x] 24.1 `src/level/belltower.layout.ts`: moonlit tower top with stone arches from building modules, 2 or 3 bells built in code (lathe geometry, toon material), the warden's landing, candle clusters; layout test for empty floor and light pool spacing
     - _Requirements: 12.2, 12.9, 16.12_
   - [x] 24.2 Bell Tower `ZoneWorldDef` with `bossAnchor`, station anchors in front of the warden and skeleton spawns at the stair heads
@@ -603,7 +603,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
       - Differences left as is: (1) the sky: the concept is a night with a big full moon in the right arch, and `?zone=4` starts at `timeOfDay` 0.7, which the game design sets as dawn (orange glow at the horizon, a faint moon), so the arches show orange sky. That is the sky and time of day system (task 29), not the layout. (2) The concept bells are bronze brown with a dark timber beam; ours are stone-blue with pumpkin trim, because the palette has no brown. The beams are night-navy and sit high in the arch, so they read little. (3) The concept has iron bracket wall lanterns on the pillars and a lantern at the far arch; the layout has only candle clusters (each light pool every 8 to 12 m is a layout test), and adding wall lanterns would be a new feature of the Bell Tower layout, not a fix. (4) The concept arches are pointed and the Kenney tower arch is round, no model change here. (5) The warden, his scroll and the boss bar are tasks 25 and 26. (6) The far bell is small and hangs in the apex of the far arch, behind where the warden's hat will be, and the world question parchment hides it from some poses.
       - Console over the whole session: 0 errors, 1 warning (the expected `[dev] ?zone=4 is not in the level yet, so its world is only shown for a look.`). One `ReferenceError: SIDE_BELL_Z is not defined` appeared once under hot reload, between my two edits of the file (the constant was used before it was declared for a moment); it is not in the final code, and the later loads were clean.
       - Checks: `npm run test --workspace apps/hollowmere` 118 files, 994 tests passed; `npm run typecheck --workspace apps/hollowmere` passed.
-  - [-] 24.6 End of task: app tests, app typecheck, commit "24: bell tower layout"
+  - [x] 24.6 End of task: app tests, app typecheck, commit "24: bell tower layout"
 
 - [ ] 25. [MUST] Pumpkin Warden model and seeds (Req 16.1, 16.6, 16.8, 16.11) Visual, Budget
   - [ ] 25.1 `src/entities/models/pumpkinWardenModel.ts`: `buildPumpkinWardenModel(assets, materials)` returning `root`, `head`, `scrollHand`, `shellMaterial`, `hulls` and `clips`, composed from the KayKit Skeleton_Warrior and the jack o' lantern, with inverted hull outlines (see design "Replaceable models")
