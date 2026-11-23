@@ -36,8 +36,9 @@ describe('ZONES', () => {
 });
 
 describe('LEVEL_ZONES', () => {
-  it('lists Graveyard Gate, Market Street and The Crypt for now, as a prefix of ZONES', () => {
-    expect(LEVEL_ZONES.map((z) => z.id)).toEqual(['graveyardGate', 'marketStreet', 'crypt']);
+  it('lists all four zones in order (requirement 12.1) and their quotas add up to TOTAL_QUOTA', () => {
+    expect(LEVEL_ZONES.map((z) => z.id)).toEqual(['graveyardGate', 'marketStreet', 'crypt', 'bellTower']);
     LEVEL_ZONES.forEach((zone, i) => expect(zone).toBe(ZONES[i]));
+    expect(LEVEL_ZONES.reduce((sum, z) => sum + z.quota, 0)).toBe(TOTAL_QUOTA);
   });
 });

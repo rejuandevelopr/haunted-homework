@@ -98,13 +98,13 @@ describe('stress mode', () => {
 describe('resolvePreviewZone', () => {
   const both = (): boolean => true;
 
-  it('picks a zone that has a world but is not in the level yet', () => {
-    expect(resolvePreviewZone(4, LEVEL_ZONES, both)).toBe('bellTower');
+  it('picks a zone that has a world but is not in the level', () => {
+    expect(resolvePreviewZone(4, LEVEL_ZONES.slice(0, 3), both)).toBe('bellTower');
   });
 
-  it('gives null for a zone in the level, a zone without a world and no request', () => {
-    expect(resolvePreviewZone(3, LEVEL_ZONES, both)).toBeNull();
-    expect(resolvePreviewZone(4, LEVEL_ZONES, () => false)).toBeNull();
+  it('gives null for a zone in the level (all four are), a zone without a world and no request', () => {
+    for (let n = 1; n <= 4; n++) expect(resolvePreviewZone(n, LEVEL_ZONES, both)).toBeNull();
+    expect(resolvePreviewZone(4, LEVEL_ZONES.slice(0, 3), () => false)).toBeNull();
     expect(resolvePreviewZone(null, LEVEL_ZONES, both)).toBeNull();
   });
 });
@@ -121,6 +121,7 @@ describe('resolveStartZone', () => {
     expect(resolveStartZone(1, LEVEL_ZONES, both)).toEqual({ index: 0, fellBack: false });
     expect(resolveStartZone(2, LEVEL_ZONES, both)).toEqual({ index: 1, fellBack: false });
     expect(resolveStartZone(3, LEVEL_ZONES, both)).toEqual({ index: 2, fellBack: false });
+    expect(resolveStartZone(4, LEVEL_ZONES, both)).toEqual({ index: 3, fellBack: false });
     expect(resolveStartZone(2, LEVEL_ZONES, marketOnly)).toEqual({ index: 1, fellBack: false });
   });
 

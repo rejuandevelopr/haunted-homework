@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { BOSS_PHASES, bossSegmentsLeft, crackStageOf, phaseOf } from './boss';
 import { applyAnswer, enterNextZone, startRun, typesForNextPick, type ProgressOutcome } from './progress';
 import { LEVEL_ZONES, ZONES } from './zones';
 
@@ -44,6 +45,15 @@ describe('zone progress properties', () => {
           expect(p.correctInZone).toBeLessThanOrEqual(quota);
           expect(p.quotaAnswers).toBe(completedQuotas + inZone);
           expect(p.levelComplete).toBe(done);
+
+          // The boss phase is correctInZone + 1 in the Bell Tower, `defeated` once the third is broken.
+          if (zone === 3) {
+            expect(phaseOf(p)).toBe(inZone >= BOSS_PHASES ? 'defeated' : inZone + 1);
+            expect(crackStageOf(p)).toBe(inZone);
+            expect(bossSegmentsLeft(p)).toBe(BOSS_PHASES - inZone);
+          } else {
+            expect(bossSegmentsLeft(p)).toBeNull();
+          }
 
           if (expectedOutcome === 'zoneComplete') {
             p = enterNextZone(p);

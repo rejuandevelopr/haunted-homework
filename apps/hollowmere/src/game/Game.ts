@@ -27,7 +27,8 @@ import {
   typesForNextPick,
   type RunProgress,
 } from '../rules/progress';
-import { INITIAL_SCREEN, reduce, type ScreenEvent, type ScreenName, type ScreenState } from '../rules/screenFlow';
+import { bossSegmentsLeft, crackStageOf, inBellTower } from '../rules/boss';
+import { INITIAL_SCREEN, reduce, VICTORY_SECONDS, type ScreenEvent, type ScreenName, type ScreenState } from '../rules/screenFlow';
 import type { Settings } from '../rules/settings';
 import { simScale } from '../rules/timeScale';
 import * as candleRules from '../rules/candle';
@@ -54,6 +55,14 @@ export const TITLE_ZONE: ZoneId = 'marketStreet';
 
 /** Simulation seconds the burst of a correct answer plays before the next question shows (requirement 7.6). */
 export const NEXT_QUESTION_DELAY = 0.6;
+
+/** Candy bursts of the warden's defeat, and the drop between them in meters (requirement 16.9). */
+export const VICTORY_BURSTS = 3;
+export const VICTORY_BURST_STEP = 0.9;
+/** Extra candy bursts while the banner shows, the real seconds between them and how high above the head they start. */
+export const VICTORY_RAIN_BURSTS = 3;
+export const VICTORY_RAIN_STEP = 1;
+export const VICTORY_RAIN_LIFT = 1.5;
 
 /** Views that animate with the world: sky, embers, lantern lights, the preview skeleton. */
 export interface WorldViews {
@@ -234,6 +243,30 @@ export interface GameCryptDoors {
   update(simDt: number): void;
 }
 
+/**
+ * The Pumpkin Warden and his seeds (`entities/PumpkinWarden.ts`, `entities/Seeds.ts`) as `Game` drives them in the
+ * Bell Tower. The warden's scroll prompt follows the question presenter, so it is not here.
+ */
+export interface GameBoss {
+  /** Shows `stage` shell cracks, 0 to 3 (requirement 16.5). */
+  setCrackStage(stage: number): void;
+  /** A wrong answer: the warden winds up for 0.5 s and throws a volley of seeds (requirement 16.6). */
+  startVolley(): void;
+  /** How many seeds touch the player now. They are used up. */
+  seedContact(): number;
+  /** The third phase is broken: writes where the warden's head was to `out`, hides him and takes the seeds away. */
+  defeat(out: WispPoint): void;
+  /** Back to the start of the fight: no cracks, no volley, no seeds. */
+  reset(): void;
+}
+
+/** The "VICTORY!" banner (`ui/VictoryView.ts`), in the HUD layer. */
+export interface GameVictoryView {
+  show(): void;
+  /** Removes the banner at once (a new run). */
+  reset(): void;
+}
+
 /** The banner and fade (`ui/ZoneTransitionView.ts`), in the HUD layer. */
 export interface GameTransitionView {
   /** The banner shows "Zone complete" and the name of the next zone. */
@@ -268,6 +301,10 @@ export interface GameContext {
   readonly zones?: GameZones;
   /** The "Zone complete" banner and fade. Optional, so tests without a DOM can leave it out. */
   readonly transitionView?: GameTransitionView;
+  /** The Pumpkin Warden and his seeds. Optional, so tests without a scene can leave them out. */
+  readonly boss?: GameBoss;
+  /** The "VICTORY!" banner. Optional, so tests without a DOM can leave it out. */
+  readonly victoryView?: GameVictoryView;
   readonly renderer: Pick<Renderer, 'render'>;
   readonly world: WorldViews;
   readonly titleCamera: TitleCamera;
@@ -335,6 +372,13 @@ export class Game {
   private readonly card: GameCard | null;
   private readonly zones: GameZones | null;
   private readonly transitionView: GameTransitionView | null;
+  private readonly boss: GameBoss | null;
+  private readonly victoryView: GameVictoryView | null;
+  /** Real seconds of the victory banner left. 0 outside the `victory` screen. */
+  private victoryLeft = 0;
+  /** Candy rain bursts still to drop, and the `victoryLeft` value at which the next one drops. */
+  private victoryRainLeft = 0;
+  private victoryRainAt = 0;
 
   /** The zone change timeline (real time). Idle outside the `zoneTransition` screen. */
   private readonly transition = zoneTransitionRules.createZoneTransition();
@@ -417,6 +461,8 @@ export class Game {
     this.card = context.card ?? null;
     this.zones = context.zones ?? null;
     this.transitionView = context.transitionView ?? null;
+    this.boss = context.boss ?? null;
+    this.victoryView = context.victoryView ?? null;
 
     const routerHost: InputRouterHost = {
       screen: () => this.screenState.name,
@@ -522,18 +568,66 @@ export class Game {
   }
 
   /**
-   * The level is over (requirement 18.1): the question goes, the pointer lock is released and the results
-   * open. Runs when the last zone of `LEVEL_ZONES` meets its quota. Today that is The Crypt, so the
-   * victory screen is passed through at once; the Bell Tower (task 26) shows the victory banner for
-   * `VICTORY_SECONDS` before it calls the same two events. Only works while playing.
+   * Ends the level at once and opens the results (requirement 18.1): the question goes and the pointer lock is
+   * released. The dev results script uses it; a played level goes through `beginVictory` instead and shows the
+   * banner first. Only works while playing.
    */
   finishLevel(): void {
     if (this.screenState.name !== 'playing') return;
+    this.clearLevelScene();
+    this.vfx?.clear();
+    this.dispatch({ type: 'bossDefeated' });
+    // Entering the results releases the pointer lock (`dispatch`).
+    this.dispatch({ type: 'victoryDone' });
+  }
+
+  /** The question, its wisps and every skeleton and bone pile go (requirements 10.12, 16.13). */
+  private clearLevelScene(): void {
     if (this.presenter) this.presenter.clear();
     else this.wisps?.hide();
     this.stopEnemies();
-    this.vfx?.clear();
+  }
+
+  /**
+   * The third boss phase is broken and its burst is over (requirements 16.9, 10.12): the skeletons and their
+   * bone piles go first, then the Pumpkin Warden bursts into candy where his head was and the "VICTORY!" banner
+   * shows for `VICTORY_SECONDS`. The results follow in `stepVictory`. Runs on an event, so it may allocate.
+   */
+  private beginVictory(): void {
+    if (this.screenState.name !== 'playing') return;
+    this.clearLevelScene();
+    const boss = this.boss;
+    const vfx = this.vfx;
+    if (boss !== null) {
+      const at = this.shotAt;
+      boss.defeat(at);
+      if (vfx !== null) {
+        // A tall burst down the length of the figure, so the whole warden turns into candy.
+        for (let i = 0; i < VICTORY_BURSTS; i++) vfx.burstCorrect(at.x, at.y - i * VICTORY_BURST_STEP, at.z);
+      }
+    }
     this.dispatch({ type: 'bossDefeated' });
+    this.victoryLeft = VICTORY_SECONDS;
+    // More candy falls through the banner, one burst a second, so the sky stays full like the dawn concept.
+    this.victoryRainLeft = boss !== null && vfx !== null ? VICTORY_RAIN_BURSTS : 0;
+    this.victoryRainAt = VICTORY_SECONDS - VICTORY_RAIN_STEP;
+    this.victoryView?.show();
+  }
+
+  /**
+   * Counts the banner down in real time, drops a burst of candy every second, and opens the results when it is
+   * over (requirement 16.10). Allocation free.
+   */
+  private stepVictory(realDt: number): void {
+    this.victoryLeft -= realDt;
+    if (this.victoryRainLeft > 0 && this.victoryLeft <= this.victoryRainAt && this.vfx !== null) {
+      const at = this.shotAt;
+      this.vfx.burstCorrect(at.x, at.y + VICTORY_RAIN_LIFT, at.z);
+      this.victoryRainLeft -= 1;
+      this.victoryRainAt -= VICTORY_RAIN_STEP;
+    }
+    if (this.victoryLeft > 0) return;
+    this.victoryLeft = 0;
     // Entering the results releases the pointer lock (`dispatch`).
     this.dispatch({ type: 'victoryDone' });
   }
@@ -596,6 +690,11 @@ export class Game {
     this.crypt = createCrypt();
     this.cryptStation = null;
     this.zones?.cryptDoors?.()?.closeAll();
+    // No cracks, volley, seeds or banner left from an earlier run.
+    this.boss?.reset();
+    this.victoryView?.reset();
+    this.victoryLeft = 0;
+    this.victoryRainLeft = 0;
     this.startEnemies();
     // Every zone starts with a full candle (requirement 11.1); the zone change calls this too.
     candleRules.resetForZone(this.candle);
@@ -791,8 +890,8 @@ export class Game {
     hud.setWax(this.candle.wax);
     hud.setStreak(session.streak);
     hud.setScore(session.score);
-    // The boss bar comes with the Bell Tower (task 26).
-    hud.setBoss(null);
+    // The boss bar shows in the Bell Tower: three segments, one emptied per phase broken (requirements 16.4, 16.5).
+    hud.setBoss(bossSegmentsLeft(progress));
     hud.setCrosshair(this.screenState.name === 'playing');
     hud.setSubtitle(this.subtitleText);
     // The veil is on exactly while the candle is dimming (requirement 11.6).
@@ -818,7 +917,8 @@ export class Game {
     // 3. scale: everything below that moves in the world runs on simulation time.
     const simDt = realDt * simScale(this.screenState.name, this.settings);
     // 4. player. On the title screen (and settings opened from it) the camera flies through the street instead.
-    if (simDt > 0 && !this.dev?.freeCamera) this.player.update(simDt);
+    // The player stands still during the victory banner (player input is off there).
+    if (simDt > 0 && !this.dev?.freeCamera && this.screenState.name !== 'victory') this.player.update(simDt);
     if (this.screenState.name === 'title' || (this.screenState.name === 'settings' && this.screenState.returnTo === 'title')) {
       this.titleClock += realDt;
       if (!this.dev?.freeCamera) this.titleCamera.update(this.titleClock);
@@ -838,7 +938,8 @@ export class Game {
     // 6. enemies: the enemy director spawns, the skeleton brains step and the actors move, then their
     // spheres join the target set and a touch takes wax from the candle.
     if (this.skeletons !== null) this.stepEnemies(this.skeletons, simDt);
-    // 7. boss: seed volleys (task 26).
+    // 7. boss: the seeds fly with the world views below; a seed that touches the player takes wax here.
+    if (this.boss !== null) this.stepBoss(simDt);
     // 8. candle: the dim counts real time, the grace after a relight counts simulation time. Then the
     // narrator's subtitle queue moves on (real time). Both stand still under a menu.
     const clockDt = realClockRuns(this.screenState.name) ? realDt : 0;
@@ -849,6 +950,8 @@ export class Game {
     else if (subtitleChange === -1) this.subtitleText = null;
     // The zone change runs on real time: banner, black, swap, back in.
     if (this.screenState.name === 'zoneTransition') this.stepZoneTransition(realDt);
+    // The victory banner counts real time, then the results open.
+    if (this.screenState.name === 'victory') this.stepVictory(realDt);
     // 9. dawn: `timeOfDay` blend (SHOULD).
     // 10. views: the world animates; the sprites fly; the blaster follows the camera and plays its recoil.
     // The burst of a correct answer plays on simulation time, then the next question shows (requirement 7.6).
@@ -861,9 +964,10 @@ export class Game {
           this.zoneCompleteQueued = false;
           this.beginZoneTransition();
         } else if (this.levelCompleteQueued) {
-          // The last zone's quota is met: the level is over and the results open (requirement 18.1).
+          // The last zone's quota is met (the third boss phase): the warden bursts into candy, the "VICTORY!"
+          // banner shows, and the results open after it (requirements 16.9, 16.10, 18.1).
           this.levelCompleteQueued = false;
-          this.finishLevel();
+          this.beginVictory();
         } else {
           this.presentCurrent();
         }
@@ -901,6 +1005,19 @@ export class Game {
     const touches = skeletons.contact();
     if (touches > 0) {
       this.onCandleEffect(candleRules.damage(this.candle, candleRules.CONTACT_WAX * touches, 'contact', this.cardLock.shown));
+    }
+  }
+
+  /**
+   * Stage 7 of the frame (requirement 16.8): a seed that touches the player takes 5 wax from the candle, by the same
+   * rule as any other damage (none during the grace after a relight, and a candle out waits for a shown card). Only
+   * while the world runs in the Bell Tower. Allocation free.
+   */
+  private stepBoss(simDt: number): void {
+    if (!(simDt > 0) || this.boss === null || !inBellTower(this.runProgress)) return;
+    const hits = this.boss.seedContact();
+    if (hits > 0) {
+      this.onCandleEffect(candleRules.damage(this.candle, candleRules.SEED_WAX * hits, 'seed', this.cardLock.shown));
     }
   }
 
@@ -979,6 +1096,11 @@ export class Game {
     const applied = applyAnswer(this.runProgress, entry.correct);
     this.runProgress = applied.progress;
     this.updateCrypt(entry.correct);
+    // A correct answer in the Bell Tower cracks the shell one more stage (requirement 16.5); the HUD bar follows
+    // the progress in the next sync. A wrong answer leaves the phase as it is (requirement 16.7).
+    if (entry.correct && this.boss !== null && inBellTower(this.runProgress)) {
+      this.boss.setCrackStage(crackStageOf(this.runProgress));
+    }
     // Wisps are answered by option index. A puzzle answer (a string, an index list, a mapping) is no option
     // and finds no wisp; the burst or the puff then happens at the middle of the puzzle on screen.
     const option = typeof response === 'number' ? response : -1;
@@ -1011,6 +1133,19 @@ export class Game {
     // The card is shown, so a candle that goes out waits for it to be dismissed (requirement 11.5).
     const wax = candleRules.wrongAnswerWax(ZONES[this.runProgress.zoneIndex], this.settings.relaxed);
     if (wax > 0) this.onCandleEffect(candleRules.damage(this.candle, wax, 'wrong', true));
+    // In the Bell Tower the warden throws a volley of seeds, and the phase stays (requirements 16.6, 16.7). The kit
+    // has already picked the next question, with its normal comeback rule. Relaxed mode has no seeds.
+    if (inBellTower(this.runProgress) && !this.settings.relaxed) this.boss?.startVolley();
+  }
+
+  /**
+   * Answers the question on screen with `response`, as a shot or a keypad entry would. The dev tools answer
+   * through this for screenshots and scripts. Only works while playing and while no burst is waiting.
+   */
+  submitAnswer(response: AnswerResponse): void {
+    // Not during the burst of the last answer: no question is on screen then, and a shot cannot reach one.
+    if (this.screenState.name !== 'playing' || this.nextQuestionIn > 0) return;
+    this.answer(response);
   }
 
   /**

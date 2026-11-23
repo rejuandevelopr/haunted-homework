@@ -37,6 +37,7 @@ import { LEVEL_ZONES, ZONES, type ZoneId } from './rules/zones';
 import { ExplanationCard } from './ui/ExplanationCard';
 import { Hud } from './ui/Hud';
 import { Menus } from './ui/screens/Menus';
+import { VictoryView } from './ui/VictoryView';
 import { ZoneTransitionView } from './ui/ZoneTransitionView';
 
 /**
@@ -305,7 +306,10 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     // The prompt also goes onto the warden's scroll (shown only in the Bell Tower).
     scroll: {
       show: (prompt, rematch) => {
-        worldScroll.show(prompt, rematch);
+        // In the Bell Tower the warden holds the question (requirement 16.1), so the floating parchment, which
+        // would cover him, stays hidden. The HUD scroll and its Rematch tag still show.
+        if (warden.visible) worldScroll.hide();
+        else worldScroll.show(prompt, rematch);
         warden.setPrompt(prompt);
       },
       hide: () => worldScroll.hide(),
@@ -327,6 +331,21 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     card,
     zones,
     transitionView: new ZoneTransitionView(hud.root),
+    // The Pumpkin Warden of the Bell Tower: shell cracks, volleys, seed hits and the candy burst of his defeat.
+    boss: {
+      setCrackStage: (stage) => warden.setCrackStage(stage),
+      startVolley: () => warden.startVolley(),
+      seedContact: () => seeds.contact(),
+      defeat: (out) => {
+        warden.defeat(out);
+        seeds.clear();
+      },
+      reset: () => {
+        warden.reset();
+        seeds.clear();
+      },
+    },
+    victoryView: new VictoryView(hud.root),
     renderer,
     world: {
       update(simDt, elapsed) {
@@ -334,7 +353,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
         // The embers and the lantern lights of the world that is in the scene.
         zoneWorlds.update(elapsed, camera.position);
         worldScroll.update();
-        // The Pumpkin Warden and his seeds (a volley is started by the Bell Tower rules, task 26).
+        // The Pumpkin Warden and his seeds (`Game` starts a volley on a wrong answer in the Bell Tower).
         warden.update(simDt);
         seeds.update(simDt);
       },

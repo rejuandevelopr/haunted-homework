@@ -413,6 +413,20 @@ describe('PumpkinWarden volley', () => {
     expect(seeds.release).not.toHaveBeenCalled();
   });
 
+  it('defeat reports where his head was, hides him and drops the cracks (requirement 16.9)', () => {
+    const { warden } = make();
+    warden.placeAt(2, 0.7, -11, 0, 11);
+    warden.setActive(true);
+    warden.setCrackStage(3);
+    const out = { x: 0, y: 0, z: 0 };
+    warden.defeat(out);
+    expect(out.y).toBeGreaterThan(0.7);
+    expect(Math.abs(out.x - 2)).toBeLessThan(3);
+    expect(Math.abs(out.z + 11)).toBeLessThan(3);
+    expect(warden.visible).toBe(false);
+    expect(warden.crackStage).toBe(0);
+  });
+
   it('faces the player', () => {
     const { warden } = make();
     warden.placeAt(0, 0, -11, 0, 11);

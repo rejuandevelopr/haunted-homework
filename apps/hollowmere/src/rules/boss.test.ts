@@ -1,18 +1,75 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  BOSS_PHASES,
   SEED_COUNT,
   SEED_SPEED,
   SEED_SPREAD,
   WIND_UP_SECONDS,
+  bossSegmentsLeft,
   cancelVolley,
+  crackStageOf,
   createVolley,
+  inBellTower,
   isWindingUp,
+  phaseOf,
   seedTurn,
   startVolley,
   step,
   windUpLean,
 } from './boss';
+import { applyAnswer, enterNextZone, startRun, startRunAt } from './progress';
+import { ZONES } from './zones';
+
+describe('boss phases', () => {
+  it('has one phase per Bell Tower quota answer (requirement 16.2)', () => {
+    expect(BOSS_PHASES).toBe(ZONES[3].quota);
+  });
+
+  it('is in phase 1 before the Bell Tower and never counts as the Bell Tower there', () => {
+    for (let i = 0; i < 3; i++) {
+      const p = startRunAt(i);
+      expect(inBellTower(p)).toBe(false);
+      expect(phaseOf(p)).toBe(1);
+      expect(crackStageOf(p)).toBe(0);
+      expect(bossSegmentsLeft(p)).toBeNull();
+    }
+  });
+
+  it('walks phase 1, 2, 3, defeated with the cracks and bar segments, and a wrong answer changes nothing', () => {
+    let p = startRunAt(3);
+    expect(inBellTower(p)).toBe(true);
+    const seen: unknown[] = [];
+    for (let i = 0; i < BOSS_PHASES; i++) {
+      seen.push([phaseOf(p), crackStageOf(p), bossSegmentsLeft(p)]);
+      expect(applyAnswer(p, false).progress).toBe(p);
+      p = applyAnswer(p, true).progress;
+    }
+    seen.push([phaseOf(p), crackStageOf(p), bossSegmentsLeft(p)]);
+    expect(seen).toEqual([
+      [1, 0, 3],
+      [2, 1, 2],
+      [3, 2, 1],
+      ['defeated', 3, 0],
+    ]);
+    expect(p.levelComplete).toBe(true);
+  });
+
+  it('the third boss answer completes the level, and the Crypt does not', () => {
+    let p = startRun();
+    let outcome = 'none';
+    for (let z = 0; z < 4; z++) {
+      for (let i = 0; i < ZONES[z]!.quota; i++) {
+        const step = applyAnswer(p, true);
+        p = step.progress;
+        outcome = step.outcome;
+        if (z === 2 && i === ZONES[2].quota - 1) expect(outcome).toBe('zoneComplete');
+      }
+      if (z < 3) p = enterNextZone(p);
+    }
+    expect(outcome).toBe('levelComplete');
+  });
+});
 
 describe('seed volley constants (requirement 16.6)', () => {
   it('throws at least 3 seeds, at most 3 m/s, after a 0.5 s wind up', () => {

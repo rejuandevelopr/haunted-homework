@@ -702,6 +702,39 @@
   }
 }
 
+/* "VICTORY!" when the Pumpkin Warden bursts into candy: bigger than the zone banner, over the upper street. */
+#hud .hud-victory {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  z-index: 4;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--hud-unit) * 1.4);
+  text-align: center;
+  animation: hud-zone-banner-pop 0.35s ease-out;
+}
+
+#hud .hud-victory-title {
+  margin: 0;
+  font-family: 'Creepster', var(--hud-font-text);
+  font-weight: 400;
+  font-size: calc(var(--hud-unit) * 11);
+  letter-spacing: 0.05em;
+  line-height: 1;
+  color: var(--hlk-candle);
+  -webkit-text-stroke: calc(var(--hud-unit) * 0.7) var(--hlk-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 calc(var(--hud-unit) * 0.7) 0 var(--hlk-ink);
+}
+
+#hud .hud-victory-tag {
+  background: var(--hlk-pumpkin);
+  transform: rotate(-2deg);
+}
+
 /* The black of the zone change. The class decides the direction; the durations come from the timeline. */
 #hud .hud-fade {
   position: absolute;
@@ -722,7 +755,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #hud .hud-zone-banner {
+  #hud .hud-zone-banner,
+  #hud .hud-victory {
     animation: none;
   }
 

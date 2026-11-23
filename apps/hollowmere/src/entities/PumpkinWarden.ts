@@ -259,6 +259,18 @@ export class PumpkinWarden {
     this.idle.fadeOut(CLIP_FADE);
   }
 
+  /**
+   * The third phase is broken (requirement 16.9): writes where his head is to `out` (the candy bursts there) and
+   * hides him. Event time.
+   */
+  defeat(out: { x: number; y: number; z: number }): void {
+    this.model.head.getWorldPosition(this.origin);
+    out.x = this.origin.x;
+    out.y = this.origin.y;
+    out.z = this.origin.z;
+    this.setActive(false);
+  }
+
   /** Back to the start: no cracks, no volley, upright, idle. */
   reset(): void {
     cancelVolley(this.volley);

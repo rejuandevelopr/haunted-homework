@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAnswer, enterNextZone, startRun, startRunAt, typesForNextPick } from './progress';
-import { LEVEL_ZONES, ZONES } from './zones';
+import { LEVEL_ZONES, TOTAL_QUOTA, ZONES } from './zones';
 
 describe('progress', () => {
   it('starts in Zone 1 with nothing answered', () => {
@@ -58,7 +58,7 @@ describe('progress', () => {
     expect(applyAnswer(p, true).outcome).toBe('none');
   });
 
-  it('completing Market Street is a zone change into The Crypt, and only The Crypt ends the level', () => {
+  it('completing Market Street is a zone change into The Crypt, and the Crypt is a zone change into the Bell Tower', () => {
     let p = startRunAt(1);
     for (let i = 0; i < ZONES[1].quota - 1; i++) p = applyAnswer(p, true).progress;
     expect(typesForNextPick(p, true)).toEqual(ZONES[2].types);
@@ -69,8 +69,24 @@ describe('progress', () => {
     const first = applyAnswer(crypt, true);
     expect(first.outcome).toBe('counted');
     const second = applyAnswer(first.progress, true);
-    expect(second.outcome).toBe('levelComplete');
-    expect(second.progress.quotaAnswers).toBe(ZONES[0].quota + ZONES[1].quota + ZONES[2].quota);
+    expect(second.outcome).toBe('zoneComplete');
+    expect(typesForNextPick(first.progress, true)).toEqual(ZONES[3].types);
+    const tower = enterNextZone(second.progress);
+    expect(tower).toEqual({ zoneIndex: 3, correctInZone: 0, quotaAnswers: TOTAL_QUOTA - ZONES[3].quota, levelComplete: false });
+  });
+
+  it('only the third Bell Tower answer ends the level, and the Bell Tower keeps its own types', () => {
+    let p = startRunAt(3);
+    for (let i = 0; i < ZONES[3].quota - 1; i++) {
+      expect(typesForNextPick(p, true)).toEqual(ZONES[3].types);
+      const step = applyAnswer(p, true);
+      expect(step.outcome).toBe('counted');
+      p = step.progress;
+    }
+    expect(typesForNextPick(p, true)).toEqual(ZONES[3].types);
+    const last = applyAnswer(p, true);
+    expect(last.outcome).toBe('levelComplete');
+    expect(last.progress.quotaAnswers).toBe(TOTAL_QUOTA);
   });
 
   it('picks the next zone types only for the correct answer that meets a quota', () => {

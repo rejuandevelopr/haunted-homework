@@ -69,7 +69,7 @@ export const ZONES: readonly [ZoneRule, ZoneRule, ZoneRule, ZoneRule] = [
 export const TOTAL_QUOTA = 10;
 
 /**
- * The zones the level plays today, in order. A prefix of `ZONES`.
- * The level ends after The Crypt. Task 26 adds the Bell Tower.
+ * The zones the level plays, in order: Graveyard Gate, Market Street, The Crypt and the Bell Tower
+ * (requirement 12.1). The level ends when the Bell Tower quota is met, which is the third boss phase.
  */
-export const LEVEL_ZONES: readonly ZoneRule[] = [ZONES[0], ZONES[1], ZONES[2]];
+export const LEVEL_ZONES: readonly ZoneRule[] = [ZONES[0], ZONES[1], ZONES[2], ZONES[3]];

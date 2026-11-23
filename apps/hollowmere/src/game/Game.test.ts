@@ -9,7 +9,8 @@ import {
 import { describe, expect, it } from 'vitest';
 import showcaseJson from '../content/showcase-fractions.json';
 import type { CryptOpening } from '../entities/CryptDoors';
-import { DIM_SECONDS, RELIGHT_WAX } from '../rules/candle';
+import { DIM_SECONDS, RELIGHT_WAX, SEED_WAX } from '../rules/candle';
+import { VICTORY_SECONDS } from '../rules/screenFlow';
 import { createCrypt, exitOpen, routeQuestion } from '../rules/crypt';
 import { TargetKind } from '../rules/hitscan';
 import { DEFAULT_SETTINGS, type Settings } from '../rules/settings';
@@ -22,11 +23,15 @@ import {
   MAX_FRAME_SECONDS,
   TITLE_ZONE,
   type GameContext,
+  VICTORY_BURSTS,
+  VICTORY_RAIN_BURSTS,
+  type GameBoss,
   type GameCryptDoors,
   type GameHud,
   type GamePresenter,
   type GameSkeletons,
   type GameTransitionView,
+  type GameVictoryView,
   type GameZones,
 } from './Game';
 import type { PresentAnchor } from './QuestionPresenter';
@@ -1373,24 +1378,25 @@ describe('Game Zone 1, Graveyard Gate', () => {
 
 describe('Game results', () => {
   /**
-   * Plays the last listed zone, The Crypt (the run starts there, as with the dev `?zone=3`), with right answers
-   * only, ending the burst of the last answer.
+   * Plays the last listed zone, the Bell Tower (the run starts there, as with the dev `?zone=4`), with right
+   * answers only, through the victory banner to the results.
    */
   function playLevel() {
-    const h = makeCrypt();
-    for (let i = 0; i < ZONES[2].quota; i++) {
+    const h = makeTower();
+    for (let i = 0; i < ZONES[3].quota; i++) {
       click(h.game);
       runFor(h.game, 0.6);
     }
+    runFor(h.game, VICTORY_SECONDS);
     return h;
   }
 
-  it('completing the last zone in LEVEL_ZONES releases the pointer lock and opens the results (requirement 18.1)', () => {
-    const h = makeCrypt();
+  it('completing the last zone in LEVEL_ZONES shows the victory banner, then releases the pointer lock and opens the results (requirement 18.1)', () => {
+    const h = makeTower();
     const seen: string[] = [];
     h.game.onScreenChange = (state) => seen.push(state.name);
     const released = h.locks.released;
-    for (let i = 0; i < ZONES[2].quota - 1; i++) {
+    for (let i = 0; i < ZONES[3].quota - 1; i++) {
       click(h.game);
       runFor(h.game, 0.6);
     }
@@ -1398,16 +1404,19 @@ describe('Game results', () => {
     click(h.game);
     runFor(h.game, 0.6);
     expect(h.game.progress.levelComplete).toBe(true);
+    expect(h.game.screen).toBe('victory');
+    expect(h.locks.released).toBe(released);
+    runFor(h.game, VICTORY_SECONDS);
     expect(h.game.screen).toBe('results');
     expect(h.locks.released).toBe(released + 1);
-    expect(seen.at(-1)).toBe('results');
+    expect(seen).toEqual(['victory', 'results']);
   });
 
   it('builds the report from every answer in the session log (requirement 18.5)', () => {
     const h = playLevel();
     const report = h.game.learningReport();
     expect(report.answered).toBe(h.game.host.state.log.length);
-    expect(report.answered).toBe(ZONES[2].quota);
+    expect(report.answered).toBe(ZONES[3].quota);
     expect(report.correct).toBe(report.answered);
     expect(report.score).toBe(h.game.host.state.score);
   });
@@ -1594,7 +1603,7 @@ describe('Game skeletons', () => {
     expect(seen.spawns).toBe(spawns);
   });
 
-  it('the Crypt quota collapses every skeleton, and the level end removes them all', () => {
+  it('the Crypt quota collapses every skeleton, and the zone change removes them all', () => {
     const { skeletons, seen } = fakeSkeletons();
     const h = makeCrypt({ skeletons });
     const clears = seen.clears;
@@ -1605,11 +1614,12 @@ describe('Game skeletons', () => {
     expect(seen.collapseAll).toBe(1);
     expect(seen.clears).toBe(clears);
     runFor(h.game, 0.7);
-    expect(h.game.screen).toBe('results');
+    // The Crypt is no longer the last zone: the zone change to the Bell Tower starts.
+    expect(h.game.screen).toBe('zoneTransition');
     expect(seen.clears).toBeGreaterThan(clears);
-    // No skeleton spawns after the quota, nor behind the results.
+    // No skeleton spawns after the quota.
     const spawns = seen.spawns;
-    runFor(h.game, 20);
+    runFor(h.game, 1);
     expect(seen.spawns).toBe(spawns);
   });
 
@@ -1957,13 +1967,13 @@ describe('Game Crypt stations', () => {
     click(game);
     expect(doors.opened).toEqual([first, second, 'exit']);
     expect(exitOpen(game.cryptState)).toBe(true);
-    // The Crypt is the last zone of `LEVEL_ZONES`, so its quota of 2 ends the level after the burst.
-    expect(game.progress).toMatchObject({ zoneIndex: 2, correctInZone: 2 });
+    // The Bell Tower follows the Crypt, so its quota of 2 starts the zone change after the burst.
+    expect(game.progress).toMatchObject({ zoneIndex: 2, correctInZone: 2, levelComplete: false });
     runFor(game, 0.6);
-    expect(game.screen).toBe('results');
+    expect(game.screen).toBe('zoneTransition');
   });
 
-  it('the zone change after Market Street builds and activates the Crypt, and finishing the Crypt ends the level (12.1)', () => {
+  it('the zone change after Market Street builds and activates the Crypt, and finishing the Crypt leads to the Bell Tower (12.1)', () => {
     const { zones, state } = fakeZones(['graveyardGate', 'marketStreet', 'crypt'], ['graveyardGate', 'marketStreet']);
     zones.cryptDoors = () => ({ open: () => undefined, closeAll: () => undefined, update: () => undefined });
     const h = makeCrypt({ zones, dev: { freeCamera: false, endFrame: () => undefined, startZone: 1 } });
@@ -1982,14 +1992,16 @@ describe('Game Crypt stations', () => {
     expect(state.activated).toEqual(['crypt']);
     expect(h.game.progress).toMatchObject({ zoneIndex: 2, correctInZone: 0, levelComplete: false });
     expect(h.game.routedStation).not.toBeNull();
-    // Both Crypt answers end the level.
+    // Both Crypt answers complete the zone; the level goes on in the Bell Tower.
     for (let i = 0; i < ZONES[2].quota; i++) {
       expect(h.game.screen).toBe('playing');
       click(h.game);
       runFor(h.game, 0.6);
     }
-    expect(h.game.progress.levelComplete).toBe(true);
-    expect(h.game.screen).toBe('results');
+    expect(h.game.progress.levelComplete).toBe(false);
+    expect(h.game.screen).toBe('zoneTransition');
+    runUntil(h.game, () => h.game.screen === 'playing');
+    expect(h.game.progress).toMatchObject({ zoneIndex: 3, correctInZone: 0, levelComplete: false });
   });
 
   it('a wrong answer between two right ones leaves the exit shut until the second right one', () => {
@@ -2046,5 +2058,312 @@ describe('Game Crypt stations', () => {
     // At the cap nothing more spawns, however long the player stays.
     runFor(h.game, 30);
     expect(seen.spawns).toBe(2);
+  });
+});
+
+/** A fake warden: records the cracks, the volleys and the defeat, and how many seeds touch the player next. */
+function fakeBoss() {
+  const seen = {
+    cracks: [] as number[],
+    volleys: 0,
+    contacts: 0,
+    contactCalls: 0,
+    defeats: 0,
+    resets: 0,
+    head: { x: 5, y: 3, z: -9 },
+    skeletonClearsAtDefeat: -1,
+  };
+  const boss: GameBoss = {
+    setCrackStage: (stage) => seen.cracks.push(stage),
+    startVolley: () => {
+      seen.volleys += 1;
+    },
+    seedContact: () => {
+      seen.contactCalls += 1;
+      const n = seen.contacts;
+      seen.contacts = 0;
+      return n;
+    },
+    defeat: (out) => {
+      seen.defeats += 1;
+      out.x = seen.head.x;
+      out.y = seen.head.y;
+      out.z = seen.head.z;
+    },
+    reset: () => {
+      seen.resets += 1;
+    },
+  };
+  return { boss, seen };
+}
+
+function fakeVictoryView() {
+  const seen = { shows: 0, resets: 0 };
+  const view: GameVictoryView = {
+    show: () => {
+      seen.shows += 1;
+    },
+    reset: () => {
+      seen.resets += 1;
+    },
+  };
+  return { view, seen };
+}
+
+/** A game that starts in the Bell Tower (the dev `?zone=4`) with a fake warden, a fake banner and a recording VFX pool. */
+function makeTower(overrides: Partial<GameContext> = {}) {
+  const warden = fakeBoss();
+  const banner = fakeVictoryView();
+  const bursts: number[][] = [];
+  const h = makeCrypt({
+    dev: { freeCamera: false, endFrame: () => undefined, startZone: 3 },
+    boss: warden.boss,
+    victoryView: banner.view,
+    vfx: {
+      burstCorrect: (x, y, z) => bursts.push([x, y, z]),
+      puffWrong: () => undefined,
+      update: () => undefined,
+      clear: () => undefined,
+    },
+    ...overrides,
+  });
+  return { ...h, warden: warden.seen, banner: banner.seen, bursts };
+}
+
+/** A wrong answer, then the card is dismissed after its 1.5 s lock, so the next question shows. */
+function wrongAndDismiss(h: ReturnType<typeof makeTower>): void {
+  h.answer.next = 'wrong';
+  click(h.game);
+  runFor(h.game, 1.6);
+  key(h.game, 'Space', ' ');
+  h.answer.next = 'right';
+}
+
+describe('Game Bell Tower and the Pumpkin Warden', () => {
+  it('starts the fight with a full boss bar and an uncracked shell, in phase 1 (16.4)', () => {
+    const h = makeTower();
+    h.game.frame(0.016);
+    expect(h.game.progress).toMatchObject({ zoneIndex: 3, correctInZone: 0 });
+    expect(h.hud.boss).toBe(3);
+    expect(h.warden.cracks).toEqual([]);
+    expect(h.warden.resets).toBeGreaterThan(0);
+    expect(h.hud.orders?.[0]).toBe('Bell Tower');
+  });
+
+  it('shows no boss bar outside the Bell Tower and starts no volley on a wrong answer there', () => {
+    const warden = fakeBoss();
+    const h = makeAnswering({ boss: warden.boss });
+    h.game.frame(0.016);
+    expect(h.hud.boss).toBeNull();
+    h.weapon.hit = wrongOption(h.game);
+    click(h.game);
+    expect(warden.seen.volleys).toBe(0);
+    expect(warden.seen.cracks).toEqual([]);
+  });
+
+  it('a correct answer cracks the shell one more stage and empties one segment, phase by phase (16.5)', () => {
+    const h = makeTower();
+    click(h.game);
+    expect(h.warden.cracks).toEqual([1]);
+    runFor(h.game, 0.6);
+    expect(h.hud.boss).toBe(2);
+    click(h.game);
+    expect(h.warden.cracks).toEqual([1, 2]);
+    runFor(h.game, 0.6);
+    expect(h.hud.boss).toBe(1);
+    expect(h.game.screen).toBe('playing');
+    expect(h.warden.defeats).toBe(0);
+  });
+
+  it('a wrong answer throws one volley, shows the card, keeps the phase and presents the next question (16.6, 16.7)', () => {
+    const h = makeTower();
+    const asked = h.game.host.state.log.length;
+    const presented = h.seen.presented.length;
+    h.answer.next = 'wrong';
+    click(h.game);
+    expect(h.warden.volleys).toBe(1);
+    expect(h.game.screen).toBe('explanation');
+    expect(h.warden.cracks).toEqual([]);
+    expect(h.game.progress).toMatchObject({ zoneIndex: 3, correctInZone: 0 });
+    h.game.frame(0.016);
+    expect(h.hud.boss).toBe(3);
+    runFor(h.game, 1.6);
+    key(h.game, 'Space', ' ');
+    expect(h.game.screen).toBe('playing');
+    expect(h.game.host.state.log).toHaveLength(asked + 1);
+    expect(h.seen.presented.length).toBe(presented + 1);
+    expect(h.game.host.state.current).not.toBeNull();
+  });
+
+  it('a wrong answer in a later phase leaves the cracks as they are', () => {
+    const h = makeTower();
+    click(h.game);
+    runFor(h.game, 0.6);
+    wrongAndDismiss(h);
+    expect(h.warden.cracks).toEqual([1]);
+    h.game.frame(0.016);
+    expect(h.hud.boss).toBe(2);
+    expect(h.game.progress).toMatchObject({ zoneIndex: 3, correctInZone: 1 });
+    expect(h.warden.volleys).toBe(1);
+  });
+
+  it('a seed that touches the player takes 5 wax each, and none while paused (16.8)', () => {
+    const h = makeTower();
+    h.warden.contacts = 1;
+    h.game.frame(0.05);
+    expect(h.hud.wax).toBe(MAX_WAX - SEED_WAX);
+    h.warden.contacts = 0;
+    h.game.frame(0.05);
+    expect(h.hud.wax).toBe(MAX_WAX - SEED_WAX);
+
+    h.warden.contacts = 2;
+    escape(h.game);
+    const calls = h.warden.contactCalls;
+    h.game.frame(0.05);
+    expect(h.warden.contactCalls).toBe(calls);
+    expect(h.hud.wax).toBe(MAX_WAX - SEED_WAX);
+    escape(h.game);
+    h.game.frame(0.05);
+    expect(h.hud.wax).toBe(MAX_WAX - SEED_WAX * 3);
+  });
+
+  it('seeds are not looked for outside the Bell Tower', () => {
+    const warden = fakeBoss();
+    const h = makeAnswering({ boss: warden.boss });
+    warden.seen.contacts = 3;
+    h.game.frame(0.05);
+    expect(warden.seen.contactCalls).toBe(0);
+    expect(h.hud.wax).toBe(MAX_WAX);
+  });
+
+  it('runs the skeleton pressure at a cap of 2 during the fight (16.13)', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeTower({ skeletons });
+    runFor(h.game, 8.1);
+    expect(seen.spawns).toBe(1);
+    runFor(h.game, 8);
+    expect(seen.spawns).toBe(2);
+    runFor(h.game, 30);
+    expect(seen.spawns).toBe(2);
+  });
+
+  it('the third phase clears the skeletons, bursts the warden into candy and shows VICTORY! (16.9, 10.12)', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeTower({ skeletons });
+    for (let i = 0; i < ZONES[3].quota - 1; i++) {
+      click(h.game);
+      runFor(h.game, 0.6);
+    }
+    const bursts = h.bursts.length;
+    const clears = seen.clears;
+    click(h.game);
+    // The last answer collapses every skeleton at once, and its own burst plays.
+    expect(seen.collapseAll).toBe(1);
+    expect(h.warden.cracks.at(-1)).toBe(3);
+    expect(h.warden.defeats).toBe(0);
+    expect(h.banner.shows).toBe(0);
+    runFor(h.game, 0.6);
+    expect(h.game.screen).toBe('victory');
+    expect(seen.clears).toBeGreaterThan(clears);
+    expect(h.warden.defeats).toBe(1);
+    expect(h.banner.shows).toBe(1);
+    // The candy bursts at the warden's head and down his length, after the burst of the answer itself.
+    const candy = h.bursts.slice(bursts + 1);
+    expect(candy).toHaveLength(VICTORY_BURSTS);
+    expect(candy[0]).toEqual([h.warden.head.x, h.warden.head.y, h.warden.head.z]);
+    expect(candy[2]![1]!).toBeLessThan(candy[0]![1]!);
+    // The boss bar is empty and no skeleton spawns during the banner.
+    h.game.frame(0.016);
+    expect(h.hud.boss).toBe(0);
+    const spawns = seen.spawns;
+    runFor(h.game, 3);
+    expect(seen.spawns).toBe(spawns);
+  });
+
+  it('shows the banner for 4 seconds of real time, and then the results (16.10)', () => {
+    const h = makeTower();
+    for (let i = 0; i < ZONES[3].quota; i++) {
+      click(h.game);
+      runFor(h.game, 0.6);
+    }
+    expect(h.game.screen).toBe('victory');
+    const released = h.locks.released;
+    // Just under 4 s: still the banner. The frame clamps at 0.1 s, so 3.5 s take 35 frames.
+    runFor(h.game, VICTORY_SECONDS - 0.7);
+    expect(h.game.screen).toBe('victory');
+    expect(h.locks.released).toBe(released);
+    runFor(h.game, 1);
+    expect(h.game.screen).toBe('results');
+    expect(h.locks.released).toBe(released + 1);
+    expect(h.game.progress.levelComplete).toBe(true);
+  });
+
+  it('more candy falls once a second while the banner shows, above where the warden stood', () => {
+    const h = makeTower();
+    for (let i = 0; i < ZONES[3].quota; i++) {
+      click(h.game);
+      runFor(h.game, 0.6);
+    }
+    expect(h.game.screen).toBe('victory');
+    const before = h.bursts.length;
+    runFor(h.game, VICTORY_SECONDS + 0.5);
+    expect(h.game.screen).toBe('results');
+    const rain = h.bursts.slice(before);
+    expect(rain).toHaveLength(VICTORY_RAIN_BURSTS);
+    for (const burst of rain) expect(burst[1]!).toBeGreaterThan(h.warden.head.y);
+  });
+
+  it('the player stands still while the banner shows', () => {
+    const h = makeTower();
+    for (let i = 0; i < ZONES[3].quota; i++) {
+      click(h.game);
+      runFor(h.game, 0.6);
+    }
+    expect(h.game.screen).toBe('victory');
+    const moved = h.playerDts.length;
+    h.game.frame(0.05);
+    expect(h.playerDts).toHaveLength(moved);
+  });
+
+  it('Play again resets the warden and the banner and starts in Zone 1', () => {
+    const h = makeTower();
+    for (let i = 0; i < ZONES[3].quota; i++) {
+      click(h.game);
+      runFor(h.game, 0.6);
+    }
+    runFor(h.game, VICTORY_SECONDS);
+    expect(h.game.screen).toBe('results');
+    const resets = h.warden.resets;
+    const bannerResets = h.banner.resets;
+    h.game.playAgain();
+    expect(h.warden.resets).toBe(resets + 1);
+    expect(h.banner.resets).toBe(bannerResets + 1);
+    expect(h.game.progress).toMatchObject({ zoneIndex: 0, correctInZone: 0, levelComplete: false });
+    h.game.frame(0.016);
+    expect(h.hud.boss).toBeNull();
+  });
+
+  it('every answer of the fight is in the session log for the report, wrong ones included (12.10)', () => {
+    const h = makeTower();
+    wrongAndDismiss(h);
+    for (let i = 0; i < ZONES[3].quota; i++) {
+      click(h.game);
+      runFor(h.game, 0.6);
+    }
+    runFor(h.game, VICTORY_SECONDS);
+    const report = h.game.learningReport();
+    expect(report.answered).toBe(ZONES[3].quota + 1);
+    expect(report.answered).toBe(h.game.host.state.log.length);
+  });
+
+  it('a candle that goes out in the fight relights and keeps the phase', () => {
+    const h = makeTower();
+    click(h.game);
+    runFor(h.game, 0.6);
+    h.game.setWax(0);
+    runFor(h.game, DIM_SECONDS + 0.5);
+    expect(h.hud.wax).toBe(RELIGHT_WAX);
+    expect(h.game.progress).toMatchObject({ zoneIndex: 3, correctInZone: 1 });
+    expect(h.game.screen).toBe('playing');
   });
 });

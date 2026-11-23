@@ -2,7 +2,47 @@
 // Tower starts one volley: the warden winds up for `WIND_UP_SECONDS` (he leans back), then throws `SEED_COUNT`
 // seeds at once, fanned `SEED_SPREAD` radians apart and flying at `SEED_SPEED` meters per second. The volley is
 // one mutable struct made once; `step` writes into it and returns how many seeds to release, so nothing is
-// allocated per frame. No DOM, no three.js. Boss phases (`phaseOf`) join this module in task 26.
+// allocated per frame. No DOM, no three.js. The boss phases (`phaseOf`, design 3.7) have no counter of their own:
+// they are read from the zone progress, so a phase is a quota answer like any other (requirements 16.2, 16.5, 16.7).
+import type { RunProgress } from './progress';
+import { ZONES } from './zones';
+
+/** Boss phases of the fight: one per correct answer of the Bell Tower quota (requirement 16.2). */
+export const BOSS_PHASES = 3;
+
+/** The phase the fight is in: 1 to 3, or `defeated` once the third is broken. */
+export type BossPhase = 1 | 2 | 3 | 'defeated';
+
+/** True while the run is in the Bell Tower, the zone of the Pumpkin Warden. */
+export function inBellTower(p: RunProgress): boolean {
+  return ZONES[p.zoneIndex].id === 'bellTower';
+}
+
+/**
+ * The boss phase of a run. In the Bell Tower it is `correctInZone + 1` (a wrong answer changes nothing, so the
+ * phase stays, requirement 16.7) and `defeated` once all three are broken. Before the Bell Tower the fight has not
+ * started, so the first phase waits.
+ */
+export function phaseOf(p: RunProgress): BossPhase {
+  if (!inBellTower(p)) return 1;
+  const broken = p.correctInZone;
+  return broken >= BOSS_PHASES ? 'defeated' : ((broken + 1) as 1 | 2 | 3);
+}
+
+/** Shell cracks the pumpkin shows, 0 to 3: one per phase broken (requirement 16.5). 0 outside the Bell Tower. */
+export function crackStageOf(p: RunProgress): number {
+  if (!inBellTower(p)) return 0;
+  return p.correctInZone >= BOSS_PHASES ? BOSS_PHASES : p.correctInZone;
+}
+
+/**
+ * Segments left on the boss bar (requirements 16.4, 16.5): 3 at the start of the fight, one fewer for each phase
+ * broken. Null outside the Bell Tower, where the bar is hidden.
+ */
+export function bossSegmentsLeft(p: RunProgress): number | null {
+  if (!inBellTower(p)) return null;
+  return BOSS_PHASES - crackStageOf(p);
+}
 
 /** Seeds one volley throws (requirement 16.6: at least 3). */
 export const SEED_COUNT = 3;

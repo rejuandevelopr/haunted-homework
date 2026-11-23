@@ -1,4 +1,4 @@
-import type { QuestionType } from '@hlk/kit';
+import type { AnswerResponse, QuestionType } from '@hlk/kit';
 import type { PerspectiveCamera } from 'three';
 import type { PlayerController } from '../entities/PlayerController';
 import { MAX_ANSWER_WISPS, type WispsShowOptions } from '../entities/Wisps';
@@ -10,7 +10,7 @@ import { LEVEL_ZONES, ZONES, type ZoneId } from '../rules/zones';
 import { Debug, type DebugHud } from '../ui/Debug';
 import { DEBUG_REFRESH_SECONDS } from '../ui/debugModel';
 import { PerfStats, emptyPerfSnapshot, type PerfSnapshot } from './perfStats';
-import { playScriptedRun, type ScriptHost } from './resultsScript';
+import { playScriptedRun, scriptedResponse, type ScriptHost } from './resultsScript';
 
 /*
  * Every debug helper lives in this file. It is the only importer of `ui/Debug.ts` and
@@ -29,7 +29,7 @@ declare global {
     /** Dev only: shows `n` placeholder answer wisps (0 hides them), for the wisp draw call budget. */
     __wisps?: { readonly count: number; show(n: number): void };
     /** Dev only: game helpers for scripted tests and screenshots. */
-    __game?: { setWax(n: number): void };
+    __game?: { setWax(n: number): void; answer(correct: boolean): void };
     /** Dev only: the skeleton pool, for scripted tests and screenshots (move a brain, hit one, read modes). */
     __skeletons?: DevSkeletons;
     /** Dev only: the Pumpkin Warden and his seeds, for scripted tests, screenshots and the draw call budget. */
@@ -46,6 +46,8 @@ export interface DevGame {
   readonly host: ScriptHost;
   /** Ends the level and opens the results. */
   finishLevel(): void;
+  /** Answers the question on screen with `response`, as a shot would (only while playing). */
+  submitAnswer(response: AnswerResponse): void;
   /** The screen the game shows now. */
   readonly screen: string;
   /** Where the run is: the zone index in `ZONES`. */
@@ -142,8 +144,9 @@ export interface DevTools {
    */
   readonly startZone: number | null;
   /**
-   * `?zone=<n>` for a zone that has a world but is not in `LEVEL_ZONES` yet (the Bell Tower until task 26): its
-   * world stands in the scene in place of the first level zone, at its own start time of day. Null otherwise.
+   * `?zone=<n>` for a zone that has a world but is not in `LEVEL_ZONES`: its world stands in the scene in place
+   * of the first level zone, at its own start time of day. Null otherwise, and always null now that all four
+   * zones are in the level (task 26).
    */
   readonly previewZone: ZoneId | null;
   /**
@@ -257,9 +260,9 @@ export function resolveStartZone(
 }
 
 /**
- * The zone `?zone=<zoneNumber>` asks for when it has a world but is not in the level yet (the Bell Tower until
- * task 26 lists it in `LEVEL_ZONES`), or null. The game cannot run that zone, so `main.ts` shows its world in
- * place of the first level zone: enough for screenshots of its layout and the draw call budget.
+ * The zone `?zone=<zoneNumber>` asks for when it has a world but is not in the level, or null. The game cannot
+ * run that zone, so `main.ts` shows its world in place of the first level zone. Every zone is in the level since
+ * task 26, so this returns null for all of them.
  */
 export function resolvePreviewZone(
   zoneNumber: number | null,
@@ -286,6 +289,14 @@ export function installDevTools(context: DevToolsContext): DevTools {
   window.__game = {
     setWax(n: number): void {
       game()?.setWax(n);
+    },
+    // window.__game.answer(true | false) answers the question on screen right or wrong, for screenshots and
+    // scripts of a boss phase (cracks, volley, victory) without aiming at the right wisp.
+    answer(correct: boolean): void {
+      const g = game();
+      const question = g?.host.state.current?.question;
+      if (g === null || question === undefined) return;
+      g.submitAnswer(scriptedResponse(question, correct));
     },
   };
 
