@@ -32,6 +32,8 @@ declare global {
     __game?: { setWax(n: number): void };
     /** Dev only: the skeleton pool, for scripted tests and screenshots (move a brain, hit one, read modes). */
     __skeletons?: DevSkeletons;
+    /** Dev only: the Pumpkin Warden and his seeds, for scripted tests, screenshots and the draw call budget. */
+    __warden?: DevWarden;
   }
 }
 
@@ -64,6 +66,28 @@ export interface DevSkeletons {
   collapseInRange(radius: number): number;
 }
 
+/** The Pumpkin Warden as the dev tools use him (`entities/PumpkinWarden.ts`). */
+export interface DevWardenView {
+  readonly visible: boolean;
+  setPrompt(prompt: string): void;
+  setCrackStage(stage: number): void;
+  startVolley(): void;
+}
+
+/** The seeds as the dev tools use them (`entities/Seeds.ts`). */
+export interface DevSeedsView {
+  readonly activeCount: number;
+  clear(): void;
+}
+
+/** What `window.__warden` offers: the warden and his seeds. */
+export interface DevWarden extends DevWardenView {
+  /** Seeds in the air now. */
+  readonly seedCount: number;
+  /** Takes every seed away. */
+  clearSeeds(): void;
+}
+
 /** The Answer Wisps as the dev tools use them (`entities/Wisps.ts`). */
 export interface DevWisps {
   readonly count: number;
@@ -83,6 +107,9 @@ export interface DevToolsContext {
   readonly hasZoneWorld: (zone: ZoneId) => boolean;
   /** The skeleton pool. */
   readonly skeletons: DevSkeletons;
+  /** The Pumpkin Warden and his seeds. */
+  readonly warden: DevWardenView;
+  readonly seeds: DevSeedsView;
   /** The game, once it exists: the dev tools are installed before `Game` is built. */
   readonly game: () => DevGame | null;
 }
@@ -246,7 +273,7 @@ export function resolvePreviewZone(
 }
 
 export function installDevTools(context: DevToolsContext): DevTools {
-  const { renderer, hud, player, camera, timeOfDay, wisps, skeletons, game } = context;
+  const { renderer, hud, player, camera, timeOfDay, wisps, skeletons, warden, seeds, game } = context;
   const params = new URLSearchParams(window.location.search);
 
   // F3 shows fps and draw calls; P hides the HUD and downloads a PNG (P again shows the HUD).
@@ -281,6 +308,20 @@ export function installDevTools(context: DevToolsContext): DevTools {
 
   // window.__skeletons is the skeleton pool: scripts move a brain, hit one or read the modes.
   window.__skeletons = skeletons;
+
+  // window.__warden: set the scroll prompt, the crack stage (0 to 3), start a volley and read or clear the seeds.
+  window.__warden = {
+    get visible() {
+      return warden.visible;
+    },
+    get seedCount() {
+      return seeds.activeCount;
+    },
+    setPrompt: (prompt: string) => warden.setPrompt(prompt),
+    setCrackStage: (stage: number) => warden.setCrackStage(stage),
+    startVolley: () => warden.startVolley(),
+    clearSeeds: () => seeds.clear(),
+  };
 
   // ?stress=1: when play starts in a zone, show the most answer wisps (5) at the zone's anchor and spawn the
   // zone's skeleton cap at its spawn points, ignoring the view and distance tests, so the draw call and frame

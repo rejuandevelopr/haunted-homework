@@ -7,6 +7,8 @@ import { PlayerController } from './entities/PlayerController';
 import { PlayerInput } from './entities/PlayerInput';
 import { MatchSpirits } from './entities/MatchSpirits';
 import { OrderCandles } from './entities/OrderCandles';
+import { PumpkinWarden } from './entities/PumpkinWarden';
+import { Seeds } from './entities/Seeds';
 import { LOOK_SENSITIVITY } from './entities/playerMath';
 import { RuneAltar } from './entities/RuneAltar';
 import { SkeletonPool } from './entities/SkeletonPool';
@@ -91,10 +93,13 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   if (!firstZone) throw new Error('No zone world is defined.');
   const titleZone = zoneWorlds.has(TITLE_ZONE) ? TITLE_ZONE : firstZone.id;
   // The sign font loads with the models, so the first answer signs are measured and drawn with it.
-  const [titleWorld, , skeletons] = await Promise.all([
+  // The Pumpkin Warden's seeds fly in the overlay (no ink lines); the volley is thrown by the warden.
+  const seeds = new Seeds(camera);
+  const [titleWorld, , skeletons, warden] = await Promise.all([
     zoneWorlds.build(titleZone),
     zoneWorlds.build(firstZone.id),
     SkeletonPool.load(assets, { viewer: camera, vfx }),
+    PumpkinWarden.load(assets, seeds),
     loadSignFont(),
     loadScrollFont(),
   ]);
@@ -103,6 +108,10 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   // daze stars draw in the overlay, without ink lines.
   scene.add(skeletons.object);
   overlay.add(skeletons.stars.mesh);
+
+  // The Pumpkin Warden of the Bell Tower: hidden in every other zone. His seeds draw in the overlay.
+  scene.add(warden.object);
+  overlay.add(seeds.mesh);
 
   // The player walks the zone: one BVH over every solid entry, capsule collision,
   // WASD and mouse look (click the canvas to lock the pointer). A zone change gives it the next world.
@@ -181,6 +190,12 @@ export async function startGame(pack: QuestionPack): Promise<void> {
         groundHeight: world.def.groundHeight,
         spawns: world.def.skeletonSpawns,
       });
+      // The warden stands on his landing in the Bell Tower, facing the spawn, and nowhere else.
+      seeds.clear();
+      seeds.setColliders(world.colliders.bvh);
+      const boss = world.def.bossAnchor;
+      if (boss) warden.placeAt(boss[0], boss[1], boss[2], world.def.spawn.x, world.def.spawn.z);
+      warden.setActive(boss !== undefined);
     },
     wispArea: (zone) => ZONE_WORLDS[standIn(zone)]?.wispArea,
     // The doors belong to the built Crypt, so they keep their state while another zone is in the scene.
@@ -198,9 +213,14 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   for (const group of warmGroups) group.visible = true;
   // The hidden skeletons, bone heap and daze stars compile now too, so the first spawn does not stall.
   skeletons.showForCompile(true);
+  // The warden too (body, hulls, head with its crack shader, hat and scroll), so the Bell Tower does not stall.
+  const wardenWasVisible = warden.object.visible;
+  warden.object.visible = true;
   renderer.webgl.compile(scene, camera);
+  warden.object.visible = wardenWasVisible;
   renderer.webgl.initTexture(wisps.atlas.texture);
   renderer.webgl.initTexture(worldScroll.texture);
+  renderer.webgl.initTexture(warden.scrollTexture);
   for (const texture of [
     runeAltar.keypadTexture,
     runeAltar.slateTexture,
@@ -213,7 +233,9 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   for (const group of warmGroups) group.visible = false;
   // The sprite shader too: compile it with one sprite shown, then empty the pool again.
   vfx.puffWrong(0, 0, 0);
+  seeds.forceVisible(true);
   renderer.webgl.compile(overlay, camera);
+  seeds.forceVisible(false);
   vfx.clear();
   skeletons.showForCompile(false);
 
@@ -231,6 +253,8 @@ export async function startGame(pack: QuestionPack): Promise<void> {
       timeOfDay,
       wisps,
       skeletons,
+      warden,
+      seeds,
       hasZoneWorld: (zone) => zoneWorlds.has(zone),
       game: () => game,
     });
@@ -278,7 +302,14 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     altar: runeAltar,
     candles: orderCandles,
     spirits: matchSpirits,
-    scroll: worldScroll,
+    // The prompt also goes onto the warden's scroll (shown only in the Bell Tower).
+    scroll: {
+      show: (prompt, rematch) => {
+        worldScroll.show(prompt, rematch);
+        warden.setPrompt(prompt);
+      },
+      hide: () => worldScroll.hide(),
+    },
     hud,
     highContrast: () => game?.currentSettings.highContrast ?? settings.highContrast,
   });
@@ -298,11 +329,14 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     transitionView: new ZoneTransitionView(hud.root),
     renderer,
     world: {
-      update(_simDt, elapsed) {
+      update(simDt, elapsed) {
         sky.update(elapsed);
         // The embers and the lantern lights of the world that is in the scene.
         zoneWorlds.update(elapsed, camera.position);
         worldScroll.update();
+        // The Pumpkin Warden and his seeds (a volley is started by the Bell Tower rules, task 26).
+        warden.update(simDt);
+        seeds.update(simDt);
       },
     },
     titleCamera: new TitleFlyThrough(camera),

@@ -184,6 +184,8 @@ export const KIT_REGISTRY = {
   skeleton_warrior: {
     path: 'models/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Warrior.glb',
     category: 'character',
+    // Same atlas as the minion: bone, blood-candy cloak, stone-blue armor (the Pumpkin Warden's body).
+    remap: 'skeleton',
   },
   anim_movement: {
     path: 'models/KayKit_Skeletons_1.1_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb',
