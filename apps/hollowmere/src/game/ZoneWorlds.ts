@@ -6,6 +6,7 @@ import type { Box3, Object3D, Vector3 } from 'three';
 import type { AssetLoader } from '../core/AssetLoader';
 import { CryptDoors } from '../entities/CryptDoors';
 import type { PlayerOptions } from '../entities/PlayerController';
+import { buildBell, type BuiltBell } from '../level/bells';
 import { buildColliders, type LevelColliders } from '../level/colliders';
 import { buildDoorSlab, type BuiltDoor, type DoorId } from '../level/doorSlabs';
 import { parseLayout } from '../level/layout';
@@ -28,6 +29,8 @@ export interface BuiltZoneWorld {
   readonly doors: Readonly<Partial<Record<DoorId, BuiltDoor>>>;
   /** The Crypt's openings (slabs that sink, the altar glow), or null in a zone without doors. */
   readonly cryptDoors: CryptDoors | null;
+  /** The code made bells of the Bell Tower (each a beam and a pivot the bell hangs from). Empty in other zones. */
+  readonly bells: readonly BuiltBell[];
 }
 
 /**
@@ -202,11 +205,18 @@ export class ZoneWorlds {
       def.doors !== undefined && def.doors.length > 0
         ? new CryptDoors(doors, def.doors, altar === undefined ? null : { x: altar[0], z: altar[2] }, level.root)
         : null;
+    // The Bell Tower's bells are code made too: built once here, never per frame.
+    const bells: BuiltBell[] = [];
+    for (const placement of def.bells ?? []) {
+      const bell = buildBell(placement);
+      level.root.add(bell.root);
+      bells.push(bell);
+    }
     const colliders = buildColliders(entries);
     // Warm light only at the lanterns nearest the camera; the rest glow through their emissive glass.
     const lanternLights = new LanternLights(level.pointLights);
     const embers = new Embers(level.lightAnchors);
     embers.setResolution(this.emberHeight, this.emberFov);
-    return { def, level, colliders, lanternLights, embers, doors, cryptDoors };
+    return { def, level, colliders, lanternLights, embers, doors, cryptDoors, bells };
   }
 }

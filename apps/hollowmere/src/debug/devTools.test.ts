@@ -10,6 +10,7 @@ import {
   stressStep,
   parseWrongParam,
   parseZoneParam,
+  resolvePreviewZone,
   resolveStartZone,
 } from './devTools';
 
@@ -91,6 +92,20 @@ describe('stress mode', () => {
     for (const screen of ['title', 'results', 'confirmRestart', 'loading']) {
       expect(stressStep(1, screen, 1)).toEqual({ fill: -1, stressedZone: -1 });
     }
+  });
+});
+
+describe('resolvePreviewZone', () => {
+  const both = (): boolean => true;
+
+  it('picks a zone that has a world but is not in the level yet', () => {
+    expect(resolvePreviewZone(4, LEVEL_ZONES, both)).toBe('bellTower');
+  });
+
+  it('gives null for a zone in the level, a zone without a world and no request', () => {
+    expect(resolvePreviewZone(3, LEVEL_ZONES, both)).toBeNull();
+    expect(resolvePreviewZone(4, LEVEL_ZONES, () => false)).toBeNull();
+    expect(resolvePreviewZone(null, LEVEL_ZONES, both)).toBeNull();
   });
 });
 

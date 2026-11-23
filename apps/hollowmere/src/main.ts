@@ -31,7 +31,7 @@ import { FOG_GLOW_UNIFORMS, HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
 import type { DevTools } from './debug/devTools';
 import { resolvePackRequest } from './rules/packRequest';
 import { createSafeStorage, loadSettings, saveSettings } from './rules/storage';
-import { LEVEL_ZONES, ZONES } from './rules/zones';
+import { LEVEL_ZONES, ZONES, type ZoneId } from './rules/zones';
 import { ExplanationCard } from './ui/ExplanationCard';
 import { Hud } from './ui/Hud';
 import { Menus } from './ui/screens/Menus';
@@ -161,12 +161,17 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   const stage: ZoneStage = { scene, overlay, shadowArea, viewer: camera.position, player, timeOfDay };
   // `Game` swaps zones through this: the world into the scene, the player at its spawn, and the things
   // that follow the world (the shot's colliders and the world parchment).
+  // Dev only (`?zone=4` before the Bell Tower is in the level): this world stands in for the first level zone.
+  let previewZone: ZoneId | null = null;
+  const standIn = (zone: ZoneId): ZoneId => (previewZone !== null && zone === firstZone.id ? previewZone : zone);
   const zones: GameZones = {
     has: (zone) => zoneWorlds.has(zone),
     isBuilt: (zone) => zoneWorlds.isBuilt(zone),
     build: (zone) => zoneWorlds.build(zone),
-    activate: (zone) => {
+    activate: (requested) => {
+      const zone = standIn(requested);
       const world = zoneWorlds.activate(zone, stage);
+      if (zone !== requested) timeOfDay.set(ZONES.find((rule) => rule.id === zone)?.startTimeOfDay ?? NIGHT);
       aim.setColliders(world.colliders.bvh);
       worldScroll.placeAt(...world.def.scrollAnchor);
       // Skeletons walk this zone's floor, stop at its colliders and come from its spawn points.
@@ -177,7 +182,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
         spawns: world.def.skeletonSpawns,
       });
     },
-    wispArea: (zone) => ZONE_WORLDS[zone]?.wispArea,
+    wispArea: (zone) => ZONE_WORLDS[standIn(zone)]?.wispArea,
     // The doors belong to the built Crypt, so they keep their state while another zone is in the scene.
     cryptDoors: () => zoneWorlds.get('crypt')?.cryptDoors ?? null,
   };
@@ -232,6 +237,10 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     // `?zone=<n>` starts in a later zone: build its world now, so the first run does not wait for it.
     const devZone = dev.startZone === null ? undefined : LEVEL_ZONES[dev.startZone];
     if (devZone !== undefined) await zoneWorlds.build(devZone.id);
+    if (dev.previewZone !== null) {
+      await zoneWorlds.build(dev.previewZone);
+      previewZone = dev.previewZone;
+    }
   }
 
   const storage = createSafeStorage();

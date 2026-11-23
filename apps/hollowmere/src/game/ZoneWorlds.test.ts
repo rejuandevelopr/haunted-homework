@@ -121,6 +121,26 @@ describe('ZoneWorlds doors', () => {
   });
 });
 
+describe('ZoneWorlds bells', () => {
+  it('adds the bells of a definition to the level root, beam and pivot each, and keeps them in order', async () => {
+    const bells = [
+      { id: 'left', x: -4, y: 3.5, z: 0, rotY: Math.PI / 2, scale: 0.85, beamLength: 3.4 },
+      { id: 'far', x: 0, y: 4.4, z: -14, rotY: 0, scale: 0.6, beamLength: 3.2 },
+    ] as const;
+    const { worlds } = setup({ bellTower: def('bellTower', { bells }), marketStreet: def('marketStreet') });
+    const tower = await worlds.build('bellTower');
+    expect(tower.bells).toHaveLength(2);
+    for (const [i, bell] of tower.bells.entries()) {
+      expect(tower.level.root.children).toContain(bell.root);
+      expect(bell.root.position.x).toBe(bells[i]!.x);
+      expect(bell.root.children).toContain(bell.beam);
+      expect(bell.root.children).toContain(bell.pivot);
+    }
+    // A zone without bells has none.
+    expect((await worlds.build('marketStreet')).bells).toEqual([]);
+  });
+});
+
 describe('ZoneWorlds.buildLater', () => {
   it('builds the later zones one at a time from the scheduler, and skips built zones and zones without a world', async () => {
     const { worlds } = setup({ marketStreet: def('marketStreet'), graveyardGate: def('graveyardGate'), crypt: def('crypt') });

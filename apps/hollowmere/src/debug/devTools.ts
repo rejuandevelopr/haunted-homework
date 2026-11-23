@@ -115,6 +115,11 @@ export interface DevTools {
    */
   readonly startZone: number | null;
   /**
+   * `?zone=<n>` for a zone that has a world but is not in `LEVEL_ZONES` yet (the Bell Tower until task 26): its
+   * world stands in the scene in place of the first level zone, at its own start time of day. Null otherwise.
+   */
+  readonly previewZone: ZoneId | null;
+  /**
    * `?type=<type>`: the question type every pick of the run prefers (`multipleChoice`, `numeric`, `order` or
    * `match`), replacing the zone types, or null. Use it with `?screen=play&seed=<n>` to reach a mechanic.
    */
@@ -222,6 +227,22 @@ export function resolveStartZone(
   if (index >= 0 && hasWorld(levelZones[index]!.id)) return { index, fellBack: false };
   const first = levelZones.findIndex((zone) => hasWorld(zone.id));
   return first < 0 ? null : { index: first, fellBack: true };
+}
+
+/**
+ * The zone `?zone=<zoneNumber>` asks for when it has a world but is not in the level yet (the Bell Tower until
+ * task 26 lists it in `LEVEL_ZONES`), or null. The game cannot run that zone, so `main.ts` shows its world in
+ * place of the first level zone: enough for screenshots of its layout and the draw call budget.
+ */
+export function resolvePreviewZone(
+  zoneNumber: number | null,
+  levelZones: readonly { readonly id: ZoneId }[],
+  hasWorld: (zone: ZoneId) => boolean,
+): ZoneId | null {
+  if (zoneNumber === null) return null;
+  const wanted = ZONES[zoneNumber - 1]?.id;
+  if (wanted === undefined || levelZones.some((zone) => zone.id === wanted)) return null;
+  return hasWorld(wanted) ? wanted : null;
 }
 
 export function installDevTools(context: DevToolsContext): DevTools {
@@ -342,7 +363,11 @@ export function installDevTools(context: DevToolsContext): DevTools {
   if (zoneValue !== null && zoneNumber === null) {
     console.warn('[dev] ?zone=' + zoneValue + ' is not a zone number from 1 to 4, so it is ignored.');
   }
-  const start = resolveStartZone(zoneNumber, LEVEL_ZONES, context.hasZoneWorld);
+  const previewZone = resolvePreviewZone(zoneNumber, LEVEL_ZONES, context.hasZoneWorld);
+  if (previewZone !== null) {
+    console.warn('[dev] ?zone=' + String(zoneNumber) + ' is not in the level yet, so its world is only shown for a look.');
+  }
+  const start = previewZone === null ? resolveStartZone(zoneNumber, LEVEL_ZONES, context.hasZoneWorld) : null;
   if (start?.fellBack) {
     console.warn(
       '[dev] ?zone=' + String(zoneNumber) + ' has no world yet, so the run starts in ' + LEVEL_ZONES[start.index]!.name + '.',
@@ -372,6 +397,7 @@ export function installDevTools(context: DevToolsContext): DevTools {
     seed,
     startScreen,
     startZone,
+    previewZone,
     forceType,
     showResults,
     endFrame(deltaSeconds: number): void {

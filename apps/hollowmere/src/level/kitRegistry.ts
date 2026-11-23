@@ -168,6 +168,13 @@ export const KIT_REGISTRY = {
   // Stone altar slab
   crypt_altar: { path: 'models/kenney_graveyard-kit_5.0/Models/GLB format/altar-stone.glb', category: 'prop', remap: 'stone' },
 
+  // The Bell Tower (Zone 4): moonlit stone arches from the Kenney Fantasy Town Kit building modules, a stone
+  // pillar and stone stairs. The `stone` remap turns the lavender greys and the few brown texels into stone tokens.
+  // One arch module is a half arch (its curve starts at the module's -Z edge); two, one turned by 180 degrees, make an arch.
+  tower_arch_top: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/wall-arch-top.glb', category: 'building', remap: 'stone' },
+  tower_pillar: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/pillar-stone.glb', category: 'building', remap: 'stone' },
+  tower_stairs: { path: 'models/kenney_fantasy-town-kit_2.0/Models/GLB format/stairs-stone.glb', category: 'building', remap: 'stone' },
+
   // KayKit Skeletons: enemies plus the shared Rig_Medium animation clips
   skeleton: {
     path: 'models/KayKit_Skeletons_1.1_FREE/characters/gltf/Skeleton_Minion.glb',

@@ -3,6 +3,8 @@
 import type { WalkBounds } from '../entities/playerMath';
 import type { ZoneId } from '../rules/zones';
 import type { WispArea } from '../rules/wispPath';
+import type { BellPlacement } from './bells';
+import { BELLTOWER_WORLD } from './belltower';
 import type { CobbleStreet } from './cobbles';
 import type { LayoutBounds, LayoutEntry, Vec3 } from './layout';
 import type { CryptStationName } from './crypt.layout';
@@ -53,6 +55,8 @@ export interface ZoneWorldDef {
   readonly doors?: readonly DoorPlacement[];
   /** Where the player leaves the zone: the exit door of the Crypt. The Crypt only. */
   readonly exit?: Vec3;
+  /** Code made bells (`buildBell`), added to the level root by `ZoneWorlds`. The Bell Tower only. */
+  readonly bells?: readonly BellPlacement[];
 }
 
 /**
@@ -64,4 +68,5 @@ export const ZONE_WORLDS: Readonly<Partial<Record<ZoneId, ZoneWorldDef>>> = {
   graveyardGate: GRAVEYARD_GATE_WORLD,
   marketStreet: MARKET_STREET_WORLD,
   crypt: CRYPT_WORLD,
+  bellTower: BELLTOWER_WORLD,
 };
