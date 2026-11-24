@@ -61,6 +61,19 @@ Packs are unzipped into `asset-packs/` (not committed) and converted with `npm r
 
 | Asset | Source | License | Status | Used for |
 |---|---|---|---|---|
+| `apps/hollowmere/public/audio/shoot.ogg` | Kenney Impact Sounds 1.0 (https://kenney.nl/assets/impact-sounds), original `impactMetal_light_000.ogg` | CC0 | downloaded | Lantern Blaster shot |
+| `apps/hollowmere/public/audio/hit.ogg` | Kenney Impact Sounds 1.0 (https://kenney.nl/assets/impact-sounds), original `impactPunch_medium_000.ogg` | CC0 | downloaded | Blaster hit on a skeleton or wisp, and the daze |
+| `apps/hollowmere/public/audio/correct.ogg` | Kenney Interface Sounds 1.0 (https://kenney.nl/assets/interface-sounds), original `confirmation_002.ogg` | CC0 | downloaded | Correct answer |
+| `apps/hollowmere/public/audio/wrong.ogg` | Kenney Interface Sounds 1.0 (https://kenney.nl/assets/interface-sounds), original `error_001.ogg` | CC0 | downloaded | Wrong answer |
+| `apps/hollowmere/public/audio/wax-loss.ogg` | Kenney Impact Sounds 1.0 (https://kenney.nl/assets/impact-sounds), original `impactSoft_heavy_000.ogg` | CC0 | downloaded | Candle wax loss (skeleton contact or wrong answer) |
+| `apps/hollowmere/public/audio/relight.ogg` | Kenney Interface Sounds 1.0 (https://kenney.nl/assets/interface-sounds), original `maximize_004.ogg` | CC0 | downloaded | Candle relight after wax reaches 0 |
+| `apps/hollowmere/public/audio/bone-collapse.ogg` | Kenney Impact Sounds 1.0 (https://kenney.nl/assets/impact-sounds), original `impactWood_heavy_000.ogg` | CC0 | downloaded | Skeletons collapsing into a bone pile, and reassembling |
+| `apps/hollowmere/public/audio/boss-crack.ogg` | Kenney Impact Sounds 1.0 (https://kenney.nl/assets/impact-sounds), original `impactBell_heavy_000.ogg` | CC0 | downloaded | Pumpkin Warden shell cracking (Bell Tower) |
+| `apps/hollowmere/public/audio/zone-complete.ogg` | Kenney Music Jingles, Steel jingles (https://kenney.nl/assets/music-jingles), original `jingles_STEEL00.ogg` | CC0 | downloaded | Zone completed, street lamps light |
+| `apps/hollowmere/public/audio/victory.ogg` | Kenney Music Jingles, Hit jingles (https://kenney.nl/assets/music-jingles), original `jingles_HIT00.ogg` | CC0 | downloaded | Pumpkin Warden defeated, sunrise |
+| `apps/hollowmere/public/audio/radio-crackle.ogg` | Kenney Interface Sounds 1.0 (https://kenney.nl/assets/interface-sounds), original `glitch_001.ogg` | CC0 | downloaded | Short radio crackle with each Mortimer subtitle (no Licensed_Voice) |
+
+All eleven files total 109 KB, copied unchanged from `sound-packs/` (not committed), so the first load budget is not affected. No Licensed_Voice is used. There is no ambient loop yet: none of the four Kenney packs has one, so it still needs a CC0 or self made track.
 
 ## Fonts
 

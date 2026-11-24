@@ -131,6 +131,14 @@
     "23.2 Property test: crypt routing always finds a closed station": {
       "status": "passed",
       "lastRunTimestamp": 1795384150957
+    },
+    "29.2 Property test: time of day follows quota answers only": {
+      "status": "passed",
+      "lastRunTimestamp": 1795483827879
+    },
+    "30.3 Property test: subtitles queue without overlap and replay with the seed": {
+      "status": "passed",
+      "lastRunTimestamp": 1795540680037
     }
   },
   "executionHistory": {
@@ -1443,6 +1451,156 @@
         "executionId": "a111fff9-2e5b-443a-8841-42f2a2454eb3",
         "chatSessionId": "sess_7532a0b9-7806-4dd2-814b-42c7972dcd2c",
         "timestamp": 1795447864554
+      }
+    ],
+    "25. [MUST] Pumpkin Warden model and seeds (Req 16.1, 16.6, 16.8, 16.11) Visual, Budget": [
+      {
+        "executionId": "bdc26f7b-e3b7-452e-8e56-2dce4c1b4fb1",
+        "chatSessionId": "sess_52a5f5eb-8d3f-4ec5-b9dc-6d998719442b",
+        "timestamp": 1795449830804
+      },
+      {
+        "executionId": "bdc26f7b-e3b7-452e-8e56-2dce4c1b4fb1",
+        "chatSessionId": "sess_52a5f5eb-8d3f-4ec5-b9dc-6d998719442b",
+        "timestamp": 1795451654203
+      }
+    ],
+    "26. [MUST] Boss phases, victory and the full level (Req 16.1 to 16.13, 12.1, 12.10) Visual": [
+      {
+        "executionId": "f2d1a54b-61f5-4c7b-bff4-abcbf4cce343",
+        "chatSessionId": "sess_4b0f8a38-194a-4e2b-bc2d-a5600e70ff01",
+        "timestamp": 1795452016487
+      }
+    ],
+    "27.1 `apps/hollowmere/scripts/perf.mjs` with `playwright-core` (headed Chrome with GPU, 1920x1080): per zone `?zone=N&stress=1&perf=1&seed=1`, 30 s capture, prints fps and draw calls, sums `transferSize` up to `performance.mark('hlk-title-ready')`; exits 1 when fps average is below 60, draw calls reach 300, or first load reaches 15 MB": [
+      {
+        "executionId": "616bc0d3-773a-448f-ba25-62b85cdbbdde",
+        "chatSessionId": "sess_3924461a-ea82-425f-a93b-5e161d2932cd",
+        "timestamp": 1795454261870
+      },
+      {
+        "executionId": "616bc0d3-773a-448f-ba25-62b85cdbbdde",
+        "chatSessionId": "sess_3924461a-ea82-425f-a93b-5e161d2932cd",
+        "timestamp": 1795454374544
+      }
+    ],
+    "27.2 Add the `hlk-title-ready` mark when the title buttons become interactive": [
+      {
+        "executionId": "616bc0d3-773a-448f-ba25-62b85cdbbdde",
+        "chatSessionId": "sess_3924461a-ea82-425f-a93b-5e161d2932cd",
+        "timestamp": 1795454380457
+      },
+      {
+        "executionId": "616bc0d3-773a-448f-ba25-62b85cdbbdde",
+        "chatSessionId": "sess_3924461a-ea82-425f-a93b-5e161d2932cd",
+        "timestamp": 1795454449192
+      }
+    ],
+    "27.3 Run the perf script against the dev server and fix any zone over budget; record the table in the task notes next to the ceiling table of design section 12.1": [
+      {
+        "executionId": "616bc0d3-773a-448f-ba25-62b85cdbbdde",
+        "chatSessionId": "sess_3924461a-ea82-425f-a93b-5e161d2932cd",
+        "timestamp": 1795454452591
+      }
+    ],
+    "27.4 60 second Zone 2 `stress=1` run under the Chrome DevTools allocation timeline; fix any per frame allocation; record the result": [
+      {
+        "executionId": "616bc0d3-773a-448f-ba25-62b85cdbbdde",
+        "chatSessionId": "sess_3924461a-ea82-425f-a93b-5e161d2932cd",
+        "timestamp": 1795455553060
+      },
+      {
+        "executionId": "616bc0d3-773a-448f-ba25-62b85cdbbdde",
+        "chatSessionId": "sess_3924461a-ea82-425f-a93b-5e161d2932cd",
+        "timestamp": 1795456573062
+      }
+    ],
+    "27.5 End of task: app tests, app typecheck, `npm run check:prod --workspace apps/hollowmere`, commit \"27: performance pass\"": [
+      {
+        "executionId": "616bc0d3-773a-448f-ba25-62b85cdbbdde",
+        "chatSessionId": "sess_3924461a-ea82-425f-a93b-5e161d2932cd",
+        "timestamp": 1795456581103
+      },
+      {
+        "executionId": "616bc0d3-773a-448f-ba25-62b85cdbbdde",
+        "chatSessionId": "sess_3924461a-ea82-425f-a93b-5e161d2932cd",
+        "timestamp": 1795456665448
+      }
+    ],
+    "27. [MUST] Performance pass (Req 19.1 to 19.7) Budget": [
+      {
+        "executionId": "616bc0d3-773a-448f-ba25-62b85cdbbdde",
+        "chatSessionId": "sess_3924461a-ea82-425f-a93b-5e161d2932cd",
+        "timestamp": 1795456665601
+      }
+    ],
+    "28. [MUST] Checkpoint: full level, budgets and browsers": [
+      {
+        "executionId": "235f285c-ce86-448a-92d8-b7c2578e99f0",
+        "chatSessionId": "sess_9c3ef2d6-9301-42ba-9433-ae4c4a1b25c1",
+        "timestamp": 1795457829013
+      }
+    ],
+    "29. [SHOULD] Dawn progression and street lamps (Req 26.1 to 26.15) Visual, Budget": [
+      {
+        "executionId": "6990b444-6c56-4083-96b6-57d4420f2043",
+        "chatSessionId": "sess_ed4e465c-0a7f-42bc-ae1a-64976dea96d2",
+        "timestamp": 1795483510665
+      }
+    ],
+    "30.1 `Narrator`: `pickLine` for `correct`, `streak` (every multiple of 3), `comeback`, `boss` (Zone 4 start and each phase), `finish`, and `wrongAnswerLines` with its `sequence` queued in order; the roast goes to the subtitle bar and the card keeps the teaching": [
+      {
+        "executionId": "71cb1993-a3ba-49bd-b949-f05b9a787787",
+        "chatSessionId": "sess_f6919195-9c7b-41af-9a74-455805b75e37",
+        "timestamp": 1795537844343
+      },
+      {
+        "executionId": "71cb1993-a3ba-49bd-b949-f05b9a787787",
+        "chatSessionId": "sess_f6919195-9c7b-41af-9a74-455805b75e37",
+        "timestamp": 1795538241544
+      }
+    ],
+    "30.2 Subtitles on by default with a \"Subtitles\" switch in settings; radio icon at the bottom left pulses while a line shows": [
+      {
+        "executionId": "7d1286bb-c6c2-415a-b89d-19cf89e22378",
+        "chatSessionId": "sess_af8ade1a-83cd-46a1-a6a4-bbd428df87a7",
+        "timestamp": 1795538587277
+      },
+      {
+        "executionId": "7d1286bb-c6c2-415a-b89d-19cf89e22378",
+        "chatSessionId": "sess_af8ade1a-83cd-46a1-a6a4-bbd428df87a7",
+        "timestamp": 1795538828382
+      }
+    ],
+    "30.4 Visual: screenshot of a wrong answer with the roast subtitle and the card, compared with `zone1-graveyard.jpg` (radio and subtitle bar)": [
+      {
+        "executionId": "8747569b-b219-43bd-94a1-61a434dfedb8",
+        "chatSessionId": "sess_af8ade1a-83cd-46a1-a6a4-bbd428df87a7",
+        "timestamp": 1795539955817
+      },
+      {
+        "executionId": "8747569b-b219-43bd-94a1-61a434dfedb8",
+        "chatSessionId": "sess_af8ade1a-83cd-46a1-a6a4-bbd428df87a7",
+        "timestamp": 1795540351758
+      }
+    ],
+    "30.3 Property test: subtitles queue without overlap and replay with the seed": [
+      {
+        "executionId": "9f47ddf9-3b95-44c7-863b-b1760705f5fb",
+        "chatSessionId": "sess_e9421bdc-377d-4661-9169-704adb023dfa",
+        "timestamp": 1795540565350
+      },
+      {
+        "executionId": "9f47ddf9-3b95-44c7-863b-b1760705f5fb",
+        "chatSessionId": "sess_e9421bdc-377d-4661-9169-704adb023dfa",
+        "timestamp": 1795540695671
+      }
+    ],
+    "30.5 End of task: app tests, app typecheck, commit \"30: mortimer subtitles\"": [
+      {
+        "executionId": "0160b6cc-a305-40b8-bf79-04a32888ea98",
+        "chatSessionId": "sess_e9421bdc-377d-4661-9169-704adb023dfa",
+        "timestamp": 1795543661366
       }
     ]
   }
