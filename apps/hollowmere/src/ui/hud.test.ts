@@ -221,6 +221,12 @@ describe('renderHudMarkup', () => {
     expect(out).toContain('>Mortimer: try again.<');
   });
 
+  it('has a still, decorative radio icon for Mortimer (requirement 25.14)', () => {
+    const radio = tagOf(html, 'radio');
+    expect(radio).toContain('aria-hidden="true"');
+    expect(radio).not.toContain('is-speaking');
+  });
+
   it('has no ammo readout (requirement 17.2)', () => {
     expect(html).not.toMatch(/ammo/i);
     expect(html).not.toContain('LANTERN OIL');
@@ -257,6 +263,12 @@ describe('Hud source and stylesheet', () => {
     const code = stripComments(readFileSync(path.join(UI_DIR, 'Hud.ts'), 'utf8'));
     expect(code.split('innerHTML').length - 1).toBe(1);
     expect(code).not.toMatch(/insertAdjacentHTML|outerHTML/);
+  });
+
+  it('pulses the radio only while speaking and not with reduced motion (requirement 25.14)', () => {
+    const css = stripComments(readFileSync(path.join(UI_DIR, 'hud.css'), 'utf8'));
+    expect(css).toMatch(/\.hud-radio\.is-speaking\s*\{[^}]*animation:\s*hud-radio-pulse/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*#hud \.hud-radio\.is-speaking\s*\{\s*animation:\s*none/);
   });
 
   it('uses palette variables for every color and the HUD fonts (requirement 17.10)', () => {

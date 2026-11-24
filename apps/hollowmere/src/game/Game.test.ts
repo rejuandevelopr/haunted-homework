@@ -53,6 +53,7 @@ interface HudRecord {
   boss: number | null | undefined;
   crosshair: boolean | null;
   subtitle: string | null | undefined;
+  radio: boolean | null;
   dim: boolean | null;
   calls: number;
 }
@@ -67,6 +68,7 @@ function fakeHud(): { hud: GameHud; seen: HudRecord } {
     boss: undefined,
     crosshair: null,
     subtitle: undefined,
+    radio: null,
     dim: null,
     calls: 0,
   };
@@ -102,6 +104,10 @@ function fakeHud(): { hud: GameHud; seen: HudRecord } {
     setSubtitle: (text) => {
       seen.calls += 1;
       seen.subtitle = text;
+    },
+    setRadio: (speaking) => {
+      seen.calls += 1;
+      seen.radio = speaking;
     },
     setDim: (on) => {
       seen.calls += 1;
@@ -2643,5 +2649,32 @@ describe('Game narrator lines (requirement 25)', () => {
     expect(game.screen).toBe('results');
     game.frame(0.1);
     expect(NARRATOR_LINES.finish).toContain(hud.subtitle);
+  });
+});
+
+describe('Game subtitles switch and radio (requirements 25.8, 25.14)', () => {
+  it('shows the subtitle and pulses the radio while a line shows, and stills it when the line ends', () => {
+    const { game, weapon, hud } = makeAnswering();
+    expect(DEFAULT_SETTINGS.subtitles).toBe(true);
+    weapon.hit = rightOption(game);
+    click(game);
+    game.frame(0.1);
+    expect(NARRATOR_LINES.correct).toContain(hud.subtitle);
+    expect(hud.radio).toBe(true);
+    for (let i = 0; i < 100; i++) game.frame(0.1);
+    expect(hud.subtitle).toBeNull();
+    expect(hud.radio).toBe(false);
+  });
+
+  it('with the switch off the bar stays empty, the radio still pulses, and the switch is live', () => {
+    const { game, weapon, hud } = makeAnswering({ settings: { ...DEFAULT_SETTINGS, subtitles: false } });
+    weapon.hit = rightOption(game);
+    click(game);
+    game.frame(0.1);
+    expect(hud.subtitle).toBeNull();
+    expect(hud.radio).toBe(true);
+    game.changeSettings({ ...DEFAULT_SETTINGS, subtitles: true });
+    game.frame(0.1);
+    expect(NARRATOR_LINES.correct).toContain(hud.subtitle);
   });
 });

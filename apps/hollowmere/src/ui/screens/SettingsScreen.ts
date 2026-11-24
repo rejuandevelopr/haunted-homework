@@ -18,14 +18,17 @@ export interface SettingsScreen {
 
 const SENSITIVITY_STEP = 0.05;
 
+/** The settings this screen switches on and off. */
+type BooleanSettingKey = 'subtitles' | 'highContrast';
+
 /** "1.25x" for a sensitivity of 1.25. */
 export function formatSensitivity(value: number): string {
   return `${value.toFixed(2)}x`;
 }
 
 /**
- * The settings screen (requirement 4.7): mouse sensitivity from 0.25x to 3x, the "High contrast answer signs"
- * switch and "Back". Every change goes to `onChange` at once.
+ * The settings screen (requirements 4.7, 25.8): mouse sensitivity from 0.25x to 3x, the "Subtitles" switch
+ * (on by default), the "High contrast answer signs" switch and "Back". Every change goes to `onChange` at once.
  */
 export function showSettingsScreen(parent: HTMLElement, options: SettingsScreenOptions): SettingsScreen {
   let current = options.settings;
@@ -57,31 +60,37 @@ export function showSettingsScreen(parent: HTMLElement, options: SettingsScreenO
   });
   sensitivityRow.append(sensitivityLabel, slider, output);
 
-  const contrastRow = document.createElement('div');
-  contrastRow.className = 'hlk-row';
-  const contrastLabel = document.createElement('span');
-  contrastLabel.className = 'hlk-row-label';
-  contrastLabel.id = 'hlk-contrast-label';
-  contrastLabel.textContent = 'High contrast answer signs';
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'hlk-switch';
-  toggle.setAttribute('role', 'switch');
-  toggle.setAttribute('aria-labelledby', 'hlk-contrast-label');
-  const syncToggle = (): void => {
-    toggle.setAttribute('aria-checked', String(current.highContrast));
-    toggle.textContent = current.highContrast ? 'On' : 'Off';
+  /** A row with a label and an On / Off switch for one boolean setting. Every click goes to `onChange` at once. */
+  const switchRow = (labelId: string, label: string, key: BooleanSettingKey): HTMLElement => {
+    const row = document.createElement('div');
+    row.className = 'hlk-row';
+    const labelEl = document.createElement('span');
+    labelEl.className = 'hlk-row-label';
+    labelEl.id = labelId;
+    labelEl.textContent = label;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'hlk-switch';
+    toggle.setAttribute('role', 'switch');
+    toggle.setAttribute('aria-labelledby', labelId);
+    const sync = (): void => {
+      toggle.setAttribute('aria-checked', String(current[key]));
+      toggle.textContent = current[key] ? 'On' : 'Off';
+    };
+    sync();
+    toggle.addEventListener('click', () => {
+      current = withSetting(current, key, !current[key]);
+      sync();
+      options.onChange(current);
+    });
+    row.append(labelEl, toggle);
+    return row;
   };
-  syncToggle();
-  toggle.addEventListener('click', () => {
-    current = withSetting(current, 'highContrast', !current.highContrast);
-    syncToggle();
-    options.onChange(current);
-  });
-  contrastRow.append(contrastLabel, toggle);
+  const subtitlesRow = switchRow('hlk-subtitles-label', 'Subtitles', 'subtitles');
+  const contrastRow = switchRow('hlk-contrast-label', 'High contrast answer signs', 'highContrast');
 
   const back = createPlankButton('Back', options.onBack);
-  panel.append(sensitivityRow, contrastRow, back);
+  panel.append(sensitivityRow, subtitlesRow, contrastRow, back);
   root.append(panel);
   parent.appendChild(root);
   focusFirst(root);

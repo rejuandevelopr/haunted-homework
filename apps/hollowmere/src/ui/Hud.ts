@@ -59,6 +59,7 @@ export class Hud {
   private readonly score: HTMLElement;
   private readonly crosshair: HTMLElement;
   private readonly subtitle: HTMLElement;
+  private readonly radio: HTMLElement;
   private readonly dim: HTMLElement;
 
   // The last written values. `undefined` means "never written", so the first call always writes.
@@ -80,6 +81,8 @@ export class Hud {
   private lastSubtitle: string | null | undefined;
   /** The veil starts off: the markup has no `is-dim` class. */
   private lastDim = false;
+  /** The radio starts still: the markup has no `is-speaking` class. */
+  private lastRadio = false;
 
   constructor(parent: HTMLElement = document.body, state: HudState = MOCK_HUD_STATE) {
     this.root = document.createElement('div');
@@ -112,6 +115,7 @@ export class Hud {
     this.score = this.hook('score');
     this.crosshair = this.hook('crosshair');
     this.subtitle = this.hook('subtitle');
+    this.radio = this.hook('radio');
     this.dim = this.hook('dim');
 
     // Seed the caches, so later calls with the same values return early.
@@ -247,6 +251,13 @@ export class Hud {
     this.lastSubtitle = value;
     this.subtitle.textContent = value ?? '';
     this.subtitle.hidden = value === null;
+  }
+
+  /** The radio icon at the bottom left pulses while Mortimer speaks (requirement 25.14). */
+  setRadio(speaking: boolean): void {
+    if (speaking === this.lastRadio) return;
+    this.lastRadio = speaking;
+    this.radio.classList.toggle('is-speaking', speaking);
   }
 
   /** The candle out veil over the world, under the HUD. It fades in and snaps off at the relight. */

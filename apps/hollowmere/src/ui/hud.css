@@ -583,6 +583,48 @@
   text-align: center;
 }
 
+/* ---------- Mortimer's radio, bottom left above the candle badge ---------- */
+
+#hud .hud-radio {
+  position: absolute;
+  left: calc(var(--hud-unit) * 3.4);
+  bottom: calc(var(--hud-unit) * 11.4);
+  width: calc(var(--hud-unit) * 5.4);
+  height: calc(var(--hud-unit) * 5.4);
+  transform-origin: 50% 70%;
+}
+
+#hud .hud-radio .hud-icon {
+  width: 100%;
+  height: 100%;
+}
+
+/* While a line shows, the radio pulses and its dial lights up. */
+#hud .hud-radio.is-speaking {
+  animation: hud-radio-pulse 0.8s ease-in-out infinite;
+}
+
+#hud .hud-radio.is-speaking .fill-bone {
+  fill: var(--hlk-candle);
+}
+
+@keyframes hud-radio-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18) rotate(-4deg);
+  }
+}
+
+/* Reduced motion: no pulse. The lit dial still tells that he speaks. */
+@media (prefers-reduced-motion: reduce) {
+  #hud .hud-radio.is-speaking {
+    animation: none;
+  }
+}
+
 /* ---------- Explanation card, above the subtitle band ---------- */
 
 /* A parchment card after a wrong answer. It sits in the HUD layer, so the world slows down behind it

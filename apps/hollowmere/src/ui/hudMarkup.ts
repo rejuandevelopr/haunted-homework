@@ -44,6 +44,7 @@ export const HUD_HOOKS = [
   'score',
   'crosshair',
   'subtitle',
+  'radio',
   'dim',
 ] as const;
 
@@ -233,6 +234,26 @@ function renderSubtitle(state: HudState): string {
   return `<p class="hud-subtitle" ${hook('subtitle')}${hidden(text === '')}>${escapeHtml(text)}</p>`;
 }
 
+/** Mortimer's old radio on the player's belt, drawn in palette classes only. */
+const RADIO_ICON =
+  `${ICON_OPEN}` +
+  `<path class="no-fill ink-stroke" d="M14 12l10 8M34 12l-10 8"/>` +
+  `<rect class="fill-pumpkin ink-stroke" x="5" y="18" width="38" height="25" rx="5"/>` +
+  `<circle class="fill-bone ink-stroke" cx="17" cy="30.5" r="7.5"/>` +
+  `<path class="no-fill ink-stroke" d="M12.5 30.5h9M17 26v9"/>` +
+  `<rect class="fill-candle ink-stroke" x="29" y="23" width="9" height="5" rx="1.5"/>` +
+  `<circle class="fill-ink" cx="33.5" cy="35" r="2.2"/>` +
+  `</svg>`;
+
+/**
+ * The radio icon at the bottom left, above the candle badge. It is decoration (`aria-hidden`): the subtitle
+ * carries the words. The `is-speaking` class, set by `Hud.setRadio`, makes it pulse while a line shows
+ * (requirement 25.14). Off by default.
+ */
+function renderRadio(): string {
+  return `<div class="hud-radio" aria-hidden="true" ${hook('radio')}>${RADIO_ICON}</div>`;
+}
+
 /** The candle out veil. First in the markup, so every other HUD element draws above it. */
 function renderDim(): string {
   return `<div class="hud-dim" aria-hidden="true" ${hook('dim')}></div>`;
@@ -253,6 +274,7 @@ export function renderHudMarkup(state: HudState): string {
     renderBottomCenter(state) +
     renderScore(state) +
     renderSubtitle(state) +
+    renderRadio() +
     renderCrosshair(state)
   );
 }
