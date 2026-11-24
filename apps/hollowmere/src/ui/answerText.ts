@@ -4,7 +4,7 @@
 // them with `textContent`.
 import type { Question } from '@hlk/kit';
 
-/** The heading of the card. The narrator roast (Mortimer) comes with the narrator task and never replaces the teaching. */
+/** The heading of the card. The narrator roast (Mortimer) goes to the subtitle bar and never replaces the teaching on the card. */
 export const CARD_HEADING = 'Not quite!';
 /** Starts the line that names the right answer. */
 export const RIGHT_ANSWER_PREFIX = 'Right answer: ';

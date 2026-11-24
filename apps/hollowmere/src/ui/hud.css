@@ -27,6 +27,15 @@
   display: none !important;
 }
 
+/* Over a full screen (the results): only the subtitle band shows, above the screen layer. */
+#hud.is-subtitle-only {
+  z-index: 110;
+}
+
+#hud.is-subtitle-only > :not(.hud-subtitle) {
+  display: none !important;
+}
+
 #hud *,
 #hud *::before,
 #hud *::after {

@@ -9,8 +9,10 @@ import {
   type AnswerResponse,
   type CurrentQuestion,
   type LearningReport,
+  type Question,
   type QuestionPack,
   type QuestionType,
+  type SessionLogEntry,
 } from '@hlk/kit';
 import type { DevTools } from '../debug/devTools';
 import type { CryptOpening } from '../entities/CryptDoors';
@@ -26,6 +28,7 @@ import {
   startRun as startRunProgress,
   startRunAt,
   typesForNextPick,
+  type ProgressOutcome,
   type RunProgress,
 } from '../rules/progress';
 import { bossSegmentsLeft, crackStageOf, inBellTower } from '../rules/boss';
@@ -363,6 +366,11 @@ function showsWeapon(state: ScreenState): boolean {
  */
 function realClockRuns(name: ScreenName): boolean {
   return name === 'playing' || name === 'explanation' || name === 'onboarding' || name === 'victory' || name === 'zoneTransition';
+}
+
+/** The subtitle queue also runs on the results, where Mortimer's closing line shows (requirement 25.6). */
+function subtitleClockRuns(name: ScreenName): boolean {
+  return realClockRuns(name) || name === 'results';
 }
 
 /** Screens that need the mouse cursor: the pointer lock is released when one opens. */
@@ -740,6 +748,8 @@ export class Game {
     this.transitionBuildFailed = false;
     this.narrator.begin(seed);
     this.subtitleText = null;
+    // A dev `?zone=` run that starts in the Bell Tower gets the same line as a played Zone 4 start.
+    if (inBellTower(this.runProgress)) this.narrator.sayBoss();
     this.cardLock = cardLockRules.createCardLock();
     this.blaster = blasterRules.createBlaster();
     this.targets.count = 0;
@@ -908,6 +918,8 @@ export class Game {
     candleRules.resetForZone(this.candle);
     this.runProgress = enterNextZone(this.runProgress);
     this.startEnemies();
+    // Zone 4 starts: the Pumpkin Warden line (requirement 25.5).
+    if (inBellTower(this.runProgress)) this.narrator.sayBoss();
   }
 
   /** A zone begins: the director takes its skeleton cap (0 in Zone 1 and in relaxed mode) and starts its timer. */
@@ -1010,7 +1022,7 @@ export class Game {
     const clockDt = realClockRuns(this.screenState.name) ? realDt : 0;
     // The relight itself needs no reaction here: the HUD sync below reads the new wax and the lit phase.
     candleRules.step(this.candle, clockDt, simDt);
-    const subtitleChange = this.narrator.step(clockDt);
+    const subtitleChange = this.narrator.step(subtitleClockRuns(this.screenState.name) ? realDt : 0);
     if (subtitleChange === 1) this.subtitleText = this.narrator.line;
     else if (subtitleChange === -1) this.subtitleText = null;
     // The zone change runs on real time: banner, black, swap, back in.
@@ -1104,6 +1116,8 @@ export class Game {
     const next = reduce(previous, event);
     if (next === previous) return;
     this.screenState = next;
+    // The results open: Mortimer says his closing line (requirement 25.6).
+    if (next.name === 'results' && previous.name !== 'results') this.narrator.sayFinish();
     if (isMenuScreen(next.name)) this.platform.releaseLock();
     this.onScreenChange?.(next, previous);
   }
@@ -1199,6 +1213,7 @@ export class Game {
     // answer beyond a zone goal, a wrong answer and a candle out have outcome 'none' (requirements 26.2 to 26.4).
     if (applied.outcome !== 'none') dawnRules.onQuotaAnswer(this.dawn, this.runProgress.quotaAnswers);
     this.updateCrypt(entry.correct);
+    this.narrate(question, entry, applied.outcome);
     // A correct answer in the Bell Tower cracks the shell one more stage (requirement 16.5); the HUD bar follows
     // the progress in the next sync. A wrong answer leaves the phase as it is (requirement 16.7).
     if (entry.correct && this.boss !== null && inBellTower(this.runProgress)) {
@@ -1239,6 +1254,26 @@ export class Game {
     // In the Bell Tower the warden throws a volley of seeds, and the phase stays (requirements 16.6, 16.7). The kit
     // has already picked the next question, with its normal comeback rule. Relaxed mode has no seeds.
     if (inBellTower(this.runProgress) && !this.settings.relaxed) this.boss?.startVolley();
+  }
+
+  /**
+   * Mortimer reacts to the answer the kit just took (requirements 25.1 to 25.5), in this order: the line for the
+   * answer (a right answer, or the wrong answer sequence of roast, reason and explanation), the streak line when
+   * the kit streak reached a multiple of 3, the boss line when a Bell Tower phase broke and the fight goes on,
+   * and the comeback line when the kit picked a comeback question. The roast goes to the subtitle bar; the card
+   * keeps the teaching. Runs on a shot, so it may allocate.
+   */
+  private narrate(question: Question, entry: SessionLogEntry, outcome: ProgressOutcome): void {
+    const narrator = this.narrator;
+    const state = this.host.state;
+    if (entry.correct) {
+      narrator.sayCorrect(state.streak);
+      // A phase broke and the next one starts. The last phase ends the level with the victory instead.
+      if (outcome === 'counted' && inBellTower(this.runProgress)) narrator.sayBoss();
+    } else {
+      narrator.sayWrong(question.explanation, entry.feedback);
+    }
+    if (state.current?.comeback === true) narrator.sayComeback();
   }
 
   /**

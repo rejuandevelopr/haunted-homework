@@ -402,10 +402,11 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   });
   game.onScreenChange = (state) => {
     menus.show(state);
-    // The title and the results have their own full screen; the HUD would only show through the veil.
-    const hideHud =
-      state.name === 'title' || state.name === 'results' || (state.name === 'settings' && state.returnTo === 'title');
+    // The title has its own full screen; the HUD would only show through the veil. The results keep only the
+    // subtitle band, for Mortimer's closing line (requirement 25.6).
+    const hideHud = state.name === 'title' || (state.name === 'settings' && state.returnTo === 'title');
     hud.setVisible(!hideHud);
+    hud.setSubtitleOnly(state.name === 'results');
     syncLockHint();
   };
 

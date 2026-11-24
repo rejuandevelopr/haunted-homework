@@ -1,9 +1,13 @@
 // Mortimer the Radio Ghost (design section 4, "Narrator.ts"). Holds the narrator generator state
-// and the subtitle queue, and turns kit lines into subtitles. In the MUST tier it is used only for
-// `candleOut` (requirement 11.8); the SHOULD tier adds the other triggers of requirement 25.
-// The lines come from the kit (`pickLine`), so the app writes no narrator text of its own.
-import { pickLine, seedToState, type NarratorCategory } from '@hlk/kit';
+// and the subtitle queue, and turns kit lines into subtitles. The triggers of requirement 25 each have a
+// method: a correct answer, a streak of 3, a comeback question, the boss, a wrong answer and the finish,
+// plus `candleOut` (requirement 11.8). The lines come from the kit (`pickLine`, `wrongAnswerLines`), so the
+// app writes no narrator text of its own. These methods run on events, so they may allocate.
+import { pickLine, seedToState, wrongAnswerLines, type NarratorCategory, type WrongAnswerLines } from '@hlk/kit';
 import { createSubtitleQueue, currentLine, enqueue, step as stepSubtitles, type SubtitleQueue } from '../rules/subtitles';
+
+/** A streak line comes every this many right answers in a row (requirement 25.3). */
+export const STREAK_LINE_EVERY = 3;
 
 export class Narrator {
   /** Kit generator state. Replay: the same seed gives the same lines in the same order. */
@@ -22,6 +26,48 @@ export class Narrator {
     this.state = picked.state;
     enqueue(this.queue, picked.line);
     return picked.line;
+  }
+
+  /**
+   * A right answer (requirements 25.1, 25.3): one `correct` line, and one `streak` line after it when the
+   * streak the kit reports reaches a multiple of 3.
+   *
+   * @param streak `session.streak` after the answer.
+   */
+  sayCorrect(streak: number): void {
+    this.say('correct');
+    if (streak > 0 && streak % STREAK_LINE_EVERY === 0) this.say('streak');
+  }
+
+  /**
+   * A wrong answer (requirement 25.2): the lines of `wrongAnswerLines` go into the subtitle queue in the order
+   * of its `sequence` (the roast, the distractor reason when there is one, then the explanation). The card keeps
+   * the teaching text; the roast never replaces it.
+   *
+   * @param explanation The question explanation.
+   * @param feedback `SessionLogEntry.feedback` of the wrong answer: the distractor reason, or the explanation itself.
+   */
+  sayWrong(explanation: string, feedback: string): WrongAnswerLines {
+    const reason = feedback === explanation ? undefined : feedback;
+    const lines = wrongAnswerLines(explanation, this.state, reason);
+    this.state = lines.state;
+    for (const line of lines.sequence) enqueue(this.queue, line);
+    return lines;
+  }
+
+  /** The kit picked a comeback question (requirement 25.4). */
+  sayComeback(): string {
+    return this.say('comeback');
+  }
+
+  /** Zone 4 starts, or a boss phase changes (requirement 25.5). */
+  sayBoss(): string {
+    return this.say('boss');
+  }
+
+  /** The results open (requirement 25.6). */
+  sayFinish(): string {
+    return this.say('finish');
   }
 
   /**

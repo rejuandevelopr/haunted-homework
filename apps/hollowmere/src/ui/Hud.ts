@@ -264,6 +264,14 @@ export class Hud {
     this.root.hidden = !visible;
   }
 
+  /**
+   * Shows only the subtitle band, above a full screen such as the results, so Mortimer's closing line
+   * (requirement 25.6) is readable there. Has an effect while the HUD is visible.
+   */
+  setSubtitleOnly(on: boolean): void {
+    this.root.classList.toggle('is-subtitle-only', on);
+  }
+
   dispose(): void {
     this.root.remove();
   }

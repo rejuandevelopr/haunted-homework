@@ -1113,15 +1113,21 @@ describe('Game candle', () => {
     expect(game.screen).toBe('explanation');
     expect(hud.dim).toBe(false);
     expect(hud.wax).toBe(0);
-    expect(hud.subtitle).toBeNull();
+    // The roast of the wrong answer shows in the subtitle bar while the card shows (requirement 25.2).
+    expect(NARRATOR_LINES.wrong).toContain(hud.subtitle);
 
     key(game, 'Space', ' ');
     expect(game.screen).toBe('playing');
     game.frame(0.1);
     expect(hud.dim).toBe(true);
     expect(game.host.state.streak).toBe(streakAfterWrong);
-    expect(NARRATOR_LINES.candleOut).toContain(hud.subtitle);
-    runFor(game, DIM_SECONDS);
+    // The candleOut line waits behind the wrong answer lines in the queue and shows once they are done.
+    const seen = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      game.frame(0.1);
+      if (hud.subtitle) seen.add(hud.subtitle);
+    }
+    expect(NARRATOR_LINES.candleOut.some((line) => seen.has(line))).toBe(true);
     expect(hud.dim).toBe(false);
     expect(hud.wax).toBe(RELIGHT_WAX);
   });
@@ -2571,5 +2577,71 @@ describe('Game dawn and street lamps', () => {
     escape(h.game);
     runFor(h.game, 2);
     expect(values).toEqual([0]);
+  });
+});
+
+/** Runs the clock in 0.1 s frames and returns every subtitle that showed, in order, without repeats of the same line in a row. */
+function subtitlesOver(game: Game, hud: HudRecord, seconds: number): string[] {
+  const shown: string[] = [];
+  const frames = Math.round(seconds / 0.1);
+  for (let i = 0; i < frames; i++) {
+    game.frame(0.1);
+    const line = hud.subtitle;
+    if (line && shown[shown.length - 1] !== line) shown.push(line);
+  }
+  return shown;
+}
+
+describe('Game narrator lines (requirement 25)', () => {
+  it('a right answer shows a correct line in the subtitle bar', () => {
+    const { game, weapon, hud } = makeAnswering();
+    weapon.hit = rightOption(game);
+    click(game);
+    game.frame(0.1);
+    expect(NARRATOR_LINES.correct).toContain(hud.subtitle);
+  });
+
+  it('a wrong answer shows the roast first, then the explanation, while the card keeps the teaching', () => {
+    const { game, weapon, hud, seen } = makeAnswering();
+    const question = game.host.state.current?.question;
+    weapon.hit = wrongOption(game);
+    click(game);
+    expect(game.screen).toBe('explanation');
+    const shown = subtitlesOver(game, hud, 40);
+    expect(NARRATOR_LINES.wrong).toContain(shown[0]);
+    expect(shown[shown.length - 1]).toBe(question?.explanation);
+    // The card has the teaching; the roast is not in it.
+    expect(seen.cardContent?.feedback).toBeTruthy();
+    expect(JSON.stringify(seen.cardContent)).not.toContain(shown[0] ?? 'no roast');
+  });
+
+  it('a streak of 3 adds a streak line after the third right answer', () => {
+    const { game, hud } = makePlaying();
+    game.host.answer(rightOption(game), ZONES[0].types);
+    game.host.answer(rightOption(game), ZONES[0].types);
+    // The third answer goes through the game, so the narrator hears about it.
+    game.submitAnswer(rightOption(game));
+    expect(game.host.state.streak).toBe(3);
+    const shown = subtitlesOver(game, hud, 20);
+    expect(NARRATOR_LINES.correct).toContain(shown[0]);
+    expect(NARRATOR_LINES.streak).toContain(shown[1]);
+  });
+
+  it('the Bell Tower start says a boss line, and a broken phase says another', () => {
+    const h = makeTower();
+    h.game.frame(0.1);
+    expect(NARRATOR_LINES.boss).toContain(h.hud.subtitle);
+    click(h.game);
+    const shown = subtitlesOver(h.game, h.hud, 40);
+    expect(shown.some((line) => NARRATOR_LINES.correct.includes(line))).toBe(true);
+    expect(shown.filter((line) => NARRATOR_LINES.boss.includes(line)).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('the results open with a finish line, and the subtitle clock keeps running there', () => {
+    const { game, hud } = makePlaying();
+    game.finishLevel();
+    expect(game.screen).toBe('results');
+    game.frame(0.1);
+    expect(NARRATOR_LINES.finish).toContain(hud.subtitle);
   });
 });
