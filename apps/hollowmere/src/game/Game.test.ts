@@ -2847,6 +2847,52 @@ describe('Game sound cues (requirement 24.5)', () => {
   });
 });
 
+describe('Game radio crackle under the subtitles (requirement 25.12)', () => {
+  function crackleAudio() {
+    const state = { lines: 0 };
+    return { audio: { play: () => undefined, narratorLine: () => void state.lines++ }, state };
+  }
+
+  it('crackles once for each subtitle line that starts to show, and not between lines', () => {
+    const { audio, state } = crackleAudio();
+    const h = makeAnswering({ audio });
+    expect(state.lines).toBe(0);
+    h.weapon.hit = wrongOption(h.game);
+    click(h.game);
+    // A wrong answer queues several lines (roast, reason, explanation).
+    const shown = subtitlesOver(h.game, h.hud, 40);
+    expect(shown.length).toBeGreaterThanOrEqual(2);
+    expect(state.lines).toBe(shown.length);
+    // Nothing is queued any more, so more time adds no crackle.
+    runFor(h.game, 10);
+    expect(state.lines).toBe(shown.length);
+  });
+
+  it('crackles with the subtitle switch off too, and does not crackle while paused', () => {
+    const { audio, state } = crackleAudio();
+    const h = makeAnswering({ audio, settings: { ...DEFAULT_SETTINGS, subtitles: false } });
+    h.weapon.hit = rightOption(h.game);
+    click(h.game);
+    escape(h.game);
+    runFor(h.game, 3);
+    expect(state.lines).toBe(0);
+    // The pointer lock coming back resumes play.
+    h.game.onLockChange(true);
+    expect(h.game.screen).toBe('playing');
+    h.game.frame(0.1);
+    expect(h.hud.radio).toBe(true);
+    expect(state.lines).toBe(1);
+  });
+
+  it('works with an audio output that has no narrator line method', () => {
+    const { audio } = recordAudio();
+    const h = makeAnswering({ audio });
+    h.weapon.hit = rightOption(h.game);
+    click(h.game);
+    expect(() => runFor(h.game, 3)).not.toThrow();
+  });
+});
+
 /** A fake hit flash that records every call as `[kind, ref, on]`. */
 function recordFlash() {
   const calls: [number, number, boolean][] = [];

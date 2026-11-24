@@ -314,6 +314,8 @@ export interface GameTransitionView {
 /** The sound output (`AudioBus`): plays one cue. Silent until the player's first click or key press. */
 export interface GameAudio {
   play(cue: SoundCue): void;
+  /** A narrator subtitle line starts to show: the radio crackle plays when no Licensed_Voice is in use. */
+  narratorLine?(): void;
 }
 
 export interface GameContext {
@@ -489,6 +491,8 @@ export class Game {
   private readonly narrator = new Narrator();
   /** The subtitle on screen, or null. Written in the frame when the queue changes. */
   private subtitleText: string | null = null;
+  /** A subtitle line started and its radio crackle has not played yet. */
+  private crackleDue = false;
   private cardLock = cardLockRules.createCardLock();
   private blaster = blasterRules.createBlaster();
   private elapsed = 0;
@@ -779,6 +783,7 @@ export class Game {
     this.transitionBuildFailed = false;
     this.narrator.begin(seed);
     this.subtitleText = null;
+    this.crackleDue = false;
     // A dev `?zone=` run that starts in the Bell Tower gets the same line as a played Zone 4 start.
     if (inBellTower(this.runProgress)) this.narrator.sayBoss();
     this.cardLock = cardLockRules.createCardLock();
@@ -1070,9 +1075,18 @@ export class Game {
     const clockDt = realClockRuns(this.screenState.name) ? realDt : 0;
     // The HUD sync below reads the new wax and the lit phase; the relight only needs its sound here.
     if (candleRules.step(this.candle, clockDt, simDt) === candleRules.CandleEffect.Relit) this.audio?.play('relight');
-    const subtitleChange = this.narrator.step(subtitleClockRuns(this.screenState.name) ? realDt : 0);
-    if (subtitleChange === 1) this.subtitleText = this.narrator.line;
-    else if (subtitleChange === -1) this.subtitleText = null;
+    const subtitlesRun = subtitleClockRuns(this.screenState.name);
+    const subtitleChange = this.narrator.step(subtitlesRun ? realDt : 0);
+    if (subtitleChange === 1) {
+      this.subtitleText = this.narrator.line;
+      this.crackleDue = true;
+    } else if (subtitleChange === -1) this.subtitleText = null;
+    // One crackle per line shown, whether or not the subtitle bar is on (requirement 25.12). A line that starts
+    // under a menu waits for the clock, so a pause stays silent.
+    if (this.crackleDue && subtitlesRun) {
+      this.crackleDue = false;
+      this.audio?.narratorLine?.();
+    }
     // The zone change runs on real time: banner, black, swap, back in.
     if (this.screenState.name === 'zoneTransition') this.stepZoneTransition(realDt);
     // The victory banner counts real time, then the results open.

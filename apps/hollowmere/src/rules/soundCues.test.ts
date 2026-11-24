@@ -5,9 +5,14 @@ import { describe, expect, it } from 'vitest';
 import {
   AMBIENT_FILE,
   AMBIENT_VOLUME,
+  assetsLogLicensedVoice,
+  CRACKLE_FILE,
+  CRACKLE_VOLUME,
   CUE_PITCH_RANGE,
   CUE_VOLUME,
+  LICENSED_VOICE,
   pitchFor,
+  shouldCrackle,
   SOUND_CUES,
   SOUND_FILES,
   type SoundCue,
@@ -64,6 +69,34 @@ describe('sound cues', () => {
     for (const cue of SOUND_CUES.filter((c): c is Exclude<SoundCue, 'shoot'> => c !== 'shoot')) {
       expect(pitchFor(cue, 0.1), cue).toBe(1);
     }
+  });
+
+  it('keeps the radio crackle apart from the ten cues, soft and quieter than every one of them', () => {
+    expect(SOUND_CUES.map((cue) => SOUND_FILES[cue])).not.toContain(CRACKLE_FILE);
+    expect(CRACKLE_FILE).toBe('radio-crackle.ogg');
+    expect(CRACKLE_VOLUME).toBeGreaterThan(0);
+    expect(CRACKLE_VOLUME).toBeLessThan(Math.min(...SOUND_CUES.map((cue) => CUE_VOLUME[cue])));
+  });
+
+  it('crackles only when no Licensed_Voice is included (requirements 25.11, 25.12)', () => {
+    expect(shouldCrackle(null)).toBe(true);
+    expect(shouldCrackle('Some TTS')).toBe(false);
+  });
+
+  it('reads a Licensed_Voice from the "Narrator voice" section of ASSETS.md', () => {
+    const table = '| Service | License |\n|---|---|\n';
+    expect(assetsLogLicensedVoice('# Credits\n\n## Audio\n\n| a | b |\n|---|---|\n| x | y |\n')).toBe(false);
+    expect(assetsLogLicensedVoice(`## Narrator voice\n\n${table}\n## Fonts\n`)).toBe(false);
+    expect(assetsLogLicensedVoice(`## Narrator voice\n\n${table}| Acme TTS | CC0 |\n\n## Fonts\n`)).toBe(true);
+    expect(assetsLogLicensedVoice(`## Audio\n\n${table}| Acme TTS | CC0 |\n`)).toBe(false);
+    expect(assetsLogLicensedVoice(`## Narrator voice\r\n\r\n${table.replace(/\n/g, '\r\n')}| Acme | CC0 |\r\n`)).toBe(true);
+  });
+
+  it('keeps LICENSED_VOICE in step with ASSETS.md, and logs the crackle file there', () => {
+    expect(assetsLogLicensedVoice(ASSETS_MD)).toBe(LICENSED_VOICE !== null);
+    expect(shouldCrackle(LICENSED_VOICE)).toBe(true);
+    expect(existsSync(path.join(AUDIO_DIR, CRACKLE_FILE))).toBe(true);
+    expect(ASSETS_MD).toContain('`apps/hollowmere/public/audio/' + CRACKLE_FILE + '`');
   });
 
   it('has every file in public/audio and a row for it in ASSETS.md (requirement 24.9)', () => {

@@ -53,6 +53,45 @@ export const CUE_VOLUME: Readonly<Record<SoundCue, number>> = {
 
 export const AMBIENT_VOLUME = 0.35;
 
+/** The short radio crackle that plays under each Mortimer subtitle while there is no Licensed_Voice (requirement 25.12). */
+export const CRACKLE_FILE = 'radio-crackle.ogg';
+
+/** Soft on purpose: lines come often, and the crackle sits under the effects (the quietest, the shot, is 0.4). */
+export const CRACKLE_VOLUME = 0.25;
+
+/**
+ * The Licensed_Voice of this build (the TTS service named in `ASSETS.md`), or null when none is logged there
+ * (requirements 25.11 to 25.13). No service is chosen yet. `soundCues.test.ts` keeps this value in step with
+ * the "Narrator voice" section of `ASSETS.md`, so the two cannot disagree.
+ */
+export const LICENSED_VOICE: string | null = null;
+
+/** True when each narrator subtitle gets the radio crackle, which is exactly when no Licensed_Voice is included. */
+export function shouldCrackle(licensedVoice: string | null): boolean {
+  return licensedVoice === null;
+}
+
+/**
+ * True when `ASSETS.md` logs a Licensed_Voice: its "Narrator voice" section (a `##` heading) holds at least one
+ * table row besides the header and the separator. Without the section, or with an empty table, there is none.
+ */
+export function assetsLogLicensedVoice(assetsMd: string): boolean {
+  let inSection = false;
+  let rows = 0;
+  for (const raw of assetsMd.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (/^##\s/.test(line)) {
+      inSection = /^##\s+Narrator voice\s*$/i.test(line);
+      continue;
+    }
+    if (!inSection || !line.startsWith('|')) continue;
+    if (/^\|[\s|:-]+\|?$/.test(line)) continue; // the separator row
+    rows++;
+  }
+  // The first table row is the header.
+  return rows > 1;
+}
+
 /** Cues that play at a slightly different pitch every time, as a playback rate range (1 is the original). */
 export const CUE_PITCH_RANGE: Readonly<Partial<Record<SoundCue, readonly [min: number, max: number]>>> = {
   shoot: [0.9, 1.1],

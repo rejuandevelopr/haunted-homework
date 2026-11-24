@@ -1626,6 +1626,53 @@
         "chatSessionId": "sess_55de9d96-b9bd-4a03-afb7-4fbe9c3872c2",
         "timestamp": 1795547186226
       }
+    ],
+    "32.1 Add `howler` to `apps/hollowmere` dependencies with `npm install howler --workspace apps/hollowmere` and `@types/howler` as a dev dependency": [
+      {
+        "executionId": "6a17887b-637c-4798-93ac-215745457469",
+        "chatSessionId": "sess_55de9d96-b9bd-4a03-afb7-4fbe9c3872c2",
+        "timestamp": 1795547407770
+      }
+    ],
+    "32.2 `src/audio/AudioBus.ts`: one effects sprite (shoot, hit, correct, wrong, wax loss, relight, daze, bone collapse, bone reassemble, zone complete, boss crack, victory) and one ambient loop, both CC0 or self made, loaded after the title is interactive; `unlock()` on the Play click, nothing plays before it; volume slider in settings (default 0.7); `resume()` retried on the next gesture when blocked": [
+      {
+        "executionId": "6a17887b-637c-4798-93ac-215745457469",
+        "chatSessionId": "sess_55de9d96-b9bd-4a03-afb7-4fbe9c3872c2",
+        "timestamp": 1795547417960
+      }
+    ],
+    "32.4 Add every sound to `ASSETS.md` with source and license; confirm the first load stays under 15 MB with the perf script": [
+      {
+        "executionId": "6a17887b-637c-4798-93ac-215745457469",
+        "chatSessionId": "sess_55de9d96-b9bd-4a03-afb7-4fbe9c3872c2",
+        "timestamp": 1795547418404
+      }
+    ],
+    "32.3 Radio crackle with each subtitle while no Licensed_Voice is logged in `ASSETS.md`": [
+      {
+        "executionId": "6a17887b-637c-4798-93ac-215745457469",
+        "chatSessionId": "sess_55de9d96-b9bd-4a03-afb7-4fbe9c3872c2",
+        "timestamp": 1795547424214
+      },
+      {
+        "executionId": "6a17887b-637c-4798-93ac-215745457469",
+        "chatSessionId": "sess_55de9d96-b9bd-4a03-afb7-4fbe9c3872c2",
+        "timestamp": 1795547721836
+      }
+    ],
+    "32.5 End of task: app tests, app typecheck, commit \"32: sound and radio crackle\"": [
+      {
+        "executionId": "6a17887b-637c-4798-93ac-215745457469",
+        "chatSessionId": "sess_55de9d96-b9bd-4a03-afb7-4fbe9c3872c2",
+        "timestamp": 1795547722020
+      }
+    ],
+    "32. [SHOULD] Sound with Howler.js and the radio crackle (Req 24.5 to 24.7, 24.9, 25.11 to 25.13)": [
+      {
+        "executionId": "6a17887b-637c-4798-93ac-215745457469",
+        "chatSessionId": "sess_55de9d96-b9bd-4a03-afb7-4fbe9c3872c2",
+        "timestamp": 1795547722090
+      }
     ]
   }
 }

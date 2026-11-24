@@ -5,9 +5,13 @@ import { Howl, Howler } from 'howler';
 import {
   AMBIENT_FILE,
   AMBIENT_VOLUME,
+  CRACKLE_FILE,
+  CRACKLE_VOLUME,
   CUE_PITCH_RANGE,
   CUE_VOLUME,
+  LICENSED_VOICE,
   pitchFor,
+  shouldCrackle,
   SOUND_CUES,
   SOUND_FILES,
   type SoundCue,
@@ -30,11 +34,19 @@ export function clampVolume(volume: number): number {
 export class AudioBus {
   private readonly cues = new Map<SoundCue, Howl>();
   private readonly ambient: Howl;
+  /** The radio crackle under each narrator subtitle; null when a Licensed_Voice replaces it. */
+  private readonly crackle: Howl | null;
   private started = false;
 
-  /** `volume` is the player's volume setting, 0 to 1. The files start loading now but nothing plays yet. */
-  constructor(volume: number) {
+  /**
+   * `volume` is the player's volume setting, 0 to 1. The files start loading now but nothing plays yet.
+   * `licensedVoice` is the voice logged in ASSETS.md, or null; the crackle file only loads without one.
+   */
+  constructor(volume: number, licensedVoice: string | null = LICENSED_VOICE) {
     Howler.volume(clampVolume(volume));
+    this.crackle = shouldCrackle(licensedVoice)
+      ? new Howl({ src: [urlOf(CRACKLE_FILE)], volume: CRACKLE_VOLUME, preload: true })
+      : null;
     for (const cue of SOUND_CUES) {
       this.cues.set(cue, new Howl({ src: [urlOf(SOUND_FILES[cue])], volume: CUE_VOLUME[cue], preload: true }));
     }
@@ -65,6 +77,15 @@ export class AudioBus {
     if (howl === undefined) return;
     const id = howl.play();
     if (CUE_PITCH_RANGE[cue] !== undefined) howl.rate(pitchFor(cue, Math.random()), id);
+  }
+
+  /**
+   * Call once each time a narrator subtitle line starts to show (requirement 25.12). Plays the soft radio
+   * crackle, unless a Licensed_Voice is in use. Silent until the first `unlock`.
+   */
+  narratorLine(): void {
+    if (!this.started || this.crackle === null) return;
+    this.crackle.play();
   }
 
   /** The player's volume setting, 0 to 1, for every sound at once. */

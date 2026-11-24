@@ -761,16 +761,16 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
   - [ ] 31.5 Visual: screenshot of a hit with the flash and marker, compared with `gameplay.jpg`
   - [ ] 31.6 End of task: app tests, app typecheck, commit "31: hit feedback and shake"
 
-- [ ] 32. [SHOULD] Sound with Howler.js and the radio crackle (Req 24.5 to 24.7, 24.9, 25.11 to 25.13)
-  - [ ] 32.1 Add `howler` to `apps/hollowmere` dependencies with `npm install howler --workspace apps/hollowmere` and `@types/howler` as a dev dependency
+- [x] 32. [SHOULD] Sound with Howler.js and the radio crackle (Req 24.5 to 24.7, 24.9, 25.11 to 25.13)
+  - [x] 32.1 Add `howler` to `apps/hollowmere` dependencies with `npm install howler --workspace apps/hollowmere` and `@types/howler` as a dev dependency
     - _Requirements: 24.6_
-  - [ ] 32.2 `src/audio/AudioBus.ts`: one effects sprite (shoot, hit, correct, wrong, wax loss, relight, daze, bone collapse, bone reassemble, zone complete, boss crack, victory) and one ambient loop, both CC0 or self made, loaded after the title is interactive; `unlock()` on the Play click, nothing plays before it; volume slider in settings (default 0.7); `resume()` retried on the next gesture when blocked
+  - [x] 32.2 `src/audio/AudioBus.ts`: one effects sprite (shoot, hit, correct, wrong, wax loss, relight, daze, bone collapse, bone reassemble, zone complete, boss crack, victory) and one ambient loop, both CC0 or self made, loaded after the title is interactive; `unlock()` on the Play click, nothing plays before it; volume slider in settings (default 0.7); `resume()` retried on the next gesture when blocked
     - _Requirements: 24.5, 24.6, 24.7_
-  - [ ] 32.3 Radio crackle with each subtitle while no Licensed_Voice is logged in `ASSETS.md`
+  - [x] 32.3 Radio crackle with each subtitle while no Licensed_Voice is logged in `ASSETS.md`
     - _Requirements: 25.11, 25.12, 25.13_
-  - [ ] 32.4 Add every sound to `ASSETS.md` with source and license; confirm the first load stays under 15 MB with the perf script
+  - [x] 32.4 Add every sound to `ASSETS.md` with source and license; confirm the first load stays under 15 MB with the perf script
     - _Requirements: 24.9, 19.3, 21.7_
-  - [ ] 32.5 End of task: app tests, app typecheck, commit "32: sound and radio crackle"
+  - [x] 32.5 End of task: app tests, app typecheck, commit "32: sound and radio crackle"
 
 - [ ] 33. [SHOULD] Relaxed mode (Req 27.1 to 27.7) Visual
   - [ ] 33.1 "Relaxed mode" switch in settings; skeleton cap 0, no seeds, no wax loss, explanation scale 1, ability row hidden; the card and its lock stay; switching on mid zone sets every enemy to `inactive`
