@@ -81,7 +81,15 @@ export { nextRandom, randomInt, seedToState } from './engine/rng';
 export type { RandomResult } from './engine/rng';
 
 // Report
-export { MASTERED_MIN_ATTEMPTS, WEAKEST_COUNT, buildReport, skillStatus } from './report/buildReport';
+export {
+  MASTERED_MIN_ATTEMPTS,
+  NOTHING_TO_REVISE,
+  REVISE_BELOW_PERCENT,
+  WEAKEST_COUNT,
+  buildReport,
+  needsRevision,
+  skillStatus,
+} from './report/buildReport';
 export type { LearningReport, SkillReport, SkillStatus, WeakSkill } from './report/buildReport';
 export { reportToJson, reportToText } from './report/summary';
 

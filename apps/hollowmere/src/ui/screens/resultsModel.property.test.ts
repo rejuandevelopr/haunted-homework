@@ -1,7 +1,7 @@
-import { skillStatus, type LearningReport, type SkillReport, type WeakSkill } from '@hlk/kit';
+import { NOTHING_TO_REVISE, skillStatus, type LearningReport, type SkillReport, type WeakSkill } from '@hlk/kit';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { buildResultsModel, NOTHING_TO_REVISE, STATUS_LABELS } from './resultsModel';
+import { buildResultsModel, STATUS_LABELS } from './resultsModel';
 
 /** One skill with consistent counts: attempts 1 to 12, correct 0 to attempts, status from the kit rule. */
 const arbSkill: fc.Arbitrary<SkillReport> = fc

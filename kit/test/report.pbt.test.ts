@@ -103,6 +103,12 @@ describe('report properties', () => {
         expect(JSON.parse(reportToJson(report))).toEqual(report);
         const text = reportToText(report);
         for (const s of report.skills) expect(text).toContain(`- ${s.skillTag}: ${s.status}`);
+        // The revision list holds exactly the weakest skills under 80%, in order, or the "nothing" line.
+        const revise = report.weakest.filter((w) => w.correct / w.attempts < 0.8);
+        const section = text.slice(text.indexOf('\nWeakest skills:\n') + '\nWeakest skills:\n'.length);
+        if (report.skills.length === 0) return;
+        if (revise.length === 0) expect(section).toBe('Nothing to revise, great work');
+        else expect(section).toBe(revise.map((w, i) => `${i + 1}. ${w.tip}`).join('\n'));
       }),
       RUNS,
     );

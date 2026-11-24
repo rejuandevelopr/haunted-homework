@@ -82,7 +82,7 @@ console.log(reportToText(buildReport(session)));
 | Answer checking | `checkAnswer(question, response)` returns `{ correct, feedback }` |
 | Fractions | `parseFraction`, `normalise`, `fractionEquals` (`1/2`, `2/4`, `0.5` and `0 2/4` are equal) |
 | Session | `createSession`, `next`, plus `createDifficulty`, `updateDifficulty`, `pointsForAnswer`. Options: `types` (preferred question types, also on each `answer` event), `repeatRounds` (new round instead of finishing). Event: `resetStreak` |
-| Report | `buildReport`, `reportToText`, `reportToJson` |
+| Report | `buildReport`, `reportToText`, `reportToJson`, `needsRevision`. The report keeps the three weakest skills in `weakest`. `reportToText` lists only those under 80% (`REVISE_BELOW_PERCENT`) and says `NOTHING_TO_REVISE` ("Nothing to revise, great work") when there are none |
 | UI | `PALETTE`, `FONTS`, `answerMarker`, `healthLabel`, `pickLine`, `wrongAnswerLines`, narrator category `candleOut` |
 
 ## Zones, rounds and streak reset

@@ -1,6 +1,6 @@
 // What the results screen shows, as plain data (design section 8, requirement 18). No DOM, so the
 // numbers, labels and buttons can be tested without a browser. `ResultsScreen.ts` draws this model.
-import type { LearningReport, SkillStatus } from '@hlk/kit';
+import { NOTHING_TO_REVISE, needsRevision, type LearningReport, type SkillStatus } from '@hlk/kit';
 import { accuracyPercent, starsFor } from '../../rules/stars';
 import { formatScore } from '../hudModel';
 
@@ -10,12 +10,6 @@ export const STATUS_LABELS: Readonly<Record<SkillStatus, string>> = {
   practising: 'Practising',
   'needs help': 'Needs help',
 };
-
-/** A skill is listed under "Skills to revise" only below this accuracy: 4 right out of 5 is enough. */
-export const REVISE_BELOW_PERCENT = 80;
-
-/** Shown under "Skills to revise" when no skill is under `REVISE_BELOW_PERCENT`. */
-export const NOTHING_TO_REVISE = 'Nothing to revise, great work';
 
 export type ResultsButtonId = 'playAgain' | 'share' | 'seance';
 
@@ -92,9 +86,9 @@ export function buildResultsModel(report: LearningReport, options: ResultsOption
   ];
   // The button is never created when the Séance Tutor is not available: no placeholder either.
   if (href !== null) buttons.push({ id: 'seance', label: 'Try Séance Tutor' });
-  // Whole number maths, so exactly 80 percent is not hit by rounding: correct / attempts < 80 / 100.
+  // The same rule and wording as the kit text report: only skills under 80 percent.
   const weakest = report.weakest
-    .filter((skill) => skill.correct * 100 < skill.attempts * REVISE_BELOW_PERCENT)
+    .filter(needsRevision)
     .map((skill) => ({ skillTag: skill.skillTag, tip: skill.tip }));
   return {
     score: formatScore(report.score),

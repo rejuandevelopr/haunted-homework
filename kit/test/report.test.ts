@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createSession } from '../src/engine/session';
 import type { SessionState } from '../src/engine/session';
-import { buildReport, skillStatus } from '../src/report/buildReport';
+import { NOTHING_TO_REVISE, REVISE_BELOW_PERCENT, buildReport, needsRevision, skillStatus } from '../src/report/buildReport';
 import { reportToJson, reportToText } from '../src/report/summary';
 import type { QuestionPack } from '../src/schema/pack';
 import { answerCurrent, makePack } from './helpers/sessionHelpers';
@@ -128,5 +128,61 @@ describe('report serialisation', () => {
     const text = reportToText(buildReport(createSession(makePack([1, 2]), { seed: 1 })));
     expect(text).toContain('No questions were answered yet.');
     expect(text).toContain('not finished');
+  });
+});
+
+describe('needsRevision', () => {
+  it('is true only under 80%: 79% yes, exactly 80% no, 100% no', () => {
+    expect(needsRevision({ attempts: 100, correct: 79 })).toBe(true);
+    expect(needsRevision({ attempts: 5, correct: 3 })).toBe(true);
+    expect(needsRevision({ attempts: 1, correct: 0 })).toBe(true);
+    expect(needsRevision({ attempts: 5, correct: 4 })).toBe(false);
+    expect(needsRevision({ attempts: 10, correct: 8 })).toBe(false);
+    expect(needsRevision({ attempts: 3, correct: 3 })).toBe(false);
+    expect(REVISE_BELOW_PERCENT).toBe(80);
+  });
+});
+
+describe('reportToText weakest skills', () => {
+  it('lists only skills under 80%, and never a skill at 100%', () => {
+    // a is at 100%, b and c are at 0%. The report keeps all three in `weakest`, the text lists two.
+    const report = buildReport(playBySkill(packWithSkills(['a', 'a', 'a', 'b', 'b', 'c']), (skill) => skill === 'a'));
+    expect(report.weakest.map((w) => w.skillTag)).toContain('a');
+    const text = reportToText(report);
+    const listed = text.slice(text.indexOf('Weakest skills:'));
+    expect(listed).toContain('1. Revise');
+    expect(listed).toContain('2. Revise');
+    expect(listed).not.toContain('3. ');
+    expect(listed).not.toContain('Keep a fresh');
+    expect(listed).not.toContain(' a:');
+    expect(listed).not.toContain(NOTHING_TO_REVISE);
+  });
+
+  it('says "Nothing to revise, great work" when every skill is at 80% or more', () => {
+    const report = buildReport(playBySkill(packWithSkills(['a', 'a', 'a', 'b', 'b', 'b']), () => true));
+    expect(report.weakest.length).toBeGreaterThan(0);
+    const text = reportToText(report);
+    expect(text).toContain('Weakest skills:\nNothing to revise, great work');
+    expect(text).not.toMatch(/^\d\. /m);
+  });
+
+  it('treats exactly 80% as nothing to revise', () => {
+    // Skill a: 4 attempts of 5 would be 80%, built by hand so the counts are exact.
+    const base = buildReport(playBySkill(packWithSkills(['a']), () => true));
+    const edge = {
+      ...base,
+      skills: [{ skillTag: 'a', attempts: 5, correct: 4, accuracy: 0.8, status: skillStatus(5, 4) }],
+      weakest: [{ skillTag: 'a', attempts: 5, correct: 4, accuracy: 0.8, status: skillStatus(5, 4), tip: 'Keep a fresh.' }],
+    };
+    expect(reportToText(edge)).toContain(NOTHING_TO_REVISE);
+    const under = { ...edge, weakest: [{ ...edge.weakest[0]!, attempts: 100, correct: 79, tip: 'Revise a: x.' }] };
+    expect(reportToText(under)).toContain('1. Revise a: x.');
+    expect(reportToText(under)).not.toContain(NOTHING_TO_REVISE);
+  });
+
+  it('keeps `weakest` in the report itself unchanged, so stored JSON stays the same', () => {
+    const report = buildReport(playBySkill(packWithSkills(['a', 'a', 'a', 'b']), (skill) => skill === 'a'));
+    expect(report.weakest).toHaveLength(2);
+    expect(JSON.parse(reportToJson(report)).weakest).toHaveLength(2);
   });
 });

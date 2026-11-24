@@ -19,6 +19,12 @@ export const MASTERED_MIN_ATTEMPTS = 3;
 /** How many skills are listed in `LearningReport.weakest`. */
 export const WEAKEST_COUNT = 3;
 
+/** A skill is worth revising only below this accuracy, in percent. 80% or more is not listed. */
+export const REVISE_BELOW_PERCENT = 80;
+
+/** What a report says in place of the revision list when no skill is under `REVISE_BELOW_PERCENT`. */
+export const NOTHING_TO_REVISE = 'Nothing to revise, great work';
+
 /** How well the player knows a skill. */
 export type SkillStatus = 'mastered' | 'practising' | 'needs help';
 
@@ -81,6 +87,18 @@ export function skillStatus(attempts: number, correct: number): SkillStatus {
   if (attempts >= MASTERED_MIN_ATTEMPTS && correct * 5 >= attempts * 4) return 'mastered';
   if (correct * 2 < attempts) return 'needs help';
   return 'practising';
+}
+
+/**
+ * Whether a skill belongs under "skills to revise": its accuracy is under 80%.
+ *
+ * Uses whole number maths so that exactly 80% is not hit by rounding. A skill at 100% is never listed.
+ *
+ * @param skill Any object with `attempts` (1 or more) and `correct` (0 to `attempts`), such as a `SkillReport`.
+ * @returns `true` when `correct / attempts` is under 80%.
+ */
+export function needsRevision(skill: Pick<SkillReport, 'attempts' | 'correct'>): boolean {
+  return skill.correct * 100 < skill.attempts * REVISE_BELOW_PERCENT;
 }
 
 function oneLine(text: string): string {

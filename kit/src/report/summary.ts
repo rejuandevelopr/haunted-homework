@@ -1,7 +1,7 @@
 /**
  * Serialising a learning report: JSON for storage and a short text a teacher can paste.
  */
-import type { LearningReport } from './buildReport';
+import { NOTHING_TO_REVISE, needsRevision, type LearningReport } from './buildReport';
 
 /**
  * Serialise a report to JSON.
@@ -22,7 +22,8 @@ function percent(ratio: number): string {
  * Turn a report into a short plain text summary a teacher can paste into a message or document.
  *
  * @param report A report from `buildReport`.
- * @returns Several lines of text: totals, one line per skill and the skills to revise.
+ * @returns Several lines of text: totals, one line per skill and the weakest skills to revise. Only skills
+ * under 80% are listed there. When there are none, the line is "Nothing to revise, great work".
  */
 export function reportToText(report: LearningReport): string {
   const lines: string[] = [
@@ -42,8 +43,11 @@ export function reportToText(report: LearningReport): string {
     lines.push(`- ${skill.skillTag}: ${skill.status} (${skill.correct}/${skill.attempts}, ${percent(skill.accuracy)})`);
   }
 
+  // Only skills under 80%: a skill at 100% never shows up here.
+  const revise = report.weakest.filter(needsRevision);
   lines.push('', 'Weakest skills:');
-  report.weakest.forEach((skill, i) => {
+  if (revise.length === 0) lines.push(NOTHING_TO_REVISE);
+  revise.forEach((skill, i) => {
     lines.push(`${i + 1}. ${skill.tip}`);
   });
   return lines.join('\n');
