@@ -7,6 +7,11 @@ asset-packs/
 # Playwright MCP logs and page snapshots
 .playwright-mcp/
 
+# Secrets (API keys live in env vars, never in the repo)
+.env
+.env.*
+!.env.example
+
 # Dependencies and build output
 node_modules/
 dist/
