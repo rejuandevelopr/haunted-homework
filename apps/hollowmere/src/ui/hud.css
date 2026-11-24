@@ -573,14 +573,24 @@
   max-width: min(calc(var(--hud-unit) * 60), 56vw);
   margin: 0;
   padding: calc(var(--hud-unit) * 0.6) calc(var(--hud-unit) * 1.4);
-  background: var(--hlk-ink-night);
+  /* A translucent strip: ink-night at 60% opacity, so the street shows through (docs/concept/zone1-graveyard.jpg). */
+  background: color-mix(in srgb, var(--hlk-ink-night) 60%, transparent);
   color: var(--hlk-bone);
+  -webkit-text-stroke: calc(var(--hud-unit) * 0.2) var(--hlk-ink);
+  paint-order: stroke fill;
   border: var(--hud-outline) solid var(--hlk-ink);
   border-radius: calc(var(--hud-unit) * 0.5);
   font-family: var(--hud-font-text);
   font-size: calc(var(--hud-unit) * 1.7);
   line-height: 1.3;
   text-align: center;
+}
+
+/* The orange "Mortimer:" prefix exists only while a line shows (the band is `hidden` otherwise), and it is
+   generated content, so the line's text content stays just the line. */
+#hud .hud-subtitle::before {
+  content: 'Mortimer: ';
+  color: var(--hlk-pumpkin);
 }
 
 /* While the explanation card is open, the band sits just under the question scroll, so it never covers the

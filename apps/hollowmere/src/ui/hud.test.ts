@@ -281,6 +281,16 @@ describe('Hud source and stylesheet', () => {
     expect(code).toContain("classList.toggle('is-subtitle-raised', raised)");
   });
 
+  it('draws the subtitle as a 60% ink-night strip with an orange pumpkin "Mortimer:" prefix (requirement 25.14)', () => {
+    const css = stripComments(readFileSync(path.join(UI_DIR, 'hud.css'), 'utf8'));
+    expect(css).toMatch(/\.hud-subtitle\s*\{[^}]*background:\s*color-mix\(in srgb,\s*var\(--hlk-ink-night\) 60%,\s*transparent\)/);
+    expect(css).toMatch(/\.hud-subtitle\s*\{[^}]*color:\s*var\(--hlk-bone\)/);
+    expect(css).toMatch(/\.hud-subtitle::before\s*\{[^}]*content:\s*'Mortimer: '[^}]*color:\s*var\(--hlk-pumpkin\)/);
+    // The prefix is generated content: the line's text content is only the line.
+    const html = renderHudMarkup({ ...MOCK_HUD_STATE, subtitle: 'Try again.' });
+    expect(html).not.toContain('Mortimer');
+  });
+
   it('uses palette variables for every color and the HUD fonts (requirement 17.10)', () => {
     const css = stripComments(readFileSync(path.join(UI_DIR, 'hud.css'), 'utf8'));
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
