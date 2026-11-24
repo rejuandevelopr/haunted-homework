@@ -171,7 +171,32 @@ const FRAGMENT_PARS_GLSL =
   '\nvoid main() {';
 
 const MAP_REMAP_GLSL = 'vec3 hlkGlow = vec3( 0.0 );\n#include <map_fragment>\n' + ATLAS_REMAP_GLSL;
-const EMISSIVE_GLOW_GLSL = '#include <emissivemap_fragment>\ntotalEmissiveRadiance += hlkGlow;';
+/**
+ * Street lamps (`HLK_LAMP`, entities/StreetLamps.ts): each instance has a `hlkLit` attribute from 0 (unlit) to 1
+ * (lit). The glowing atlas texels (lantern glass and flame) glow in proportion to it, and an unlit lamp shows
+ * them as cold `LAMP_OFF_TOKEN` glass instead of a warm color, so an unlit street lamp reads dark.
+ */
+export const LAMP_OFF_TOKEN: PaletteToken = 'night-navy';
+
+/** Shared by every lamp material. */
+export const LAMP_UNIFORMS = {
+  hlkLampOffColor: { value: paletteColor(LAMP_OFF_TOKEN) },
+};
+
+const LAMP_VERTEX_PARS_GLSL = '\n#ifdef HLK_LAMP\nattribute float hlkLit;\nvarying float vHlkLit;\n#endif';
+const LAMP_VERTEX_GLSL = '\n#ifdef HLK_LAMP\nvHlkLit = hlkLit;\n#endif';
+const LAMP_FRAGMENT_PARS_GLSL = '#ifdef HLK_LAMP\nvarying float vHlkLit;\nuniform vec3 hlkLampOffColor;\n#endif\n';
+
+const EMISSIVE_GLOW_GLSL = /* glsl */ `#include <emissivemap_fragment>
+#ifdef HLK_LAMP
+{
+  float hlkGlass = step( 0.0001, hlkGlow.r + hlkGlow.g + hlkGlow.b );
+  diffuseColor.rgb = mix( diffuseColor.rgb, mix( hlkLampOffColor, diffuseColor.rgb, vHlkLit ), hlkGlass );
+  totalEmissiveRadiance += hlkGlow * vHlkLit;
+}
+#else
+totalEmissiveRadiance += hlkGlow;
+#endif`;
 
 /**
  * Height fog (art-style.md, Sky and atmosphere): on top of three's distance fog, a
@@ -206,7 +231,8 @@ export const FOG_GLOW_UNIFORMS = {
 };
 
 const FOG_PARS_VERTEX_GLSL =
-  '#include <fog_pars_vertex>\nvarying float vHlkWorldY;\nvarying vec3 vHlkWorldPos;\n#ifdef HLK_LIGHT_POOLS\nvarying vec2 vHlkWorldXZ;\n#endif';
+  '#include <fog_pars_vertex>\nvarying float vHlkWorldY;\nvarying vec3 vHlkWorldPos;\n#ifdef HLK_LIGHT_POOLS\nvarying vec2 vHlkWorldXZ;\n#endif' +
+  LAMP_VERTEX_PARS_GLSL;
 const FOG_VERTEX_GLSL = /* glsl */ `#include <fog_vertex>
 {
   vec4 hlkWorld = vec4( transformed, 1.0 );
@@ -219,7 +245,7 @@ const FOG_VERTEX_GLSL = /* glsl */ `#include <fog_vertex>
   #ifdef HLK_LIGHT_POOLS
   vHlkWorldXZ = hlkWorld.xz;
   #endif
-}`;
+}${LAMP_VERTEX_GLSL}`;
 const FOG_PARS_FRAGMENT_GLSL = /* glsl */ `#include <fog_pars_fragment>
 varying float vHlkWorldY;
 varying vec3 vHlkWorldPos;
@@ -270,7 +296,7 @@ export const VIEWMODEL_MASK_GLSL = '#include <dithering_fragment>\n#ifdef HLK_VI
 
 /** Bumped whenever the shader patch changes, so three never reuses an old program. */
 export const TOON_PROGRAM_CACHE_KEY =
-  'hlk-toon-hard-hemi-shadow-band-remap-height-fog-moon-glow-light-pools-glow-pools-character-rim-wall-pools-viewmodel-mask';
+  'hlk-toon-hard-hemi-shadow-band-remap-height-fog-moon-glow-light-pools-glow-pools-character-rim-wall-pools-viewmodel-mask-lamp';
 
 /** The parts of three's shader object the patch touches. */
 export interface ToonShader {
@@ -307,7 +333,7 @@ export function patchToonShader(shader: ToonShader, remap: AtlasRemapUniforms | 
     .replace('#include <opaque_fragment>', () => SHADOW_BAND_GLSL)
     .replace('#include <fog_fragment>', () => HEIGHT_FOG_FRAGMENT_GLSL)
     .replace('#include <dithering_fragment>', () => VIEWMODEL_MASK_GLSL)
-    .replace('void main() {', () => FRAGMENT_PARS_GLSL);
+    .replace('void main() {', () => LAMP_FRAGMENT_PARS_GLSL + FRAGMENT_PARS_GLSL);
   shader.uniforms['hlkShadowTint'] = TOON_SHADOW_UNIFORMS.hlkShadowTint;
   shader.uniforms['hlkShadowStrength'] = TOON_SHADOW_UNIFORMS.hlkShadowStrength;
   shader.uniforms['hlkHeightFogDensity'] = HEIGHT_FOG_UNIFORMS.hlkHeightFogDensity;
@@ -326,6 +352,7 @@ export function patchToonShader(shader: ToonShader, remap: AtlasRemapUniforms | 
   shader.uniforms['hlkRimEdge'] = CHARACTER_LIGHT_UNIFORMS.hlkRimEdge;
   shader.uniforms['hlkRimLight'] = CHARACTER_LIGHT_UNIFORMS.hlkRimLight;
   shader.uniforms['hlkCharacterLift'] = CHARACTER_LIGHT_UNIFORMS.hlkCharacterLift;
+  shader.uniforms['hlkLampOffColor'] = LAMP_UNIFORMS.hlkLampOffColor;
   shader.uniforms['hlkWallPoolColor'] = WALL_POOL_UNIFORMS.hlkWallPoolColor;
   shader.uniforms['hlkWallPoolLevels'] = WALL_POOL_UNIFORMS.hlkWallPoolLevels;
   shader.uniforms['hlkWallPoolStrength'] = WALL_POOL_UNIFORMS.hlkWallPoolStrength;
@@ -392,6 +419,11 @@ export interface ToonMaterialOptions {
    * vertices carry the palette colors, so the tint stays white.
    */
   viewmodel?: boolean;
+  /**
+   * Street lamp material (entities/StreetLamps.ts): the glass and flame glow follow the per instance `hlkLit`
+   * attribute (see `LAMP_OFF_TOKEN`). The mesh must carry that attribute.
+   */
+  lamp?: boolean;
 }
 
 const cache = new Map<string, MeshToonMaterial>();
@@ -416,6 +448,7 @@ export function getToonMaterial(
   // Ground pools win: a material is lit either by flat pools or as a character.
   const character = !lightPools && (options.character ?? false);
   const viewmodel = options.viewmodel ?? false;
+  const lamp = options.lamp ?? false;
 
   const s = source as Material & SourceMaterialFields;
   const map = s.map ?? null;
@@ -448,13 +481,14 @@ export function getToonMaterial(
     lightPools ? 'pools' : '-',
     character ? 'character' : '-',
     viewmodel ? 'viewmodel' : '-',
+    lamp ? 'lamp' : '-',
   ].join('|');
 
   const cached = cache.get(key);
   if (cached) return cached;
 
   const material = new MeshToonMaterial({
-    name: `toon:${colorToken ?? map?.name ?? (vertexColors ? 'vertex' : 'map')}${remap ? `:${remap}` : ''}${lightPools ? ':pools' : ''}${character ? ':character' : ''}${viewmodel ? ':viewmodel' : ''}`,
+    name: `toon:${colorToken ?? map?.name ?? (vertexColors ? 'vertex' : 'map')}${remap ? `:${remap}` : ''}${lightPools ? ':pools' : ''}${character ? ':character' : ''}${viewmodel ? ':viewmodel' : ''}${lamp ? ':lamp' : ''}`,
     gradientMap: getToonRamp(),
     map,
     color: colorToken ? paletteColor(colorToken) : new Color(0xffffff), // palette-guard-ignore: identity tint, the atlas map carries the color
@@ -486,6 +520,10 @@ export function getToonMaterial(
     material.defines = { ...material.defines, HLK_VIEWMODEL: '' };
     material.userData['viewmodel'] = true;
   }
+  if (lamp) {
+    material.defines = { ...material.defines, HLK_LAMP: '' };
+    material.userData['lamp'] = true;
+  }
   material.onBeforeCompile = (shader) => patchToonShader(shader, remapUniforms);
   material.customProgramCacheKey = () => TOON_PROGRAM_CACHE_KEY;
   if (remap) material.userData['atlasRemap'] = remap;
@@ -508,6 +546,8 @@ export interface ToonifyOptions {
   lightPools?: boolean;
   /** Character model: lantern light shows only as a rim (see `ToonMaterialOptions`). */
   character?: boolean;
+  /** Street lamp model: the glass glow follows the per instance `hlkLit` attribute (see `ToonMaterialOptions`). */
+  lamp?: boolean;
 }
 
 function isMesh(object: Object3D): object is Mesh {
@@ -526,6 +566,7 @@ export function toonify<T extends Object3D>(root: T, options: ToonifyOptions = {
     const toon = getToonMaterial(material, remap, {
       lightPools: options.lightPools ?? false,
       character: options.character ?? false,
+      lamp: options.lamp ?? false,
     });
     if (toon !== material) replaced.add(material);
     return toon;

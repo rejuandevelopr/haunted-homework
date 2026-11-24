@@ -45,6 +45,18 @@ export const CRYPT_SKELETON_SPAWNS: readonly Vec3[] = [
   [0.9, CRYPT_FLOOR_Y, -20],
 ];
 
+/**
+ * The Crypt's street lamps (requirement 26.10): iron lamp posts standing against the hall's side walls in the gaps
+ * between the tombs, arms toward the nave. They start unlit and light when the zone is completed; the candle
+ * clusters of the hall stay lit at every time of day.
+ */
+export const CRYPT_LAMPS: readonly Vec3[] = [
+  [-4.5, CRYPT_FLOOR_Y, 30],
+  [-4.5, CRYPT_FLOOR_Y, 16],
+  [-4.5, CRYPT_FLOOR_Y, 0],
+  [4.5, CRYPT_FLOOR_Y, -14],
+];
+
 /** The Crypt world (Zone 3): one hall, three stations in walking order, the exit door at the far end. */
 export const CRYPT_WORLD: ZoneWorldDef = {
   zone: 'crypt',
@@ -61,7 +73,5 @@ export const CRYPT_WORLD: ZoneWorldDef = {
   exit: CRYPT_EXIT,
   scrollAnchor: CRYPT_SCROLL_ANCHOR,
   skeletonSpawns: CRYPT_SKELETON_SPAWNS,
-  // The dawn lamps are a SHOULD tier task (requirement 26.10). The Crypt has no street lamps: its light comes
-  // from the candle clusters, which stay lit at every time of day.
-  streetLamps: [],
+  streetLamps: CRYPT_LAMPS,
 };

@@ -19,6 +19,7 @@ import type { Renderer } from '../render/Renderer';
 import * as blasterRules from '../rules/blaster';
 import { applyResult, createCrypt, exitOpen, routeQuestion, type CryptState, type StationId } from '../rules/crypt';
 import * as cardLockRules from '../rules/explanationLock';
+import * as dawnRules from '../rules/dawn';
 import {
   applyAnswer,
   enterNextZone,
@@ -233,6 +234,21 @@ export interface GameZones {
   cryptDoors?(): GameCryptDoors | null;
 }
 
+/** The sky and lights (`render/timeOfDay.ts`) as `Game` feeds them the dawn value. */
+export interface GameTimeOfDay {
+  /** Sets `timeOfDay` (0 night, 1 sunrise). Does nothing when the value is the one it holds. */
+  set(value: number): void;
+}
+
+/** The street lamps of the zone worlds (`game/ZoneWorlds.ts`, `entities/StreetLamps.ts`) as `Game` drives them. */
+export interface GameLamps {
+  /**
+   * The lamps of the zones whose bit is set in `mask` (bit `i` is `LEVEL_ZONES[i]`) are lit, the others unlit.
+   * A lamp that changes blends over 1 s, or jumps at once with `instant`. Runs on events, never per frame.
+   */
+  setLit(mask: number, instant: boolean): void;
+}
+
 /** The openings of the Crypt as `Game` drives them. */
 export interface GameCryptDoors {
   /** Starts opening a station or the exit (requirements 15.4, 15.6). */
@@ -305,6 +321,10 @@ export interface GameContext {
   readonly boss?: GameBoss;
   /** The "VICTORY!" banner. Optional, so tests without a DOM can leave it out. */
   readonly victoryView?: GameVictoryView;
+  /** The sky, fog and lights that follow the dawn value (SHOULD tier). Without it the sky is left alone. */
+  readonly timeOfDay?: GameTimeOfDay;
+  /** The street lamps of the zone worlds. Optional, so tests without a scene can leave them out. */
+  readonly lamps?: GameLamps;
   readonly renderer: Pick<Renderer, 'render'>;
   readonly world: WorldViews;
   readonly titleCamera: TitleCamera;
@@ -316,7 +336,9 @@ export interface GameContext {
    * The dev tools, or null in production builds. `startZone` (`?zone=`) is the level index the first run
    * starts in; later runs start in the first zone that has a world.
    */
-  readonly dev: (Pick<DevTools, 'freeCamera' | 'endFrame'> & Partial<Pick<DevTools, 'startZone' | 'forceType'>>) | null;
+  readonly dev:
+    | (Pick<DevTools, 'freeCamera' | 'endFrame'> & Partial<Pick<DevTools, 'startZone' | 'forceType' | 'scrubbing'>>)
+    | null;
 }
 
 /** Screens with no run on screen: the title (and settings opened from it), loading, errors and results hide the blaster. */
@@ -374,6 +396,12 @@ export class Game {
   private readonly transitionView: GameTransitionView | null;
   private readonly boss: GameBoss | null;
   private readonly victoryView: GameVictoryView | null;
+  private readonly timeOfDay: GameTimeOfDay | null;
+  private readonly lamps: GameLamps | null;
+  /** The night to sunrise progression and the lit lamp bits of this run (design 3.12). */
+  private readonly dawn = dawnRules.createDawn();
+  /** The dawn value last given to `timeOfDay`, so a frame with no change calls nothing (and a dev scrub is not undone). */
+  private appliedDawn = Number.NaN;
   /** Real seconds of the victory banner left. 0 outside the `victory` screen. */
   private victoryLeft = 0;
   /** Candy rain bursts still to drop, and the `victoryLeft` value at which the next one drops. */
@@ -463,6 +491,8 @@ export class Game {
     this.transitionView = context.transitionView ?? null;
     this.boss = context.boss ?? null;
     this.victoryView = context.victoryView ?? null;
+    this.timeOfDay = context.timeOfDay ?? null;
+    this.lamps = context.lamps ?? null;
 
     const routerHost: InputRouterHost = {
       screen: () => this.screenState.name,
@@ -606,6 +636,8 @@ export class Game {
         for (let i = 0; i < VICTORY_BURSTS; i++) vfx.burstCorrect(at.x, at.y - i * VICTORY_BURST_STEP, at.z);
       }
     }
+    // The warden is gone: the Bell Tower's street lamps light with the sunrise (requirement 26.12).
+    this.lightZoneLamps(this.runProgress.zoneIndex);
     this.dispatch({ type: 'bossDefeated' });
     this.victoryLeft = VICTORY_SECONDS;
     // More candy falls through the banner, one burst a second, so the sky stays full like the dawn concept.
@@ -653,6 +685,8 @@ export class Game {
     this.clearFeedback();
     this.stopEnemies();
     // The title flies through the street: swap it back in if the run was somewhere else.
+    // The street behind the title is at night again, with its lamps unlit.
+    this.startDawn(0);
     this.activateTitleWorld();
     this.dispatch({ type: 'quitToTitle' });
   }
@@ -682,6 +716,8 @@ export class Game {
     const chosen = zoneIndex !== undefined && LEVEL_ZONES[zoneIndex] !== undefined ? zoneIndex : null;
     const startIndex = chosen ?? this.startZoneIndex();
     this.platform.placeAtStart(chosen === null ? undefined : ZONES[chosen]?.startTimeOfDay);
+    // Night (or the start of a dev `?zone=`), every lamp unlit, before the zone world goes into the scene (requirements 26.1, 26.8).
+    this.startDawn(startIndex);
     this.activateZone(startIndex);
     const startZone = LEVEL_ZONES[startIndex] ?? ZONES[0];
     this.host.start(this.pack, seed, this.forcedTypes ?? startZone.types);
@@ -716,6 +752,32 @@ export class Game {
     this.presentCurrent();
     // The HUD shows the new run at once, before the next frame.
     this.syncHud();
+  }
+
+  /**
+   * Puts the dawn back to the start of a run in `LEVEL_ZONES[zoneIndex]` (night and unlit lamps for the first zone,
+   * the quotas of the earlier zones counted for a dev `?zone=`), and shows it at once. Runs on events.
+   */
+  private startDawn(zoneIndex: number): void {
+    const progress = startRunAt(zoneIndex);
+    dawnRules.startDawnAt(this.dawn, progress.quotaAnswers, progress.zoneIndex);
+    this.lamps?.setLit(this.dawn.lampsLit, true);
+    this.appliedDawn = Number.NaN;
+    this.applyDawn();
+  }
+
+  /** Gives `timeOfDay` the dawn value when it changed since the last call. Allocation free. */
+  private applyDawn(): void {
+    const value = this.dawn.value;
+    if (value === this.appliedDawn) return;
+    this.appliedDawn = value;
+    this.timeOfDay?.set(value);
+  }
+
+  /** A zone was completed: its street lamps light over 1 s and stay lit for the run (requirements 26.11, 26.13). Runs on events. */
+  private lightZoneLamps(zoneIndex: number): void {
+    dawnRules.onZoneComplete(this.dawn, zoneIndex);
+    this.lamps?.setLit(this.dawn.lampsLit, false);
   }
 
   /**
@@ -796,6 +858,8 @@ export class Game {
     if (this.presenter) this.presenter.clear();
     else this.wisps?.hide();
     this.vfx?.clear();
+    // The street lamps of the zone just completed light up while the banner shows (requirement 26.11).
+    this.lightZoneLamps(this.runProgress.zoneIndex);
     this.dispatch({ type: 'zoneComplete' });
     zoneTransitionRules.begin(this.transition);
     this.transitionView?.show(next?.name ?? '');
@@ -952,7 +1016,12 @@ export class Game {
     if (this.screenState.name === 'zoneTransition') this.stepZoneTransition(realDt);
     // The victory banner counts real time, then the results open.
     if (this.screenState.name === 'victory') this.stepVictory(realDt);
-    // 9. dawn: `timeOfDay` blend (SHOULD).
+    // 9. dawn: the `timeOfDay` blend runs on the real clock (it stands still under a menu, runs through the zone fade
+    // and the victory banner) and feeds the sky. The dev T scrub pauses it while held, so the two never fight.
+    if (this.dev?.scrubbing !== true) {
+      dawnRules.step(this.dawn, clockDt);
+      this.applyDawn();
+    }
     // 10. views: the world animates; the sprites fly; the blaster follows the camera and plays its recoil.
     // The burst of a correct answer plays on simulation time, then the next question shows (requirement 7.6).
     if (this.nextQuestionIn > 0) {
@@ -1095,6 +1164,9 @@ export class Game {
     // zone change after the burst; level completion follows in task 16.
     const applied = applyAnswer(this.runProgress, entry.correct);
     this.runProgress = applied.progress;
+    // Every Quota_Answer, in every zone and for every boss phase, takes the night 0.1 closer to sunrise. A correct
+    // answer beyond a zone goal, a wrong answer and a candle out have outcome 'none' (requirements 26.2 to 26.4).
+    if (applied.outcome !== 'none') dawnRules.onQuotaAnswer(this.dawn, this.runProgress.quotaAnswers);
     this.updateCrypt(entry.correct);
     // A correct answer in the Bell Tower cracks the shell one more stage (requirement 16.5); the HUD bar follows
     // the progress in the next sync. A wrong answer leaves the phase as it is (requirement 16.7).

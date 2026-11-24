@@ -11,6 +11,7 @@ import {
   RADIO_GRAVE,
   RADIO_GRAVE_TOP,
 } from './graveyard.layout';
+import type { Vec3 } from './layout';
 import type { RadioPlacement } from './radioProp';
 import type { ZoneWorldDef } from './zoneWorlds';
 
@@ -38,6 +39,16 @@ export const GRAVEYARD_RADIO: RadioPlacement = {
   scale: 1.5,
 };
 
+/**
+ * The yard's street lamps (requirement 26.10): three iron lamp posts in gaps between the graves, near the fences
+ * on both sides of the walk, arms toward the middle. They start unlit and light when the zone is completed.
+ */
+export const GRAVEYARD_LAMPS: readonly Vec3[] = [
+  [-7.5, 0, 29],
+  [6.5, 0, 25],
+  [-5.5, 0, 32],
+];
+
 /** The Graveyard Gate world (Zone 1): wisp area between the graves, the gate ahead, no skeletons. */
 export const GRAVEYARD_GATE_WORLD: ZoneWorldDef = {
   zone: 'graveyardGate',
@@ -50,6 +61,6 @@ export const GRAVEYARD_GATE_WORLD: ZoneWorldDef = {
   stationAnchors: GRAVEYARD_STATION_ANCHORS,
   scrollAnchor: GRAVEYARD_SCROLL_ANCHOR,
   skeletonSpawns: [],
-  streetLamps: [],
+  streetLamps: GRAVEYARD_LAMPS,
   radio: GRAVEYARD_RADIO,
 };

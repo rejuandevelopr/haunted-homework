@@ -159,6 +159,11 @@ export interface DevTools {
    * right ones) to the end of the level and opens the results. Call after `Game.start`.
    */
   showResults(): void;
+  /**
+   * True while T (or Shift+T) is held. The game pauses the dawn blend then, so the scrub and the blend never
+   * fight over `timeOfDay` (requirement 26.2).
+   */
+  readonly scrubbing: boolean;
   /** Call once per frame, right after the renderer has drawn. */
   endFrame(deltaSeconds: number): void;
 }
@@ -455,6 +460,9 @@ export function installDevTools(context: DevToolsContext): DevTools {
     previewZone,
     forceType,
     showResults,
+    get scrubbing(): boolean {
+      return scrubHeld;
+    },
     endFrame(deltaSeconds: number): void {
       if (stress) applyStress();
       if (scrubHeld) timeOfDay.scrub((shiftHeld ? -1 : 1) * TIME_OF_DAY_SCRUB_RATE * deltaSeconds);

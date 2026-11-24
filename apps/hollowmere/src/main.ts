@@ -346,6 +346,9 @@ export async function startGame(pack: QuestionPack): Promise<void> {
       },
     },
     victoryView: new VictoryView(hud.root),
+    // The night turns to sunrise with every counted answer, and each completed zone lights its street lamps.
+    timeOfDay,
+    lamps: { setLit: (mask, instant) => zoneWorlds.setLampMask(mask, instant) },
     renderer,
     world: {
       update(simDt, elapsed) {

@@ -6,17 +6,19 @@ import type { Box3, Object3D, Vector3 } from 'three';
 import type { AssetLoader } from '../core/AssetLoader';
 import { CryptDoors } from '../entities/CryptDoors';
 import type { PlayerOptions } from '../entities/PlayerController';
+import { StreetLamps } from '../entities/StreetLamps';
 import { buildBell, type BuiltBell } from '../level/bells';
 import { buildColliders, type LevelColliders } from '../level/colliders';
 import { buildDoorSlab, type BuiltDoor, type DoorId } from '../level/doorSlabs';
 import { parseLayout } from '../level/layout';
 import { buildRadio } from '../level/radioProp';
 import { buildLevel, type BuiltLevel } from '../level/SceneBuilder';
+import { LAMP_KIT, lampEntries } from '../level/streetLamps';
 import { ZONE_WORLDS, type ZoneWorldDef } from '../level/zoneWorlds';
 import { Embers } from '../render/Embers';
 import { LanternLights } from '../render/lanternLights';
-import { DEFAULT_LIGHT_POOLS, setLightPools } from '../render/lightPools';
-import type { ZoneId } from '../rules/zones';
+import { DEFAULT_LIGHT_POOLS, setLightPools, setPoolStrength, type GlowPool } from '../render/lightPools';
+import { ZONES, type ZoneId } from '../rules/zones';
 
 /** One built zone: everything `activate` puts into the scene, plus what the player collides with. */
 export interface BuiltZoneWorld {
@@ -31,6 +33,13 @@ export interface BuiltZoneWorld {
   readonly cryptDoors: CryptDoors | null;
   /** The code made bells of the Bell Tower (each a beam and a pivot the bell hangs from). Empty in other zones. */
   readonly bells: readonly BuiltBell[];
+  /** The zone's street lamps (`def.streetLamps`), or null when it has none. Their meshes are in `level.root`. */
+  readonly lamps: StreetLamps | null;
+  /**
+   * The ground pools of the zone that are not wall lanterns: the lamps' pools first (so they win if the shader's
+   * pool limit is reached), then the glow pools of the jack o' lanterns. Handed to `setLightPools`.
+   */
+  readonly pools: readonly GlowPool[];
 }
 
 /**
@@ -73,6 +82,10 @@ export class ZoneWorlds {
   private current: BuiltZoneWorld | null = null;
   private emberHeight = 1000;
   private emberFov = 70;
+  /** Which zones' street lamps are lit (bit `i` is `ZONES[i]`), for worlds built after it was set too. */
+  private lampMask = 0;
+  /** The `elapsed` of the last `update`, for the lamp blend's own time step. */
+  private lastElapsed = 0;
 
   constructor(assets: AssetLoader, options: ZoneWorldsOptions = {}) {
     this.assets = assets;
@@ -164,19 +177,53 @@ export class ZoneWorlds {
 
     stage.player.setWorld({ bvh: world.colliders.bvh, bounds: def.walkBounds, groundHeight: def.groundHeight });
     stage.player.teleport(def.spawn.x, def.spawn.z, def.spawn.yaw, 0);
-    setLightPools(level.lightAnchors, 0, DEFAULT_LIGHT_POOLS, level.glowPools);
+    // A zone that comes into the scene shows its lamps as they should be now, without a blend.
+    world.lamps?.snap();
+    setLightPools(level.lightAnchors, 0, DEFAULT_LIGHT_POOLS, world.pools);
     stage.shadowArea.copy(level.bounds);
     world.lanternLights.update(stage.viewer);
+    // The shadow frustum follows `shadowArea`, so the sky and lights apply the current time of day again.
     stage.timeOfDay.refresh();
     return world;
   }
 
-  /** Per frame, for the world in the scene only: the ember clock and the lantern lights near `viewer`. Allocation free. */
+  /**
+   * Lights the street lamps of the zones whose bit is set in `mask` (bit `i` is `ZONES[i]`) and puts out the
+   * others (requirements 26.8, 26.11, 26.13). A lamp that changes blends over 1 s in the world in the scene;
+   * `instant` jumps at once, for a new run. Worlds built later start with the mask too. Runs on events.
+   */
+  setLampMask(mask: number, instant = false): void {
+    this.lampMask = mask;
+    for (const [zone, world] of this.built) world.lamps?.setLit(this.lampLit(zone), instant);
+    const active = this.current;
+    if (active?.lamps && instant) this.pushPools(active);
+  }
+
+  private lampLit(zone: ZoneId): boolean {
+    const index = ZONES.findIndex((rule) => rule.id === zone);
+    return index >= 0 && (this.lampMask & (1 << index)) !== 0;
+  }
+
+  /** Writes the lamps' pool strengths into the shader pools of the world in the scene. Allocation free. */
+  private pushPools(world: BuiltZoneWorld): void {
+    const lamps = world.lamps;
+    if (!lamps) return;
+    const first = world.level.lightAnchors.length;
+    for (let i = 0; i < lamps.pools.length; i++) setPoolStrength(first + i, lamps.pools[i]!.strength);
+  }
+
+  /**
+   * Per frame, for the world in the scene only: the ember clock, the lantern lights near `viewer` and the street
+   * lamp blend (`elapsed` is real time, so it runs under a menu and through a zone fade). Allocation free.
+   */
   update(elapsed: number, viewer: Vector3): void {
+    const dt = elapsed - this.lastElapsed;
+    this.lastElapsed = elapsed;
     const world = this.current;
     if (!world) return;
     world.embers.update(elapsed);
     world.lanternLights.update(viewer);
+    if (world.lamps && world.lamps.update(dt)) this.pushPools(world);
   }
 
   /** Call on resize: applies to every built world and to the ones built later. */
@@ -212,11 +259,23 @@ export class ZoneWorlds {
       level.root.add(bell.root);
       bells.push(bell);
     }
-    const colliders = buildColliders(entries);
+    // The street lamps (requirement 26.10): the lamp post model instanced at `def.streetLamps`, unlit. Their poles
+    // are solid, so the collider builder gets them next to the layout. They are no layout entries, so the wall
+    // lanterns, window candles and jack o' lanterns of the layout stay as they are (requirement 26.9).
+    const lampList = lampEntries(def.streetLamps);
+    let lamps: StreetLamps | null = null;
+    if (lampList.length > 0) {
+      lamps = new StreetLamps(await this.assets.instantiate(LAMP_KIT), lampList);
+      level.root.add(lamps.object);
+    }
+    const colliders = buildColliders([...entries, ...lampList]);
     // Warm light only at the lanterns nearest the camera; the rest glow through their emissive glass.
     const lanternLights = new LanternLights(level.pointLights);
     const embers = new Embers(level.lightAnchors);
     embers.setResolution(this.emberHeight, this.emberFov);
-    return { def, level, colliders, lanternLights, embers, doors, cryptDoors, bells };
+    const pools: readonly GlowPool[] = lamps ? [...lamps.pools, ...level.glowPools] : level.glowPools;
+    // A world built in the background while the run is on starts with the lamps it should have.
+    lamps?.setLit(this.lampLit(def.zone), true);
+    return { def, level, colliders, lanternLights, embers, doors, cryptDoors, bells, lamps, pools };
   }
 }

@@ -90,6 +90,7 @@ describe('Bell Tower zone world', () => {
     expect(def.doors).toBeUndefined();
     expect(def.exit).toBeUndefined();
     expect(def.cryptStations).toBeUndefined();
-    expect(def.streetLamps).toEqual([]);
+    // Street lamps in every zone (requirement 26.10); they light with the sunrise at the victory (26.12).
+    expect(def.streetLamps.length).toBeGreaterThan(0);
   });
 });

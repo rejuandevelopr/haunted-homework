@@ -108,6 +108,15 @@ export function setLightPools(
   return count;
 }
 
+/**
+ * Changes the strength share of one pool already set by `setLightPools`, in place (the street lamps blend their
+ * pools in and out over a second). Does nothing for an index that holds no pool. Allocation free.
+ */
+export function setPoolStrength(index: number, strength: number): void {
+  if (!(index >= 0 && index < LIGHT_POOL_UNIFORMS.hlkPoolCount.value)) return;
+  LIGHT_POOL_UNIFORMS.hlkPools.value[index]!.y = strength;
+}
+
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);

@@ -239,3 +239,60 @@ describe('ZoneWorlds embers and update', () => {
     expect(world.embers.material.uniforms.uTime!.value).toBe(2.5);
   });
 });
+
+describe('ZoneWorlds street lamps', () => {
+  const lamps = [
+    [-3, 0, 1],
+    [3, 0, -2],
+  ] as const;
+
+  it('builds unlit lamps into the level root, makes their poles solid and puts their pools after the lanterns', async () => {
+    const { worlds } = setup({ marketStreet: def('marketStreet'), crypt: def('crypt', { streetLamps: lamps }) });
+    const market = await worlds.build('marketStreet');
+    const crypt = await worlds.build('crypt');
+    expect(market.lamps).toBeNull();
+    expect(market.pools).toBe(market.level.glowPools);
+    expect(crypt.lamps?.count).toBe(2);
+    expect(crypt.level.root.children).toContain(crypt.lamps!.object);
+    expect(crypt.lamps!.litLevel).toBe(0);
+    // The two poles are two more collider boxes than the same layout without lamps.
+    const plain = await setup({ crypt: def('crypt') }).worlds.build('crypt');
+    expect(crypt.colliders.boxCount).toBe(plain.colliders.boxCount + 2);
+    // The lamp pools come first among the glow pools, unlit.
+    expect(crypt.pools.slice(0, 2).map((p) => p.strength)).toEqual([0, 0]);
+    expect(crypt.pools).toHaveLength(2 + crypt.level.glowPools.length);
+  });
+
+  it('lights the lamps of the zones in the mask over one second, and puts them out at once for a new run', async () => {
+    const { worlds, stage } = setup({ crypt: def('crypt', { streetLamps: lamps }), marketStreet: def('marketStreet') });
+    const crypt = await worlds.build('crypt');
+    worlds.activate('crypt', stage);
+    const viewer = new Vector3();
+    worlds.update(10, viewer);
+    // The Crypt is ZONES[2]: bit 2.
+    worlds.setLampMask(1 << 2);
+    worlds.update(10.5, viewer);
+    expect(crypt.lamps!.litLevel).toBeCloseTo(0.5, 6);
+    expect(crypt.pools[0]!.strength).toBeCloseTo(0.5, 6);
+    worlds.update(11, viewer);
+    worlds.update(12, viewer);
+    expect(crypt.lamps!.litLevel).toBe(1);
+    // The mask of another zone leaves the Crypt's lamps lit; an empty mask (a new run) puts them out at once.
+    worlds.setLampMask(1 << 1);
+    expect(crypt.lamps!.litLevel).toBe(1);
+    worlds.setLampMask(0, true);
+    expect(crypt.lamps!.litLevel).toBe(0);
+    expect(crypt.pools[0]!.strength).toBe(0);
+  });
+
+  it('shows a zone that comes into the scene with its lamps as the mask says, and builds later zones with it', async () => {
+    const { worlds, stage } = setup({ crypt: def('crypt', { streetLamps: lamps }), graveyardGate: def('graveyardGate') });
+    worlds.setLampMask(1 << 2);
+    const crypt = await worlds.build('crypt');
+    // Built after the mask was set: already lit, no blend.
+    expect(crypt.lamps!.litLevel).toBe(1);
+    await worlds.build('graveyardGate');
+    worlds.activate('crypt', stage);
+    expect(crypt.lamps!.litLevel).toBe(1);
+  });
+});

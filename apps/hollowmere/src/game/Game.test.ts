@@ -28,8 +28,10 @@ import {
   type GameBoss,
   type GameCryptDoors,
   type GameHud,
+  type GameLamps,
   type GamePresenter,
   type GameSkeletons,
+  type GameTimeOfDay,
   type GameTransitionView,
   type GameVictoryView,
   type GameZones,
@@ -2365,5 +2367,143 @@ describe('Game Bell Tower and the Pumpkin Warden', () => {
     expect(h.hud.wax).toBe(RELIGHT_WAX);
     expect(h.game.progress).toMatchObject({ zoneIndex: 3, correctInZone: 1 });
     expect(h.game.screen).toBe('playing');
+  });
+});
+
+/** Records every `timeOfDay.set` and `lamps.setLit` of a game. */
+function fakeDawnViews() {
+  const values: number[] = [];
+  const lampCalls: [number, boolean][] = [];
+  const timeOfDay: GameTimeOfDay = {
+    set: (value) => {
+      values.push(value);
+    },
+  };
+  const lamps: GameLamps = {
+    setLit: (mask, instant) => {
+      lampCalls.push([mask, instant]);
+    },
+  };
+  return { values, lampCalls, timeOfDay, lamps };
+}
+
+describe('Game dawn and street lamps', () => {
+  it('starts a run at night with every lamp unlit (26.1)', () => {
+    const { values, lampCalls, timeOfDay, lamps } = fakeDawnViews();
+    makeAnswering({ timeOfDay, lamps });
+    expect(values).toEqual([0]);
+    expect(lampCalls).toEqual([[0, true]]);
+  });
+
+  it('every answer that counts moves the sky 0.1 closer over one second, and a wrong answer changes nothing (26.2, 26.4, 26.7)', () => {
+    const { values, timeOfDay, lamps } = fakeDawnViews();
+    const h = makeAnswering({ timeOfDay, lamps });
+    h.weapon.hit = rightOption(h.game);
+    click(h.game);
+    // Nothing yet: the blend has not run a frame.
+    expect(values).toEqual([0]);
+    runFor(h.game, 0.3);
+    expect(values.at(-1)).toBeGreaterThan(0);
+    expect(values.at(-1)).toBeLessThan(0.1);
+    runFor(h.game, 0.9);
+    expect(values.at(-1)).toBe(0.1);
+
+    // A wrong answer, its card and the next question leave the sky where it is.
+    const before = values.length;
+    h.weapon.hit = wrongOption(h.game);
+    click(h.game);
+    runFor(h.game, 1.6);
+    key(h.game, 'Space', ' ');
+    runFor(h.game, 1);
+    expect(h.game.progress.quotaAnswers).toBe(1);
+    expect(values).toHaveLength(before);
+    expect(values.at(-1)).toBe(0.1);
+  });
+
+  it('completing a zone lights its lamps once, and the next zone starts at its start value (26.5, 26.11)', () => {
+    const { values, lampCalls, timeOfDay, lamps } = fakeDawnViews();
+    const h = makeAnswering({ timeOfDay, lamps });
+    answerRightAndBurst(h);
+    expect(lampCalls).toEqual([[0, true]]);
+    answerRightAndBurst(h);
+    expect(h.game.screen).toBe('zoneTransition');
+    // Zone 1 is bit 0, lit with a blend (not instant).
+    expect(lampCalls).toEqual([
+      [0, true],
+      [1, false],
+    ]);
+    runUntil(h.game, () => h.game.screen === 'playing');
+    expect(h.game.progress.zoneIndex).toBe(1);
+    expect(values.at(-1)).toBe(ZONES[1].startTimeOfDay);
+    expect(lampCalls).toHaveLength(2);
+  });
+
+  it('Restart level puts the night back and every lamp out at once (26.8)', () => {
+    const { values, lampCalls, timeOfDay, lamps } = fakeDawnViews();
+    const h = makeAnswering({ timeOfDay, lamps });
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    runUntil(h.game, () => h.game.screen === 'playing');
+    expect(values.at(-1)).toBe(0.2);
+    escape(h.game);
+    h.game.requestRestart();
+    h.game.confirmRestart();
+    expect(values.at(-1)).toBe(0);
+    expect(lampCalls.at(-1)).toEqual([0, true]);
+    h.game.frame(0.1);
+    expect(values.at(-1)).toBe(0);
+  });
+
+  it('the dev T scrub pauses the blend while held, and the blend goes on after it', () => {
+    const { values, timeOfDay, lamps } = fakeDawnViews();
+    const dev = { freeCamera: false, endFrame: () => undefined, scrubbing: false };
+    const h = makeAnswering({ timeOfDay, lamps, dev });
+    h.weapon.hit = rightOption(h.game);
+    click(h.game);
+    dev.scrubbing = true;
+    runFor(h.game, 1.5);
+    expect(values).toEqual([0]);
+    dev.scrubbing = false;
+    runFor(h.game, 1.1);
+    expect(values.at(-1)).toBe(0.1);
+  });
+
+  it('a dev run that starts in the Bell Tower starts at 0.7 with the three earlier zones lit', () => {
+    const { values, lampCalls, timeOfDay, lamps } = fakeDawnViews();
+    makeTower({ timeOfDay, lamps });
+    expect(values.at(-1)).toBeCloseTo(0.7, 12);
+    expect(lampCalls.at(-1)).toEqual([0b0111, true]);
+  });
+
+  it('the third boss phase lights the Bell Tower lamps and takes the sky from 0.9 to sunrise over 3 seconds (26.6, 26.12)', () => {
+    const { values, lampCalls, timeOfDay, lamps } = fakeDawnViews();
+    const h = makeTower({ timeOfDay, lamps });
+    click(h.game);
+    runFor(h.game, 0.6);
+    click(h.game);
+    runFor(h.game, 1.2);
+    expect(values.at(-1)).toBeCloseTo(0.9, 6);
+    // The warden's defeat has not happened yet: the Bell Tower's lamps are still unlit.
+    expect(lampCalls.at(-1)).toEqual([0b0111, true]);
+    click(h.game);
+    runFor(h.game, 0.6);
+    expect(h.game.screen).toBe('victory');
+    expect(lampCalls.at(-1)).toEqual([0b1111, false]);
+    // The last step is slower than the others: 3 seconds, so it is not done after 2.
+    runFor(h.game, 2);
+    expect(values.at(-1)).toBeLessThan(1);
+    expect(values.at(-1)).toBeGreaterThan(0.9);
+    runFor(h.game, 1.2);
+    expect(values.at(-1)).toBe(1);
+  });
+
+  it('the sky stands still under the pause menu', () => {
+    const { values, timeOfDay, lamps } = fakeDawnViews();
+    const h = makeAnswering({ timeOfDay, lamps });
+    h.weapon.hit = rightOption(h.game);
+    click(h.game);
+    escape(h.game);
+    runFor(h.game, 2);
+    expect(values).toEqual([0]);
   });
 });

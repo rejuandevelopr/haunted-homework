@@ -32,6 +32,17 @@ export const BELLTOWER_WISP_AREA = { x: 0, z: BELLTOWER_SPAWN[2] - 7, halfWidth:
 /** Center of the world parchment: high over the hall, past the wisps and short of the warden's landing. */
 export const BELLTOWER_SCROLL_ANCHOR: Vec3 = [0, 4.6, BELLTOWER_SPAWN[2] - 14];
 
+/**
+ * The Bell Tower's street lamps (requirement 26.10): three lamp posts between the benches and the walls, arms
+ * toward the walk. They start unlit and light when the Pumpkin Warden is defeated (requirement 26.12), with the
+ * sunrise; the candle clusters of the tower stay lit at every time of day.
+ */
+export const BELLTOWER_LAMPS: readonly Vec3[] = [
+  [-3.5, BELLTOWER_FLOOR_Y, 9],
+  [3.5, BELLTOWER_FLOOR_Y, 5],
+  [-3.5, BELLTOWER_FLOOR_Y, 1],
+];
+
 /** The Bell Tower world (Zone 4): one hall, the warden on his landing, skeletons coming down the two flights of stairs. */
 export const BELLTOWER_WORLD: ZoneWorldDef = {
   zone: 'bellTower',
@@ -47,8 +58,6 @@ export const BELLTOWER_WORLD: ZoneWorldDef = {
   scrollAnchor: BELLTOWER_SCROLL_ANCHOR,
   // The foot of each flight of stairs: the skeletons come down from the landing's sides.
   skeletonSpawns: BELLTOWER_STAIR_HEADS,
-  // The dawn lamps are a SHOULD tier task (requirement 26.10). The tower has no street lamps: its light comes
-  // from the candle clusters, which stay lit at every time of day.
-  streetLamps: [],
+  streetLamps: BELLTOWER_LAMPS,
   bells: BELLTOWER_BELLS,
 };

@@ -2,6 +2,7 @@
 // Everything here is data on top of `street.layout.ts`; the street itself is not touched.
 import type { Vec3 } from './layout';
 import {
+  SIDEWALK_TOP,
   SPAWN,
   STREET_COBBLES,
   STREET_LAYOUT,
@@ -37,6 +38,21 @@ export const MARKET_SKELETON_SPAWNS: readonly Vec3[] = [
   [0, 0, 4],
 ];
 
+/**
+ * The street lamps (requirement 26.10), alternating sides on the raised sidewalk just past the curb, 5 to 10 m
+ * apart, so none is more than 12 m from the next along the walk (z 20 to -20) and the walk ends 11 m past the last.
+ * Four is the most the street can hold: its wall lanterns, candles and jack o' lantern glows already use 28 of the
+ * 32 ground pools of the shader (`MAX_LIGHT_POOLS`), and a fifth lamp would push the last glow pool out. Each lamp
+ * stands clear of the wall lantern brackets, the doorsteps and the curb clutter (checked in `streetLamps.test.ts`),
+ * and its arm reaches over the cobbles toward the center line. They start unlit and light when the zone is completed.
+ */
+export const MARKET_STREET_LAMPS: readonly Vec3[] = [
+  [-3.5, SIDEWALK_TOP, 11],
+  [3.5, SIDEWALK_TOP, 3],
+  [-3.5, SIDEWALK_TOP, -4],
+  [3.5, SIDEWALK_TOP, -9],
+];
+
 /** The Market Street world (Zone 2): wisp area mid street, stations in the lane, skeletons from both ends. */
 export const MARKET_STREET_WORLD: ZoneWorldDef = {
   zone: 'marketStreet',
@@ -51,7 +67,5 @@ export const MARKET_STREET_WORLD: ZoneWorldDef = {
   stationAnchors: MARKET_STATION_ANCHORS,
   scrollAnchor: STREET_SCROLL_ANCHOR,
   skeletonSpawns: MARKET_SKELETON_SPAWNS,
-  // The dawn lamps are a SHOULD tier task (requirement 26.10). It adds their positions, one every 12 m or
-  // less along the walk, together with the lamp model placement.
-  streetLamps: [],
+  streetLamps: MARKET_STREET_LAMPS,
 };
