@@ -14,6 +14,7 @@ import { VICTORY_SECONDS } from '../rules/screenFlow';
 import { createCrypt, exitOpen, routeQuestion } from '../rules/crypt';
 import { TargetKind } from '../rules/hitscan';
 import { DEFAULT_SETTINGS, type Settings } from '../rules/settings';
+import type { SoundCue } from '../rules/soundCues';
 import { ZONES, type ZoneId } from '../rules/zones';
 import type { TransitionPhase } from '../rules/zoneTransition';
 import type { CardContent } from '../ui/answerText';
@@ -1550,6 +1551,8 @@ function fakeSkeletons() {
     touching: 0,
     contactCalls: 0,
     target: false,
+    /** How many skeletons `collapseInRange` reports as collapsed. */
+    collapseResult: 0,
   };
   const skeletons: GameSkeletons = {
     spawn: () => {
@@ -1575,7 +1578,7 @@ function fakeSkeletons() {
     },
     collapseInRange: (radius) => {
       seen.collapsed.push(radius);
-      return 0;
+      return seen.collapseResult;
     },
     collapseAll: () => {
       seen.collapseAll += 1;
@@ -2702,5 +2705,132 @@ describe('Game subtitles switch and radio (requirements 25.8, 25.14)', () => {
     game.changeSettings({ ...DEFAULT_SETTINGS, subtitles: true });
     game.frame(0.1);
     expect(NARRATOR_LINES.correct).toContain(hud.subtitle);
+  });
+});
+
+/** A fake sound output that records every cue in order. */
+function recordAudio() {
+  const played: SoundCue[] = [];
+  return { audio: { play: (cue: SoundCue) => void played.push(cue) }, played };
+}
+
+describe('Game sound cues (requirement 24.5)', () => {
+  it('a shot that hits nothing plays only the shot', () => {
+    const { audio, played } = recordAudio();
+    const { game, weapon } = makeAnswering({ audio });
+    weapon.hit = -1;
+    click(game);
+    expect(played).toEqual(['shoot']);
+  });
+
+  it('a shot on a skeleton plays the shot and the hit', () => {
+    const { audio, played } = recordAudio();
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons, audio });
+    seen.target = true;
+    h.game.frame(0.016);
+    h.weapon.hit = h.game.targets.count - 1;
+    click(h.game);
+    expect(played).toEqual(['shoot', 'hit']);
+  });
+
+  it('a correct answer plays the shot and the correct cue, with no bone sound when nothing collapsed', () => {
+    const { audio, played } = recordAudio();
+    const { skeletons } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons, audio });
+    h.weapon.hit = rightOption(h.game);
+    click(h.game);
+    expect(played).toEqual(['shoot', 'correct']);
+  });
+
+  it('a correct answer that collapses skeletons also plays the bone collapse', () => {
+    const { audio, played } = recordAudio();
+    const { skeletons, seen } = fakeSkeletons();
+    seen.collapseResult = 2;
+    const h = makeAnswering({ dev: IN_MARKET, skeletons, audio });
+    h.weapon.hit = rightOption(h.game);
+    click(h.game);
+    expect(played).toEqual(['shoot', 'correct', 'boneCollapse']);
+  });
+
+  it('a wrong answer plays the wrong cue, and the wax loss only where it costs wax (none in Zone 1)', () => {
+    const zone1 = recordAudio();
+    const first = makeAnswering({ audio: zone1.audio });
+    first.weapon.hit = wrongOption(first.game);
+    click(first.game);
+    expect(zone1.played).toEqual(['shoot', 'wrong']);
+
+    const market = recordAudio();
+    const second = makeAnswering({ dev: IN_MARKET, audio: market.audio });
+    second.weapon.hit = wrongOption(second.game);
+    click(second.game);
+    expect(market.played).toEqual(['shoot', 'wrong', 'waxLoss']);
+  });
+
+  it('a skeleton touch plays the wax loss, and nothing plays while paused', () => {
+    const { audio, played } = recordAudio();
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons, audio });
+    seen.touching = 1;
+    h.game.frame(0.05);
+    expect(played).toEqual(['waxLoss']);
+    escape(h.game);
+    h.game.frame(0.05);
+    expect(played).toEqual(['waxLoss']);
+  });
+
+  it('plays the relight when the candle comes back, once', () => {
+    const { audio, played } = recordAudio();
+    const h = makeAnswering({ audio });
+    h.game.setWax(0);
+    runFor(h.game, DIM_SECONDS + 0.5);
+    expect(h.hud.wax).toBe(RELIGHT_WAX);
+    expect(played.filter((cue) => cue === 'relight')).toEqual(['relight']);
+    runFor(h.game, 2);
+    expect(played.filter((cue) => cue === 'relight')).toHaveLength(1);
+  });
+
+  it('plays the zone complete jingle when the zone change starts, after the burst', () => {
+    const { audio, played } = recordAudio();
+    const h = makeAnswering({ audio });
+    for (let i = 0; i < ZONES[0].quota; i++) {
+      h.weapon.hit = rightOption(h.game);
+      click(h.game);
+      if (i < ZONES[0].quota - 1) runFor(h.game, 0.6);
+    }
+    expect(played).not.toContain('zoneComplete');
+    runFor(h.game, 0.6);
+    expect(played.filter((cue) => cue === 'zoneComplete')).toEqual(['zoneComplete']);
+    expect(played.filter((cue) => cue === 'correct')).toHaveLength(ZONES[0].quota);
+  });
+
+  it('cracks the boss shell on each correct phase, then plays the victory after the last burst', () => {
+    const { audio, played } = recordAudio();
+    const h = makeTower({ audio });
+    for (let i = 0; i < ZONES[3].quota; i++) {
+      click(h.game);
+      expect(played.filter((cue) => cue === 'bossCrack')).toHaveLength(i + 1);
+      expect(played).not.toContain('victory');
+      if (i < ZONES[3].quota - 1) runFor(h.game, 0.6);
+    }
+    runFor(h.game, 0.6);
+    expect(played.filter((cue) => cue === 'victory')).toEqual(['victory']);
+    runFor(h.game, VICTORY_SECONDS);
+    expect(played.filter((cue) => cue === 'victory')).toHaveLength(1);
+  });
+
+  it('a wrong answer in the Bell Tower plays no boss crack', () => {
+    const { audio, played } = recordAudio();
+    const h = makeTower({ audio });
+    h.answer.next = 'wrong';
+    click(h.game);
+    expect(played).not.toContain('bossCrack');
+    expect(played).toContain('wrong');
+  });
+
+  it('plays nothing and breaks nothing without an audio output', () => {
+    const h = makeAnswering();
+    h.weapon.hit = rightOption(h.game);
+    expect(() => click(h.game)).not.toThrow();
   });
 });

@@ -1601,6 +1601,18 @@
         "executionId": "0160b6cc-a305-40b8-bf79-04a32888ea98",
         "chatSessionId": "sess_e9421bdc-377d-4661-9169-704adb023dfa",
         "timestamp": 1795543661366
+      },
+      {
+        "executionId": "0160b6cc-a305-40b8-bf79-04a32888ea98",
+        "chatSessionId": "sess_e9421bdc-377d-4661-9169-704adb023dfa",
+        "timestamp": 1795543755663
+      }
+    ],
+    "30. [SHOULD] Mortimer the Radio Ghost with subtitles (Req 25.1 to 25.10, 25.14) Visual": [
+      {
+        "executionId": "0160b6cc-a305-40b8-bf79-04a32888ea98",
+        "chatSessionId": "sess_e9421bdc-377d-4661-9169-704adb023dfa",
+        "timestamp": 1795543755733
       }
     ]
   }

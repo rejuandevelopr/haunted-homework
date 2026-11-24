@@ -26,8 +26,14 @@ export function formatSensitivity(value: number): string {
   return `${value.toFixed(2)}x`;
 }
 
+/** "70%" for a volume of 0.7. */
+export function formatVolume(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
 /**
- * The settings screen (requirements 4.7, 25.8): mouse sensitivity from 0.25x to 3x, the "Subtitles" switch
+ * The settings screen (requirements 4.7, 24.7, 25.8): mouse sensitivity from 0.25x to 3x, volume from 0 to
+ * 100%, the "Subtitles" switch
  * (on by default), the "High contrast answer signs" switch and "Back". Every change goes to `onChange` at once.
  */
 export function showSettingsScreen(parent: HTMLElement, options: SettingsScreenOptions): SettingsScreen {
@@ -60,6 +66,32 @@ export function showSettingsScreen(parent: HTMLElement, options: SettingsScreenO
   });
   sensitivityRow.append(sensitivityLabel, slider, output);
 
+  // Volume: 0 to 100 on the slider, stored as 0 to 1 in the settings (default 70).
+  const volumeRow = document.createElement('div');
+  volumeRow.className = 'hlk-row';
+  const volumeLabel = document.createElement('label');
+  volumeLabel.className = 'hlk-row-label';
+  volumeLabel.htmlFor = 'hlk-volume';
+  volumeLabel.textContent = 'Volume';
+  const volumeSlider = document.createElement('input');
+  volumeSlider.type = 'range';
+  volumeSlider.id = 'hlk-volume';
+  volumeSlider.className = 'hlk-slider';
+  volumeSlider.min = '0';
+  volumeSlider.max = '100';
+  volumeSlider.step = '5';
+  volumeSlider.value = String(Math.round(current.volume * 100));
+  const volumeOutput = document.createElement('output');
+  volumeOutput.className = 'hlk-slider-value';
+  volumeOutput.htmlFor = 'hlk-volume';
+  volumeOutput.textContent = formatVolume(current.volume);
+  volumeSlider.addEventListener('input', () => {
+    current = withSetting(current, 'volume', volumeSlider.valueAsNumber / 100);
+    volumeOutput.textContent = formatVolume(current.volume);
+    options.onChange(current);
+  });
+  volumeRow.append(volumeLabel, volumeSlider, volumeOutput);
+
   /** A row with a label and an On / Off switch for one boolean setting. Every click goes to `onChange` at once. */
   const switchRow = (labelId: string, label: string, key: BooleanSettingKey): HTMLElement => {
     const row = document.createElement('div');
@@ -90,7 +122,7 @@ export function showSettingsScreen(parent: HTMLElement, options: SettingsScreenO
   const contrastRow = switchRow('hlk-contrast-label', 'High contrast answer signs', 'highContrast');
 
   const back = createPlankButton('Back', options.onBack);
-  panel.append(sensitivityRow, subtitlesRow, contrastRow, back);
+  panel.append(sensitivityRow, volumeRow, subtitlesRow, contrastRow, back);
   root.append(panel);
   parent.appendChild(root);
   focusFirst(root);

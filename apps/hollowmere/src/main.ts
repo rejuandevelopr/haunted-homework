@@ -1,5 +1,6 @@
 import type { QuestionPack } from '@hlk/kit';
 import { FogExp2, HemisphereLight, PerspectiveCamera, Scene, Timer } from 'three';
+import { AudioBus } from './audio/AudioBus';
 import { AssetLoader } from './core/AssetLoader';
 import { Blaster } from './entities/Blaster';
 import { buildBlasterModel, createBlasterMaterials } from './entities/models/blasterModel';
@@ -271,6 +272,17 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   const storage = createSafeStorage();
   const settings = loadSettings(storage);
 
+  // Sound: the files load now; nothing plays until the first click or key press (requirement 24.6). The listeners
+  // stay until the browser lets the audio run, so a blocked first try is repeated on the next gesture.
+  const audio = new AudioBus(settings.volume);
+  const unlockAudio = (): void => {
+    if (!audio.unlock()) return;
+    window.removeEventListener('pointerdown', unlockAudio, true);
+    window.removeEventListener('keydown', unlockAudio, true);
+  };
+  window.addEventListener('pointerdown', unlockAudio, true);
+  window.addEventListener('keydown', unlockAudio, true);
+
   // The pointer lock hint shows in play while the mouse is not locked: the lock was refused, or the player
   // resumed with the keyboard (requirement 4.3). Keyboard play works either way.
   let lockPending = false;
@@ -376,6 +388,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
       applySettings: (next) => {
         saveSettings(storage, next);
         input.setSensitivity(LOOK_SENSITIVITY * next.sensitivity);
+        audio.setVolume(next.volume);
       },
       // The sky goes back to night (or to the start time of a zone the dev `?zone=` chose); `zones.activate`
       // then puts the player at the spawn of that zone.
@@ -386,6 +399,7 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     newSeed,
     settings,
     dev,
+    audio,
   });
   game.router.attach(window, document);
 

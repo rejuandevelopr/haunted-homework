@@ -38,6 +38,7 @@ import { simScale } from '../rules/timeScale';
 import * as candleRules from '../rules/candle';
 import * as enemyDirectorRules from '../rules/enemyDirector';
 import { COLLAPSE_RADIUS } from '../rules/skeletonBrain';
+import type { SoundCue } from '../rules/soundCues';
 import { LEVEL_ZONES, ZONES, type ZoneId } from '../rules/zones';
 import { createTargetSet, TargetKind, type TargetSet } from '../rules/hitscan';
 import type { WispArea, WispPoint } from '../rules/wispPath';
@@ -298,6 +299,11 @@ export interface GameTransitionView {
   reset(): void;
 }
 
+/** The sound output (`AudioBus`): plays one cue. Silent until the player's first click or key press. */
+export interface GameAudio {
+  play(cue: SoundCue): void;
+}
+
 export interface GameContext {
   /** A pack that passed `validatePack`. */
   readonly pack: QuestionPack;
@@ -330,6 +336,8 @@ export interface GameContext {
   readonly timeOfDay?: GameTimeOfDay;
   /** The street lamps of the zone worlds. Optional, so tests without a scene can leave them out. */
   readonly lamps?: GameLamps;
+  /** The sound. Optional, so tests and builds without audio can leave it out. */
+  readonly audio?: GameAudio;
   readonly renderer: Pick<Renderer, 'render'>;
   readonly world: WorldViews;
   readonly titleCamera: TitleCamera;
@@ -408,6 +416,7 @@ export class Game {
   private readonly victoryView: GameVictoryView | null;
   private readonly timeOfDay: GameTimeOfDay | null;
   private readonly lamps: GameLamps | null;
+  private readonly audio: GameAudio | null;
   /** The night to sunrise progression and the lit lamp bits of this run (design 3.12). */
   private readonly dawn = dawnRules.createDawn();
   /** The dawn value last given to `timeOfDay`, so a frame with no change calls nothing (and a dev scrub is not undone). */
@@ -503,6 +512,7 @@ export class Game {
     this.victoryView = context.victoryView ?? null;
     this.timeOfDay = context.timeOfDay ?? null;
     this.lamps = context.lamps ?? null;
+    this.audio = context.audio ?? null;
 
     const routerHost: InputRouterHost = {
       screen: () => this.screenState.name,
@@ -648,6 +658,7 @@ export class Game {
     }
     // The warden is gone: the Bell Tower's street lamps light with the sunrise (requirement 26.12).
     this.lightZoneLamps(this.runProgress.zoneIndex);
+    this.audio?.play('victory');
     this.dispatch({ type: 'bossDefeated' });
     this.victoryLeft = VICTORY_SECONDS;
     // More candy falls through the banner, one burst a second, so the sky stays full like the dawn concept.
@@ -872,6 +883,7 @@ export class Game {
     this.vfx?.clear();
     // The street lamps of the zone just completed light up while the banner shows (requirement 26.11).
     this.lightZoneLamps(this.runProgress.zoneIndex);
+    this.audio?.play('zoneComplete');
     this.dispatch({ type: 'zoneComplete' });
     zoneTransitionRules.begin(this.transition);
     this.transitionView?.show(next?.name ?? '');
@@ -1028,8 +1040,8 @@ export class Game {
     // 8. candle: the dim counts real time, the grace after a relight counts simulation time. Then the
     // narrator's subtitle queue moves on (real time). Both stand still under a menu.
     const clockDt = realClockRuns(this.screenState.name) ? realDt : 0;
-    // The relight itself needs no reaction here: the HUD sync below reads the new wax and the lit phase.
-    candleRules.step(this.candle, clockDt, simDt);
+    // The HUD sync below reads the new wax and the lit phase; the relight only needs its sound here.
+    if (candleRules.step(this.candle, clockDt, simDt) === candleRules.CandleEffect.Relit) this.audio?.play('relight');
     const subtitleChange = this.narrator.step(subtitleClockRuns(this.screenState.name) ? realDt : 0);
     if (subtitleChange === 1) this.subtitleText = this.narrator.line;
     else if (subtitleChange === -1) this.subtitleText = null;
@@ -1093,9 +1105,7 @@ export class Game {
     skeletons.writeTargets(this.targets);
     if (!(simDt > 0)) return;
     const touches = skeletons.contact();
-    if (touches > 0) {
-      this.onCandleEffect(candleRules.damage(this.candle, candleRules.CONTACT_WAX * touches, 'contact', this.cardLock.shown));
-    }
+    if (touches > 0) this.hurt(candleRules.CONTACT_WAX * touches, 'contact', this.cardLock.shown);
   }
 
   /**
@@ -1106,9 +1116,7 @@ export class Game {
   private stepBoss(simDt: number): void {
     if (!(simDt > 0) || this.boss === null || !inBellTower(this.runProgress)) return;
     const hits = this.boss.seedContact();
-    if (hits > 0) {
-      this.onCandleEffect(candleRules.damage(this.candle, candleRules.SEED_WAX * hits, 'seed', this.cardLock.shown));
-    }
+    if (hits > 0) this.hurt(candleRules.SEED_WAX * hits, 'seed', this.cardLock.shown);
   }
 
   /** The pointer lock changed. A lost lock pauses play. */
@@ -1189,8 +1197,10 @@ export class Game {
     this.shotCount += 1;
     this.lastHit = target;
     this.weapon.recoil();
+    this.audio?.play('shoot');
     if (target < 0 || target >= this.targets.count) return;
     if (this.targets.kind[target] === TargetKind.Skeleton) {
+      this.audio?.play('hit');
       this.skeletons?.hit(this.targets.ref[target]!);
       return;
     }
@@ -1226,6 +1236,7 @@ export class Game {
     // the progress in the next sync. A wrong answer leaves the phase as it is (requirement 16.7).
     if (entry.correct && this.boss !== null && inBellTower(this.runProgress)) {
       this.boss.setCrackStage(crackStageOf(this.runProgress));
+      this.audio?.play('bossCrack');
     }
     // Wisps are answered by option index. A puzzle answer (a string, an index list, a mapping) is no option
     // and finds no wisp; the burst or the puff then happens at the middle of the puzzle on screen.
@@ -1236,10 +1247,11 @@ export class Game {
       // The shot wisp bursts into light and candy, the others fade, and the next question follows (requirements 7.2, 7.6).
       // A solved puzzle bursts at its middle and stays on screen, locked, until the next question shows.
       if (this.wisps?.resolveCorrect(option, at) || this.presenter?.answerPoint(at)) this.vfx?.burstCorrect(at.x, at.y, at.z);
+      this.audio?.play('correct');
       // Every skeleton within 10 m collapses into a bone pile, and the answer that meets a zone quota
       // collapses all of them, so the zone is empty when the burst ends (requirements 7.5, 10.8, 10.12).
       if (this.skeletons !== null) {
-        this.skeletons.collapseInRange(COLLAPSE_RADIUS);
+        if (this.skeletons.collapseInRange(COLLAPSE_RADIUS) > 0) this.audio?.play('boneCollapse');
         if (applied.outcome === 'zoneComplete' || applied.outcome === 'levelComplete') this.skeletons.collapseAll();
       }
       this.nextQuestionIn = NEXT_QUESTION_DELAY;
@@ -1252,13 +1264,14 @@ export class Game {
     // the same card: `buildCardContent` handles every question type.
     if (this.wisps?.resolveWrong(option, at) || this.presenter?.answerPoint(at)) this.vfx?.puffWrong(at.x, at.y, at.z);
     this.presenter?.resetPuzzle();
+    this.audio?.play('wrong');
     cardLockRules.show(this.cardLock);
     this.card?.show(buildCardContent(question, entry.feedback));
     this.dispatch({ type: 'wrongAnswer' });
     // Wax for the wrong answer: 5 in Zones 2 to 4, none in Zone 1 and none in relaxed mode (requirements 11.2, 11.4).
     // The card is shown, so a candle that goes out waits for it to be dismissed (requirement 11.5).
     const wax = candleRules.wrongAnswerWax(ZONES[this.runProgress.zoneIndex], this.settings.relaxed);
-    if (wax > 0) this.onCandleEffect(candleRules.damage(this.candle, wax, 'wrong', true));
+    if (wax > 0) this.hurt(wax, 'wrong', true);
     // In the Bell Tower the warden throws a volley of seeds, and the phase stays (requirements 16.6, 16.7). The kit
     // has already picked the next question, with its normal comeback rule. Relaxed mode has no seeds.
     if (inBellTower(this.runProgress) && !this.settings.relaxed) this.boss?.startVolley();
@@ -1324,6 +1337,16 @@ export class Game {
     } else if (candle.phase === 'lit') {
       candle.wax = target;
     }
+  }
+
+  /**
+   * Takes wax from the candle by the damage rule and reacts to it. The wax loss sound plays only when wax was
+   * really lost, so a hit during the grace after a relight or on a candle that is out stays silent.
+   */
+  private hurt(amount: number, source: candleRules.DamageSource, cardShown: boolean): void {
+    const before = this.candle.wax;
+    this.onCandleEffect(candleRules.damage(this.candle, amount, source, cardShown));
+    if (this.candle.wax < before) this.audio?.play('waxLoss');
   }
 
   /**
