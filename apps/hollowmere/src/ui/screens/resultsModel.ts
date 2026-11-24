@@ -11,6 +11,12 @@ export const STATUS_LABELS: Readonly<Record<SkillStatus, string>> = {
   'needs help': 'Needs help',
 };
 
+/** A skill is listed under "Skills to revise" only below this accuracy: 4 right out of 5 is enough. */
+export const REVISE_BELOW_PERCENT = 80;
+
+/** Shown under "Skills to revise" when no skill is under `REVISE_BELOW_PERCENT`. */
+export const NOTHING_TO_REVISE = 'Nothing to revise, great work';
+
 export type ResultsButtonId = 'playAgain' | 'share' | 'seance';
 
 export interface ResultsButton {
@@ -39,8 +45,10 @@ export interface ResultsModel {
   readonly stars: 1 | 2 | 3;
   /** Every skill of the report, in report order. */
   readonly skills: readonly ResultsSkillRow[];
-  /** The weakest skills with their revision tips, weakest first. */
+  /** The skills to revise with their tips, weakest first: only skills under 80 percent (`REVISE_BELOW`). */
   readonly weakest: readonly ResultsWeakRow[];
+  /** What "Skills to revise" says when `weakest` is empty, or null when there are skills to list. */
+  readonly nothingToRevise: string | null;
   /** The buttons in tab order. "Try Séance Tutor" is in the list only when `seanceHref` is set. */
   readonly buttons: readonly ResultsButton[];
   /** Where "Try Séance Tutor" goes, or null when the Séance Tutor is not available. */
@@ -84,6 +92,10 @@ export function buildResultsModel(report: LearningReport, options: ResultsOption
   ];
   // The button is never created when the Séance Tutor is not available: no placeholder either.
   if (href !== null) buttons.push({ id: 'seance', label: 'Try Séance Tutor' });
+  // Whole number maths, so exactly 80 percent is not hit by rounding: correct / attempts < 80 / 100.
+  const weakest = report.weakest
+    .filter((skill) => skill.correct * 100 < skill.attempts * REVISE_BELOW_PERCENT)
+    .map((skill) => ({ skillTag: skill.skillTag, tip: skill.tip }));
   return {
     score: formatScore(report.score),
     accuracyPercent: accuracyPercent(report.accuracy),
@@ -94,7 +106,8 @@ export function buildResultsModel(report: LearningReport, options: ResultsOption
       status: skill.status,
       label: STATUS_LABELS[skill.status],
     })),
-    weakest: report.weakest.map((skill) => ({ skillTag: skill.skillTag, tip: skill.tip })),
+    weakest,
+    nothingToRevise: weakest.length === 0 ? NOTHING_TO_REVISE : null,
     buttons,
     seanceHref: href,
   };

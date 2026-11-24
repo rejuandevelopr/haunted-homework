@@ -1,4 +1,4 @@
-import { buildReport, createSession, validatePack, type LearningReport } from '@hlk/kit';
+import { buildReport, createSession, skillStatus, validatePack, type LearningReport, type WeakSkill } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
 import showcaseJson from '../../content/showcase-fractions.json';
 import {
@@ -60,6 +60,34 @@ describe('results model', () => {
   it('reads an empty run as 0 percent and one star, with no skills', () => {
     const model = buildResultsModel(emptyReport, noSeance);
     expect(model).toMatchObject({ score: '0', accuracyPercent: 0, longestStreak: 0, stars: 1, skills: [], weakest: [] });
+  });
+});
+
+describe('skills to revise', () => {
+  function weak(skillTag: string, attempts: number, correct: number): WeakSkill {
+    return { skillTag, attempts, correct, accuracy: correct / attempts, status: skillStatus(attempts, correct), tip: `Tip for ${skillTag}` };
+  }
+  function withWeakest(weakest: WeakSkill[]): LearningReport {
+    return { ...emptyReport, answered: 10, correct: 8, accuracy: 0.8, skills: weakest, weakest };
+  }
+
+  it('never lists a skill at 100 percent', () => {
+    const model = buildResultsModel(withWeakest([weak('add-fractions', 4, 4), weak('compare', 3, 3)]), noSeance);
+    expect(model.weakest).toEqual([]);
+  });
+
+  it('lists only skills under 80 percent: 79 percent is listed, exactly 80 percent is not', () => {
+    const report = withWeakest([weak('low', 3, 1), weak('almost', 100, 79), weak('edge', 5, 4), weak('perfect', 5, 5)]);
+    const model = buildResultsModel(report, noSeance);
+    expect(model.weakest.map((w) => w.skillTag)).toEqual(['low', 'almost']);
+    expect(model.weakest[0]).toEqual({ skillTag: 'low', tip: 'Tip for low' });
+    expect(model.nothingToRevise).toBeNull();
+  });
+
+  it('says there is nothing to revise when no skill is under 80 percent', () => {
+    const model = buildResultsModel(withWeakest([weak('edge', 5, 4), weak('perfect', 5, 5)]), noSeance);
+    expect(model.weakest).toEqual([]);
+    expect(model.nothingToRevise).toBe('Nothing to revise, great work');
   });
 });
 

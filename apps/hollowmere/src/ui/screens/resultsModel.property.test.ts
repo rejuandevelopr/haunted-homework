@@ -1,7 +1,7 @@
 import { skillStatus, type LearningReport, type SkillReport, type WeakSkill } from '@hlk/kit';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { buildResultsModel, STATUS_LABELS } from './resultsModel';
+import { buildResultsModel, NOTHING_TO_REVISE, STATUS_LABELS } from './resultsModel';
 
 /** One skill with consistent counts: attempts 1 to 12, correct 0 to attempts, status from the kit rule. */
 const arbSkill: fc.Arbitrary<SkillReport> = fc
@@ -80,8 +80,12 @@ describe('results model properties', () => {
           expect(['Mastered', 'Practising', 'Needs help']).toContain(model.skills[i]?.label);
         });
 
-        // Every weakest skill with its tip.
-        expect(model.weakest).toEqual(report.weakest.map((skill) => ({ skillTag: skill.skillTag, tip: skill.tip })));
+        // Every weakest skill under 80 percent with its tip, and none at 80 percent or more.
+        const expectedWeak = report.weakest
+          .filter((skill) => skill.correct / skill.attempts < 0.8)
+          .map((skill) => ({ skillTag: skill.skillTag, tip: skill.tip }));
+        expect(model.weakest).toEqual(expectedWeak);
+        expect(model.nothingToRevise).toBe(expectedWeak.length === 0 ? NOTHING_TO_REVISE : null);
       }),
       { numRuns: 200 },
     );

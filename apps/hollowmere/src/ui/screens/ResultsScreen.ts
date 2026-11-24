@@ -111,16 +111,18 @@ export function showResultsScreen(parent: HTMLElement, options: ResultsScreenOpt
 
   panel.append(title, ribbon, stats, skills);
 
-  if (model.weakest.length > 0) {
-    const revise = document.createElement('div');
-    revise.className = 'hlk-skills hlk-revise';
-    revise.append(textElement('h3', 'hlk-skills-heading', 'Skills to revise'));
+  const revise = document.createElement('div');
+  revise.className = 'hlk-skills hlk-revise';
+  revise.append(textElement('h3', 'hlk-skills-heading', 'Skills to revise'));
+  if (model.nothingToRevise !== null) {
+    revise.append(textElement('p', 'hlk-skill-empty hlk-revise-none', model.nothingToRevise));
+  } else {
     const tips = document.createElement('ul');
     tips.className = 'hlk-tip-list';
     for (const weak of model.weakest) tips.append(textElement('li', 'hlk-tip', weak.tip));
     revise.append(tips);
-    panel.append(revise);
   }
+  panel.append(revise);
 
   // The share status is announced to screen readers. The text box only exists when the clipboard failed.
   const status = document.createElement('p');
