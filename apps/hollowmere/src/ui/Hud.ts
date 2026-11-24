@@ -64,6 +64,8 @@ export class Hud {
   private readonly top: HTMLElement;
   private readonly radio: HTMLElement;
   private readonly dim: HTMLElement;
+  /** The ability row next to the streak meter, looked up once. Relaxed mode hides it (requirement 27.6). */
+  private readonly abilities: HTMLElement;
 
   // The last written values. `undefined` means "never written", so the first call always writes.
   private lastTitle: string | undefined;
@@ -91,6 +93,8 @@ export class Hud {
   private lastRadio = false;
   /** The subtitle band starts above the bottom center: no `is-subtitle-raised` class. */
   private lastRaised = false;
+  /** The ability row starts shown: the markup has no `hidden` on it. */
+  private lastAbilitiesHidden = false;
 
   constructor(parent: HTMLElement = document.body, state: HudState = MOCK_HUD_STATE) {
     this.root = document.createElement('div');
@@ -127,6 +131,9 @@ export class Hud {
     const top = this.root.querySelector<HTMLElement>('.hud-top');
     if (!top) throw new Error('HUD markup is missing the top center block');
     this.top = top;
+    const abilities = this.root.querySelector<HTMLElement>('.hud-abilities');
+    if (!abilities) throw new Error('HUD markup is missing the ability row');
+    this.abilities = abilities;
     this.radio = this.hook('radio');
     this.dim = this.hook('dim');
 
@@ -274,6 +281,13 @@ export class Hud {
     if (on === this.lastWaxFlash) return;
     this.lastWaxFlash = on;
     this.waxBar.classList.toggle('is-flash', on);
+  }
+
+  /** Hides or shows the ability row (requirement 27.6: Relaxed_Mode hides it). Change only: the `hidden` attribute. */
+  setAbilitiesHidden(hidden: boolean): void {
+    if (hidden === this.lastAbilitiesHidden) return;
+    this.lastAbilitiesHidden = hidden;
+    this.abilities.hidden = hidden;
   }
 
   /** The subtitle band above the bottom center. Null or empty hides it. */

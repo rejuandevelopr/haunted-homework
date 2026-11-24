@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STREAK_BONUS_FROM as KIT_STREAK_BONUS_FROM } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
+import { Hud } from './Hud';
 import { escapeHtml, HUD_HOOKS, hudHookSelector, renderHudMarkup } from './hudMarkup';
 import {
   BOSS_SEGMENTS,
@@ -320,6 +321,35 @@ describe('Hud source and stylesheet', () => {
     expect(code).toContain("this.waxBar.classList.toggle('is-flash', on)");
     // The HUD has no timers: `Game` owns the 0.15 s and 0.4 s.
     expect(code).not.toMatch(/setTimeout|setInterval|requestAnimationFrame/);
+  });
+
+  it('hides the ability row through a change only setter in Relaxed_Mode (requirement 27.6)', () => {
+    // The node test environment has no DOM, so the setter runs on a stand-in with the two fields it touches.
+    let hiddenValue = false;
+    let writes = 0;
+    const abilities = {
+      get hidden(): boolean {
+        return hiddenValue;
+      },
+      set hidden(value: boolean) {
+        hiddenValue = value;
+        writes += 1;
+      },
+    };
+    const standIn = { lastAbilitiesHidden: false, abilities };
+    const setter = Hud.prototype.setAbilitiesHidden;
+    setter.call(standIn as never, false);
+    expect(writes).toBe(0);
+    setter.call(standIn as never, true);
+    setter.call(standIn as never, true);
+    expect(hiddenValue).toBe(true);
+    expect(writes).toBe(1);
+    setter.call(standIn as never, false);
+    expect(hiddenValue).toBe(false);
+    expect(writes).toBe(2);
+    // The stylesheet must not let `display: flex` override the `hidden` attribute.
+    const css = stripComments(readFileSync(path.join(UI_DIR, 'hud.css'), 'utf8'));
+    expect(css).toMatch(/#hud \.hud-abilities\[hidden\]\s*\{\s*display:\s*none/);
   });
 
   it('flashes the candle bar with palette colors only (requirement 24.8)', () => {

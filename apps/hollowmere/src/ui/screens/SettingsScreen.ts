@@ -19,7 +19,7 @@ export interface SettingsScreen {
 const SENSITIVITY_STEP = 0.05;
 
 /** The settings this screen switches on and off. */
-type BooleanSettingKey = 'subtitles' | 'highContrast';
+type BooleanSettingKey = 'subtitles' | 'highContrast' | 'relaxed';
 
 /** "1.25x" for a sensitivity of 1.25. */
 export function formatSensitivity(value: number): string {
@@ -32,9 +32,10 @@ export function formatVolume(value: number): string {
 }
 
 /**
- * The settings screen (requirements 4.7, 24.7, 25.8): mouse sensitivity from 0.25x to 3x, volume from 0 to
- * 100%, the "Subtitles" switch
- * (on by default), the "High contrast answer signs" switch and "Back". Every change goes to `onChange` at once.
+ * The settings screen (requirements 4.7, 24.7, 25.8, 27.1): mouse sensitivity from 0.25x to 3x, volume from 0 to
+ * 100%, the "Subtitles" switch (on by default), the "High contrast answer signs" switch, the "Relaxed mode"
+ * switch (off by default; turning it on turns Midnight_Mode off, through `withSetting`) and "Back". Every
+ * change goes to `onChange` at once.
  */
 export function showSettingsScreen(parent: HTMLElement, options: SettingsScreenOptions): SettingsScreen {
   let current = options.settings;
@@ -121,8 +122,10 @@ export function showSettingsScreen(parent: HTMLElement, options: SettingsScreenO
   const subtitlesRow = switchRow('hlk-subtitles-label', 'Subtitles', 'subtitles');
   const contrastRow = switchRow('hlk-contrast-label', 'High contrast answer signs', 'highContrast');
 
+  const relaxedRow = switchRow('hlk-relaxed-label', 'Relaxed mode', 'relaxed');
+
   const back = createPlankButton('Back', options.onBack);
-  panel.append(sensitivityRow, volumeRow, subtitlesRow, contrastRow, back);
+  panel.append(sensitivityRow, volumeRow, subtitlesRow, contrastRow, relaxedRow, back);
   root.append(panel);
   parent.appendChild(root);
   focusFirst(root);

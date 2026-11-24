@@ -357,6 +357,11 @@ export async function startGame(pack: QuestionPack): Promise<void> {
         warden.reset();
         seeds.clear();
       },
+      // Relaxed mode switched on during the fight: no volley and no seeds, the shell keeps its cracks.
+      calm: () => {
+        warden.calm();
+        seeds.clear();
+      },
     },
     victoryView: new VictoryView(hud.root),
     // The night turns to sunrise with every counted answer, and each completed zone lights its street lamps.

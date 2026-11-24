@@ -498,6 +498,10 @@
   gap: calc(var(--hud-unit) * 1.6);
 }
 
+#hud .hud-abilities[hidden] {
+  display: none;
+}
+
 #hud .hud-ability {
   position: relative;
   display: grid;

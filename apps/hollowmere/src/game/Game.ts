@@ -119,7 +119,9 @@ export type GameHud = Pick<
   | 'setDim'
 > &
   /** The hit marker and the candle bar flash (SHOULD tier). Optional, so a HUD without them still works. */
-  Partial<Pick<Hud, 'setHitMarker' | 'setWaxFlash'>>;
+  Partial<Pick<Hud, 'setHitMarker' | 'setWaxFlash'>> &
+  /** The ability row hides in Relaxed_Mode (requirement 27.6). Optional, so a HUD without it still works. */
+  Partial<Pick<Hud, 'setAbilitiesHidden'>>;
 
 /**
  * The white hit flash of a shot target (requirement 24.1), as `Game` drives it. `kind` and `ref` are the `TargetSet`
@@ -292,6 +294,11 @@ export interface GameBoss {
   defeat(out: WispPoint): void;
   /** Back to the start of the fight: no cracks, no volley, no seeds. */
   reset(): void;
+  /**
+   * Cancels a volley in progress and takes every seed away, keeping the shell cracks (requirement 27.2: switching
+   * Relaxed_Mode on during the fight). Optional, so a boss fake without it still works.
+   */
+  calm?(): void;
 }
 
 /** The "VICTORY!" banner (`ui/VictoryView.ts`), in the HUD layer. */
@@ -736,8 +743,23 @@ export class Game {
 
   /** A settings change: kept for the frame loop, then saved and applied by the platform (requirement 4.7). */
   changeSettings(next: Settings): void {
+    const relaxedSwitchedOn = next.relaxed && !this.settings.relaxed;
     this.settings = next;
     this.platform.applySettings(next);
+    if (relaxedSwitchedOn && this.host.started) this.enterRelaxedMidRun();
+  }
+
+  /**
+   * Relaxed_Mode was switched on during a run (requirements 27.2, 27.3, 27.7): the enemies of the zone go at once
+   * (no skeleton or bone pile stays, the director takes no more), the warden's volley and seeds go, and a lit candle
+   * is full. A candle that is out (waiting for the card, or dimming) finishes its relight as usual and is filled
+   * back up when it relights. Later zones read `settings.relaxed` in `startEnemies`, so they stay empty.
+   * Runs on an event, so it may allocate.
+   */
+  private enterRelaxedMidRun(): void {
+    this.stopEnemies();
+    this.boss?.calm?.();
+    if (this.candle.phase === 'lit') this.candle.wax = MAX_WAX;
   }
 
   /** A new seed, a fresh run, the player at the start, and the pointer lock (called from a click). */
@@ -1007,6 +1029,8 @@ export class Game {
     hud.setBoss(bossSegmentsLeft(progress));
     hud.setCrosshair(this.screenState.name === 'playing');
     // The hit marker (0.15 s) and the candle bar flash on wax loss (requirements 24.1, 24.8).
+    // Relaxed_Mode hides the ability row (requirement 27.6).
+    hud.setAbilitiesHidden?.(this.settings.relaxed);
     hud.setHitMarker?.(this.feedback.markerLeft > 0);
     hud.setWaxFlash?.(this.feedback.waxLeft > 0);
     // The "Subtitles" setting only hides the bar. The queue keeps its timing and the radio still pulses while
@@ -1074,7 +1098,11 @@ export class Game {
     // narrator's subtitle queue moves on (real time). Both stand still under a menu.
     const clockDt = realClockRuns(this.screenState.name) ? realDt : 0;
     // The HUD sync below reads the new wax and the lit phase; the relight only needs its sound here.
-    if (candleRules.step(this.candle, clockDt, simDt) === candleRules.CandleEffect.Relit) this.audio?.play('relight');
+    if (candleRules.step(this.candle, clockDt, simDt) === candleRules.CandleEffect.Relit) {
+      this.audio?.play('relight');
+      // A candle that went out before Relaxed_Mode was switched on relights to full (requirement 27.3).
+      if (this.settings.relaxed) this.candle.wax = MAX_WAX;
+    }
     const subtitlesRun = subtitleClockRuns(this.screenState.name);
     const subtitleChange = this.narrator.step(subtitlesRun ? realDt : 0);
     if (subtitleChange === 1) {
@@ -1147,7 +1175,7 @@ export class Game {
     skeletons.writeTargets(this.targets);
     if (!(simDt > 0)) return;
     const touches = skeletons.contact();
-    if (touches > 0) this.hurt(candleRules.CONTACT_WAX * touches, 'contact', this.cardLock.shown);
+    if (touches > 0 && !this.settings.relaxed) this.hurt(candleRules.CONTACT_WAX * touches, 'contact', this.cardLock.shown);
   }
 
   /**
@@ -1158,7 +1186,8 @@ export class Game {
   private stepBoss(simDt: number): void {
     if (!(simDt > 0) || this.boss === null || !inBellTower(this.runProgress)) return;
     const hits = this.boss.seedContact();
-    if (hits > 0) this.hurt(candleRules.SEED_WAX * hits, 'seed', this.cardLock.shown);
+    // Relaxed_Mode has no seeds, so a seed that still touches the player takes no wax (requirements 27.2, 27.3).
+    if (hits > 0 && !this.settings.relaxed) this.hurt(candleRules.SEED_WAX * hits, 'seed', this.cardLock.shown);
   }
 
   /** The pointer lock changed. A lost lock pauses play. */

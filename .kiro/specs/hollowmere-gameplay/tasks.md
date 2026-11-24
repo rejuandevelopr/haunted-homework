@@ -772,13 +772,14 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
     - _Requirements: 24.9, 19.3, 21.7_
   - [x] 32.5 End of task: app tests, app typecheck, commit "32: sound and radio crackle"
 
-- [ ] 33. [SHOULD] Relaxed mode (Req 27.1 to 27.7) Visual
-  - [ ] 33.1 "Relaxed mode" switch in settings; skeleton cap 0, no seeds, no wax loss, explanation scale 1, ability row hidden; the card and its lock stay; switching on mid zone sets every enemy to `inactive`
+- [x] 33. [SHOULD] Relaxed mode (Req 27.1 to 27.7) Visual
+  - [x] 33.1 "Relaxed mode" switch in settings; skeleton cap 0, no seeds, no wax loss, explanation scale 1, ability row hidden; the card and its lock stay; switching on mid zone sets every enemy to `inactive`
     - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.6, 27.7_
-  - [ ] 33.2 Unit test that the session never receives the flag (scoring unchanged)
+  - [x] 33.2 Unit test that the session never receives the flag (scoring unchanged)
     - _Requirements: 27.5_
-  - [ ] 33.3 Visual: settings screenshot with the switch, compared with `gameplay.jpg` for style
-  - [ ] 33.4 End of task: app tests, app typecheck, commit "33: relaxed mode"
+  - [x] 33.3 Visual: settings screenshot with the switch, compared with `gameplay.jpg` for style
+    - Note: checked by hand
+  - [x] 33.4 End of task: app tests, app typecheck, commit "33: relaxed mode"
 
 - [ ] 34. [SHOULD] Streak abilities on Q, E and R (Req 22.1 to 22.11) Visual
   - [ ] 34.1 `src/rules/abilities.ts` (Lantern Flash at streak 3, Candy Bomb at 5, Wax Shield at 7, 20 s cooldown, `isAvailable`, `use`, `step`, `hudModel`)

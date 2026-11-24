@@ -3,9 +3,13 @@ import {
   NARRATOR_LINES,
   validatePack,
   type AnswerResponse,
+  type LearningReport,
   type QuestionPack,
   type QuestionType,
+  type SessionState,
 } from '@hlk/kit';
+import fc from 'fast-check';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import showcaseJson from '../content/showcase-fractions.json';
 import type { CryptOpening } from '../entities/CryptDoors';
@@ -59,6 +63,7 @@ interface HudRecord {
   dim: boolean | null;
   hitMarker: boolean | null;
   waxFlash: boolean | null;
+  abilitiesHidden: boolean | null;
   calls: number;
 }
 
@@ -77,6 +82,7 @@ function fakeHud(): { hud: GameHud; seen: HudRecord } {
     dim: null,
     hitMarker: null,
     waxFlash: null,
+    abilitiesHidden: null,
     calls: 0,
   };
   const hud: GameHud = {
@@ -131,6 +137,10 @@ function fakeHud(): { hud: GameHud; seen: HudRecord } {
     setWaxFlash: (on) => {
       seen.calls += 1;
       seen.waxFlash = on;
+    },
+    setAbilitiesHidden: (hidden) => {
+      seen.calls += 1;
+      seen.abilitiesHidden = hidden;
     },
   };
   return { hud, seen };
@@ -1790,6 +1800,77 @@ describe('Game skeletons', () => {
     runFor(h.game, 30);
     expect(seen.spawns).toBe(0);
   });
+
+  it('switching relaxed mode on mid zone removes every skeleton at once and spawns no more (27.7)', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons });
+    runFor(h.game, 8.1);
+    expect(seen.spawns).toBe(1);
+    const clears = seen.clears;
+    h.game.changeSettings({ ...DEFAULT_SETTINGS, relaxed: true });
+    expect(seen.clears).toBe(clears + 1);
+    runFor(h.game, 30);
+    expect(seen.spawns).toBe(1);
+  });
+
+  it('switching relaxed mode off again brings no skeleton back mid zone; the next zone spawns again', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const { zones } = fakeZones(['graveyardGate', 'marketStreet'], ['graveyardGate', 'marketStreet']);
+    const { view } = fakeTransitionView();
+    const h = makeAnswering({ skeletons, zones, transitionView: view });
+    h.game.changeSettings({ ...DEFAULT_SETTINGS, relaxed: true });
+    h.game.changeSettings(DEFAULT_SETTINGS);
+    runFor(h.game, 12);
+    expect(seen.spawns).toBe(0);
+    answerRightAndBurst(h);
+    answerRightAndBurst(h);
+    runUntil(h.game, () => h.game.screen === 'playing');
+    expect(h.game.progress.zoneIndex).toBe(1);
+    runFor(h.game, 8.5);
+    expect(seen.spawns).toBe(1);
+  });
+
+  it('switching relaxed mode off mid Market Street does not spawn until the next zone', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons });
+    h.game.changeSettings({ ...DEFAULT_SETTINGS, relaxed: true });
+    h.game.changeSettings(DEFAULT_SETTINGS);
+    runFor(h.game, 30);
+    expect(seen.spawns).toBe(0);
+  });
+
+  it('switching relaxed mode on mid zone fills a lit candle again (27.3)', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons });
+    seen.touching = 1;
+    h.game.frame(0.05);
+    expect(h.hud.wax).toBe(MAX_WAX - 10);
+    seen.touching = 0;
+    h.game.changeSettings({ ...DEFAULT_SETTINGS, relaxed: true });
+    h.game.frame(0.05);
+    expect(h.hud.wax).toBe(MAX_WAX);
+  });
+
+  it('a skeleton touch takes no wax in relaxed mode', () => {
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons, settings: { ...DEFAULT_SETTINGS, relaxed: true } });
+    seen.touching = 2;
+    h.game.frame(0.05);
+    expect(h.hud.wax).toBe(MAX_WAX);
+  });
+
+  it('the HUD hides the ability row exactly while relaxed mode is on (27.6)', () => {
+    const h = makeAnswering();
+    expect(h.hud.abilitiesHidden).toBe(false);
+    h.game.changeSettings({ ...DEFAULT_SETTINGS, relaxed: true });
+    h.game.frame(0.016);
+    expect(h.hud.abilitiesHidden).toBe(true);
+    h.game.changeSettings(DEFAULT_SETTINGS);
+    h.game.frame(0.016);
+    expect(h.hud.abilitiesHidden).toBe(false);
+    const relaxedFromStart = makeAnswering({ settings: { ...DEFAULT_SETTINGS, relaxed: true } });
+    expect(relaxedFromStart.hud.abilitiesHidden).toBe(true);
+  });
 });
 
 /**
@@ -2171,6 +2252,7 @@ function fakeBoss() {
     contactCalls: 0,
     defeats: 0,
     resets: 0,
+    calms: 0,
     head: { x: 5, y: 3, z: -9 },
     skeletonClearsAtDefeat: -1,
   };
@@ -2193,6 +2275,9 @@ function fakeBoss() {
     },
     reset: () => {
       seen.resets += 1;
+    },
+    calm: () => {
+      seen.calms += 1;
     },
   };
   return { boss, seen };
@@ -2334,6 +2419,26 @@ describe('Game Bell Tower and the Pumpkin Warden', () => {
     warden.seen.contacts = 3;
     h.game.frame(0.05);
     expect(warden.seen.contactCalls).toBe(0);
+    expect(h.hud.wax).toBe(MAX_WAX);
+  });
+
+  it('a seed that touches the player takes no wax in relaxed mode (27.2, 27.3)', () => {
+    const h = makeTower({ settings: { ...DEFAULT_SETTINGS, relaxed: true } });
+    h.warden.contacts = 2;
+    h.game.frame(0.05);
+    expect(h.hud.wax).toBe(MAX_WAX);
+  });
+
+  it('switching relaxed mode on in the Bell Tower calms the warden once and seeds then take no wax (27.2)', () => {
+    const h = makeTower();
+    expect(h.warden.calms).toBe(0);
+    h.game.changeSettings({ ...DEFAULT_SETTINGS, relaxed: true });
+    expect(h.warden.calms).toBe(1);
+    // Settings that do not switch relaxed on leave the warden alone.
+    h.game.changeSettings({ ...DEFAULT_SETTINGS, relaxed: true, sensitivity: 2 });
+    expect(h.warden.calms).toBe(1);
+    h.warden.contacts = 3;
+    h.game.frame(0.05);
     expect(h.hud.wax).toBe(MAX_WAX);
   });
 
@@ -3022,5 +3127,212 @@ describe('Game hit feedback (requirements 24.1, 24.8)', () => {
     yard.game.frame(0.016);
     expect(yard.hud.wax).toBe(MAX_WAX);
     expect(yard.hud.waxFlash).toBe(false);
+  });
+});
+
+// Requirement 27.5: Relaxed_Mode never reaches the kit session, so scoring, difficulty and the report are unchanged,
+// and the Explanation_Card with its Dismiss_Lock still shows for every wrong answer.
+describe('Game relaxed mode and the kit session (requirement 27.5)', () => {
+  const RELAXED: Settings = { ...DEFAULT_SETTINGS, relaxed: true };
+
+  /** Removes block and line comments, so a doc comment may mention a word the code must not use. */
+  function stripComments(text: string): string {
+    return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+  }
+
+  /** What one scripted run leaves behind. */
+  interface RunResult {
+    state: SessionState;
+    report: LearningReport;
+    /** The question on screen before each answer, with a `*` for a comeback. */
+    asked: string[];
+    /** The candle wax the HUD showed one frame after each answer. */
+    waxes: number[];
+    wrongs: number;
+    cardsShown: number;
+    answered: number;
+  }
+
+  /**
+   * Runs frames until the question that follows the last answer is on screen. A wrong answer's card is first
+   * probed (a press inside the 1.5 s lock changes nothing) and then dismissed after the lock. Returns false when
+   * the level ended instead.
+   */
+  function advance(h: ReturnType<typeof makeAnswering>, presentedBefore: number): boolean {
+    const { game, seen } = h;
+    for (let i = 0; i < 400; i++) {
+      if (game.screen === 'explanation') {
+        for (let f = 0; f < 16; f++) game.frame(0.1);
+        expect(seen.cardReady).toBe(true);
+        key(game, 'Space', ' ');
+        continue;
+      }
+      if (seen.presented > presentedBefore && game.screen === 'playing') return true;
+      if (game.screen !== 'playing' && game.screen !== 'zoneTransition') return false;
+      game.frame(0.1);
+    }
+    return false;
+  }
+
+  /** Plays `script` (true is a right answer, false a wrong one) through the Game, starting in level zone `startZone`. */
+  function playScript(settings: Settings, startZone: number, seed: number, script: readonly boolean[]): RunResult {
+    const h = makeAnswering({
+      settings,
+      newSeed: () => seed,
+      dev: { freeCamera: false, endFrame: () => undefined, startZone },
+    });
+    const { game, hud, seen } = h;
+    const asked: string[] = [];
+    const waxes: number[] = [];
+    let wrongs = 0;
+    let answered = 0;
+    for (const correct of script) {
+      const current = game.host.state.current;
+      if (current === null || game.screen !== 'playing') break;
+      asked.push(current.question.id + (current.comeback ? '*' : ''));
+      const logBefore = game.host.state.log.length;
+      const presentedBefore = seen.presented;
+      game.submitAnswer(correct ? rightResponse(game) : wrongResponse(game));
+      expect(game.host.state.log).toHaveLength(logBefore + 1);
+      answered += 1;
+      if (!correct) {
+        wrongs += 1;
+        // The card shows at once, and a press inside the lock changes nothing, in either mode.
+        expect(game.screen).toBe('explanation');
+        expect(seen.card).toHaveLength(wrongs);
+        game.frame(0.05);
+        expect(seen.cardReady).toBe(false);
+        key(game, 'Space', ' ');
+        game.frame(0.05);
+        key(game, 'KeyA', 'a');
+        expect(game.screen).toBe('explanation');
+        expect(seen.cardReady).toBe(false);
+      }
+      game.frame(0.016);
+      waxes.push(hud.wax ?? Number.NaN);
+      if (!advance(h, presentedBefore)) break;
+    }
+    return {
+      state: game.host.state,
+      report: game.learningReport(),
+      asked,
+      waxes,
+      wrongs,
+      cardsShown: seen.card.length,
+      answered,
+    };
+  }
+
+  it('the app code gives the kit no relaxed or settings value: SessionHost and the Game calls to the host', () => {
+    const host = stripComments(readFileSync(new URL('./SessionHost.ts', import.meta.url), 'utf8'));
+    expect(host).not.toMatch(/relaxed|settings|midnight/i);
+
+    const game = stripComments(readFileSync(new URL('./Game.ts', import.meta.url), 'utf8'));
+    const calls = [...game.matchAll(/this\.host\.(start|answer|resetStreak)\(([^)]*)\)/g)];
+    expect(new Set(calls.map((call) => call[1]))).toEqual(new Set(['start', 'answer', 'resetStreak']));
+    for (const call of calls) expect(call[2]).not.toMatch(/relaxed|settings|midnight/i);
+    // The type filter of the next pick comes from the level progress and the answer only.
+    const picks = game.split('\n').filter((line) => line.includes('typesForNextPick('));
+    expect(picks.length).toBeGreaterThan(0);
+    for (const line of picks) expect(line).not.toMatch(/relaxed|settings|midnight/i);
+
+    // The kit has no field that could take the flag.
+    const kitSession = stripComments(readFileSync(new URL('../../../../kit/src/engine/session.ts', import.meta.url), 'utf8'));
+    expect(kitSession).not.toMatch(/relaxed|midnight/i);
+  });
+
+  it('plays a fixed mix of right and wrong answers in Zone 1 and Market Street with the same session state, log, questions and report', () => {
+    const script = [true, false, false, true, true, false, true, true, false, true];
+    for (const zone of [0, 1]) {
+      const normal = playScript(DEFAULT_SETTINGS, zone, 4242, script);
+      const relaxed = playScript(RELAXED, zone, 4242, script);
+      expect(normal.answered).toBeGreaterThanOrEqual(6);
+      expect(normal.wrongs).toBeGreaterThan(0);
+
+      expect(relaxed.state.score).toBe(normal.state.score);
+      expect(relaxed.state.streak).toBe(normal.state.streak);
+      expect(relaxed.state.longestStreak).toBe(normal.state.longestStreak);
+      expect(relaxed.state.difficulty).toEqual(normal.state.difficulty);
+      expect(relaxed.state.log).toEqual(normal.state.log);
+      expect(relaxed.asked).toEqual(normal.asked);
+      expect(relaxed.report).toEqual(normal.report);
+      expect(relaxed.state).toEqual(normal.state);
+      expect(normal.state.score).toBeGreaterThan(0);
+
+      // Every wrong answer showed the card in relaxed mode, and the candle never lost wax.
+      expect(relaxed.cardsShown).toBe(relaxed.wrongs);
+      expect(relaxed.waxes.every((wax) => wax === MAX_WAX)).toBe(true);
+    }
+  });
+
+  it('a wrong answer costs wax in Market Street without relaxed mode and none with it, and the scoring is the same', () => {
+    const normal = playScript(DEFAULT_SETTINGS, 1, 7, [false, true]);
+    const relaxed = playScript(RELAXED, 1, 7, [false, true]);
+    expect(normal.waxes[0]).toBeLessThan(MAX_WAX);
+    expect(relaxed.waxes[0]).toBe(MAX_WAX);
+    expect(relaxed.state).toEqual(normal.state);
+    expect(relaxed.report).toEqual(normal.report);
+  });
+
+  it('shows the card with the lesson in relaxed mode, holds the 1.5 s dismiss lock, runs the world at normal speed and keeps the candle full', () => {
+    const { game, weapon, seen, worldDts, hud } = makeAnswering({ settings: RELAXED, dev: IN_MARKET });
+    const question = game.host.state.current?.question;
+    if (question?.type !== 'multipleChoice') throw new Error('expected a multiple choice question');
+    weapon.hit = wrongOption(game);
+    click(game);
+
+    expect(game.screen).toBe('explanation');
+    expect(seen.card).toEqual(['show']);
+    expect(seen.cardContent?.rightAnswer).toBe('Right answer: ' + question.options[question.correctIndex]);
+    expect(seen.cardContent?.feedback.length).toBeGreaterThan(0);
+
+    // The lock holds for 1.5 real seconds, whatever the world speed.
+    key(game, 'Space', ' ');
+    click(game);
+    expect(game.screen).toBe('explanation');
+    for (let i = 0; i < 14; i++) game.frame(0.1);
+    expect(worldDts.at(-1)).toBeCloseTo(0.1, 9);
+    expect(seen.cardReady).toBe(false);
+    key(game, 'Space', ' ');
+    expect(game.screen).toBe('explanation');
+
+    game.frame(0.1);
+    game.frame(0.1);
+    expect(seen.cardReady).toBe(true);
+    expect(hud.wax).toBe(MAX_WAX);
+    key(game, 'Space', ' ');
+    expect(game.screen).toBe('playing');
+    expect(seen.cardHides).toBeGreaterThanOrEqual(1);
+    game.frame(0.016);
+    expect(hud.wax).toBe(MAX_WAX);
+  });
+
+  // Feature: hollowmere-gameplay, relaxed mode leaves the kit session alone
+  // **Validates: Requirements 27.5**
+  it('property: any answer script gives the same session, report and questions with and without relaxed mode', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(0, 1),
+        fc.nat({ max: 0xffffffff }),
+        fc.array(fc.boolean(), { minLength: 3, maxLength: 12 }),
+        (zone, seed, script) => {
+          const normal = playScript(DEFAULT_SETTINGS, zone, seed, script);
+          const relaxed = playScript(RELAXED, zone, seed, script);
+          expect(relaxed.answered).toBe(normal.answered);
+          expect(relaxed.state.score).toBe(normal.state.score);
+          expect(relaxed.state.streak).toBe(normal.state.streak);
+          expect(relaxed.state.longestStreak).toBe(normal.state.longestStreak);
+          expect(relaxed.state.difficulty).toEqual(normal.state.difficulty);
+          expect(relaxed.state.log).toEqual(normal.state.log);
+          expect(relaxed.asked).toEqual(normal.asked);
+          expect(relaxed.report).toEqual(normal.report);
+          expect(relaxed.state).toEqual(normal.state);
+          // The card shows for every wrong answer in relaxed mode, and the candle stays full.
+          expect(relaxed.cardsShown).toBe(relaxed.wrongs);
+          expect(relaxed.waxes.every((wax) => wax === MAX_WAX)).toBe(true);
+        },
+      ),
+      { numRuns: 40 },
+    );
   });
 });

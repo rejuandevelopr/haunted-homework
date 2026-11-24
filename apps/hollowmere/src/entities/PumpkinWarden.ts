@@ -271,13 +271,21 @@ export class PumpkinWarden {
     this.setActive(false);
   }
 
-  /** Back to the start: no cracks, no volley, upright, idle. */
-  reset(): void {
+  /**
+   * Cancels a volley in progress (the wind up and the throw), upright and idle again. Keeps the shell cracks.
+   * Relaxed_Mode switched on during the fight uses it (requirement 27.2). Event time.
+   */
+  calm(): void {
     cancelVolley(this.volley);
     this.throwLeft = 0;
     this.model.root.rotation.x = 0;
     this.windUp.stop();
     this.idle.reset().setEffectiveWeight(1).play();
+  }
+
+  /** Back to the start: no cracks, no volley, upright, idle. */
+  reset(): void {
+    this.calm();
     this.setCrackStage(0);
   }
 

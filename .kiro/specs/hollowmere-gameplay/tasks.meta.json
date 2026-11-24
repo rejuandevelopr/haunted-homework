@@ -1673,6 +1673,56 @@
         "chatSessionId": "sess_55de9d96-b9bd-4a03-afb7-4fbe9c3872c2",
         "timestamp": 1795547722090
       }
+    ],
+    "33.1 \"Relaxed mode\" switch in settings; skeleton cap 0, no seeds, no wax loss, explanation scale 1, ability row hidden; the card and its lock stay; switching on mid zone sets every enemy to `inactive`": [
+      {
+        "executionId": "1c452127-53f4-4cba-a23d-cc1f19badb33",
+        "chatSessionId": "sess_b6681252-04a1-426e-8081-2b209f05f783",
+        "timestamp": 1795548395946
+      },
+      {
+        "executionId": "1c452127-53f4-4cba-a23d-cc1f19badb33",
+        "chatSessionId": "sess_b6681252-04a1-426e-8081-2b209f05f783",
+        "timestamp": 1795548727620
+      }
+    ],
+    "33.2 Unit test that the session never receives the flag (scoring unchanged)": [
+      {
+        "executionId": "af72c74b-82ce-4a1e-94a2-ba6a6b618674",
+        "chatSessionId": "sess_b6681252-04a1-426e-8081-2b209f05f783",
+        "timestamp": 1795549244688
+      },
+      {
+        "executionId": "af72c74b-82ce-4a1e-94a2-ba6a6b618674",
+        "chatSessionId": "sess_b6681252-04a1-426e-8081-2b209f05f783",
+        "timestamp": 1795549523458
+      }
+    ],
+    "33.3 Visual: settings screenshot with the switch, compared with `gameplay.jpg` for style": [
+      {
+        "executionId": "af72c74b-82ce-4a1e-94a2-ba6a6b618674",
+        "chatSessionId": "sess_b6681252-04a1-426e-8081-2b209f05f783",
+        "timestamp": 1795549523932
+      }
+    ],
+    "33.4 End of task: app tests, app typecheck, commit \"33: relaxed mode\"": [
+      {
+        "executionId": "af72c74b-82ce-4a1e-94a2-ba6a6b618674",
+        "chatSessionId": "sess_b6681252-04a1-426e-8081-2b209f05f783",
+        "timestamp": 1795549534864
+      },
+      {
+        "executionId": "af72c74b-82ce-4a1e-94a2-ba6a6b618674",
+        "chatSessionId": "sess_b6681252-04a1-426e-8081-2b209f05f783",
+        "timestamp": 1795549583728
+      }
+    ],
+    "33. [SHOULD] Relaxed mode (Req 27.1 to 27.7) Visual": [
+      {
+        "executionId": "af72c74b-82ce-4a1e-94a2-ba6a6b618674",
+        "chatSessionId": "sess_b6681252-04a1-426e-8081-2b209f05f783",
+        "timestamp": 1795549583849
+      }
     ]
   }
 }
