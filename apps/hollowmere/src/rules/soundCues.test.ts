@@ -2,7 +2,16 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { AMBIENT_FILE, AMBIENT_VOLUME, CUE_VOLUME, SOUND_CUES, SOUND_FILES } from './soundCues';
+import {
+  AMBIENT_FILE,
+  AMBIENT_VOLUME,
+  CUE_PITCH_RANGE,
+  CUE_VOLUME,
+  pitchFor,
+  SOUND_CUES,
+  SOUND_FILES,
+  type SoundCue,
+} from './soundCues';
 
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const AUDIO_DIR = path.join(APP_DIR, 'public/audio');
@@ -28,6 +37,33 @@ describe('sound cues', () => {
     }
     expect(AMBIENT_VOLUME).toBeGreaterThan(0);
     expect(AMBIENT_VOLUME).toBeLessThan(CUE_VOLUME.shoot);
+  });
+
+  it('plays the shot at about half the volume of the other cues', () => {
+    const others = SOUND_CUES.filter((cue) => cue !== 'shoot').map((cue) => CUE_VOLUME[cue]);
+    const average = others.reduce((sum, volume) => sum + volume, 0) / others.length;
+    expect(CUE_VOLUME.shoot / average).toBeGreaterThan(0.4);
+    expect(CUE_VOLUME.shoot / average).toBeLessThan(0.6);
+    expect(CUE_VOLUME.shoot).toBeLessThan(Math.min(...others));
+  });
+
+  it('uses the soft pop for the shot, not the old shoot.ogg', () => {
+    expect(SOUND_FILES.shoot).toBe('shoot-pop.ogg');
+    expect(existsSync(path.join(AUDIO_DIR, 'shoot.ogg'))).toBe(false);
+  });
+
+  it('varies only the shot pitch, from 0.9 to 1.1', () => {
+    expect(Object.keys(CUE_PITCH_RANGE)).toEqual(['shoot']);
+    expect(pitchFor('shoot', 0)).toBeCloseTo(0.9, 10);
+    expect(pitchFor('shoot', 0.5)).toBeCloseTo(1, 10);
+    expect(pitchFor('shoot', 1)).toBeCloseTo(1.1, 10);
+    expect(pitchFor('shoot', 0.25)).toBeLessThan(pitchFor('shoot', 0.75));
+    // Out of range input is clamped, so the pitch never leaves 0.9 to 1.1.
+    expect(pitchFor('shoot', -3)).toBeCloseTo(0.9, 10);
+    expect(pitchFor('shoot', 7)).toBeCloseTo(1.1, 10);
+    for (const cue of SOUND_CUES.filter((c): c is Exclude<SoundCue, 'shoot'> => c !== 'shoot')) {
+      expect(pitchFor(cue, 0.1), cue).toBe(1);
+    }
   });
 
   it('has every file in public/audio and a row for it in ASSETS.md (requirement 24.9)', () => {

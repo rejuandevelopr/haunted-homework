@@ -61,7 +61,7 @@ Packs are unzipped into `asset-packs/` (not committed) and converted with `npm r
 
 | Asset | Source | License | Status | Used for |
 |---|---|---|---|---|
-| `apps/hollowmere/public/audio/shoot.ogg` | Kenney Impact Sounds 1.0 (https://kenney.nl/assets/impact-sounds), original `impactMetal_light_000.ogg` | CC0 | in game | Lantern Blaster shot (every accepted shot) |
+| `apps/hollowmere/public/audio/shoot-pop.ogg` | Kenney Interface Sounds 1.0 (https://kenney.nl/assets/interface-sounds), original `drop_001.ogg`. Replaces the earlier `shoot.ogg` (Impact Sounds `impactMetal_light_000.ogg`), which sounded too hard | CC0 | in game | Lantern Blaster shot (every accepted shot): a soft pop at 0.4 volume with a random pitch of 0.9 to 1.1 |
 | `apps/hollowmere/public/audio/hit.ogg` | Kenney Impact Sounds 1.0 (https://kenney.nl/assets/impact-sounds), original `impactPunch_medium_000.ogg` | CC0 | in game | Blaster hit on a skeleton |
 | `apps/hollowmere/public/audio/correct.ogg` | Kenney Interface Sounds 1.0 (https://kenney.nl/assets/interface-sounds), original `confirmation_002.ogg` | CC0 | in game | Correct answer |
 | `apps/hollowmere/public/audio/wrong.ogg` | Kenney Interface Sounds 1.0 (https://kenney.nl/assets/interface-sounds), original `error_001.ogg` | CC0 | in game | Wrong answer |

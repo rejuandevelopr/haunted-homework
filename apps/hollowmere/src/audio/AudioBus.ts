@@ -5,7 +5,9 @@ import { Howl, Howler } from 'howler';
 import {
   AMBIENT_FILE,
   AMBIENT_VOLUME,
+  CUE_PITCH_RANGE,
   CUE_VOLUME,
+  pitchFor,
   SOUND_CUES,
   SOUND_FILES,
   type SoundCue,
@@ -56,10 +58,13 @@ export class AudioBus {
     return true;
   }
 
-  /** Plays a cue once. Silent until the first `unlock`. */
+  /** Plays a cue once, at a slightly different pitch for cues with a pitch range. Silent until the first `unlock`. */
   play(cue: SoundCue): void {
     if (!this.started) return;
-    this.cues.get(cue)?.play();
+    const howl = this.cues.get(cue);
+    if (howl === undefined) return;
+    const id = howl.play();
+    if (CUE_PITCH_RANGE[cue] !== undefined) howl.rate(pitchFor(cue, Math.random()), id);
   }
 
   /** The player's volume setting, 0 to 1, for every sound at once. */
