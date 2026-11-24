@@ -977,6 +977,7 @@ export class Game {
     // menu covers the card, so a pause never gives a free dismissal (requirements 8.5, 8.9).
     if (this.screenState.name === 'explanation') cardLockRules.step(this.cardLock, realDt);
     blasterRules.step(this.blaster, realDt);
+    this.fireQueuedDigit();
     this.card?.setReady(cardLockRules.canDismiss(this.cardLock));
     // 3. scale: everything below that moves in the world runs on simulation time.
     const simDt = realDt * simScale(this.screenState.name, this.settings);
@@ -1119,14 +1120,42 @@ export class Game {
 
   /**
    * Digit 1 to 8 in play (requirement 5.7): fires at the Nth answer target from the left on screen.
-   * Without such a target the key does nothing and the blaster stays ready.
+   * Without such a target the key does nothing and the blaster stays ready. During the cooldown the press is
+   * queued instead of dropped, and `fireQueuedDigit` fires it when the cooldown ends.
    */
   private onDigit(n: number): void {
     if (this.screenState.name !== 'playing') return;
+    if (this.blaster.cooldown > 0) {
+      blasterRules.queueDigit(this.blaster, n);
+      return;
+    }
     const target = this.aim.nthFromLeft(this.targets, n);
     if (target < 0) return;
     if (!blasterRules.tryFire(this.blaster)) return;
     this.shoot(target);
+  }
+
+  /**
+   * Fires the oldest queued digit press once the cooldown is over (one shot per cooldown). The Nth target is
+   * picked now, from the targets of the last frame. A press with no such target is dropped and the next one is
+   * tried. Outside play the queue is emptied, so a press never fires after a pause or a card. A shot may answer
+   * the question, so a frame with a queued shot can allocate, like any shot.
+   */
+  private fireQueuedDigit(): void {
+    const blaster = this.blaster;
+    if (blaster.queuedCount === 0) return;
+    if (this.screenState.name !== 'playing') {
+      blasterRules.clearQueue(blaster);
+      return;
+    }
+    while (blaster.cooldown <= 0) {
+      const n = blasterRules.takeQueuedDigit(blaster);
+      if (n === 0) return;
+      const target = this.aim.nthFromLeft(this.targets, n);
+      if (target < 0) continue;
+      blasterRules.tryFire(blaster);
+      this.shoot(target);
+    }
   }
 
   /**
@@ -1160,6 +1189,8 @@ export class Game {
     const question = current.question;
     const types = this.forcedTypes ?? typesForNextPick(this.runProgress, checkAnswer(question, response).correct);
     const entry = this.host.answer(response, types);
+    // Presses queued for this question must not fire at the next one.
+    blasterRules.clearQueue(this.blaster);
     // Only an answer in quota counts for the zone (requirement 7.3). A met quota in Zones 1 to 3 starts the
     // zone change after the burst; level completion follows in task 16.
     const applied = applyAnswer(this.runProgress, entry.correct);

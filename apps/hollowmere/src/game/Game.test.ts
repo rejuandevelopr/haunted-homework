@@ -722,6 +722,72 @@ describe('Game Lantern Blaster', () => {
     expect(weapon.aimed).toBe(0);
   });
 
+  it('a digit pressed during the cooldown is queued and fires when the cooldown ends, not before', () => {
+    const { game, weapon } = makePlaying();
+    weapon.nth[2] = 5;
+    weapon.nth[3] = 6;
+    key(game, 'Digit2', '2');
+    expect(game.shots).toBe(1);
+    // Inside the cooldown: nothing fires yet.
+    game.frame(0.1);
+    key(game, 'Digit3', '3');
+    expect(game.shots).toBe(1);
+    game.frame(0.1);
+    expect(game.shots).toBe(1);
+    // The cooldown ends in this frame: the queued press fires at once, at the target it picks now.
+    game.frame(0.1);
+    expect(game.shots).toBe(2);
+    expect(game.lastShotTarget).toBe(6);
+    expect(weapon.recoils).toBe(2);
+    // One press, one shot.
+    for (let i = 0; i < 3; i++) game.frame(0.1);
+    expect(game.shots).toBe(2);
+  });
+
+  it('queued digits fire one per cooldown, in the order they were pressed', () => {
+    const { game, weapon } = makePlaying();
+    weapon.nth[1] = 4;
+    weapon.nth[2] = 5;
+    weapon.nth[3] = 6;
+    key(game, 'Digit1', '1');
+    key(game, 'Digit2', '2');
+    key(game, 'Digit3', '3');
+    expect(game.shots).toBe(1);
+    for (let i = 0; i < 3; i++) game.frame(0.1);
+    expect(game.shots).toBe(2);
+    expect(game.lastShotTarget).toBe(5);
+    for (let i = 0; i < 3; i++) game.frame(0.1);
+    expect(game.shots).toBe(3);
+    expect(game.lastShotTarget).toBe(6);
+  });
+
+  it('a queued digit with no target at fire time is dropped and does not use the cooldown', () => {
+    const { game, weapon } = makePlaying();
+    weapon.nth[1] = 4;
+    weapon.nth[2] = 5;
+    key(game, 'Digit1', '1');
+    key(game, 'Digit8', '8');
+    key(game, 'Digit2', '2');
+    for (let i = 0; i < 3; i++) game.frame(0.1);
+    // Digit 8 finds no target, so digit 2 fires in the same frame.
+    expect(game.shots).toBe(2);
+    expect(game.lastShotTarget).toBe(5);
+  });
+
+  it('queued digits are dropped when play stops, so nothing fires after a pause', async () => {
+    const { game, weapon } = makePlaying();
+    weapon.nth[1] = 4;
+    weapon.nth[2] = 5;
+    key(game, 'Digit1', '1');
+    key(game, 'Digit2', '2');
+    escape(game);
+    for (let i = 0; i < 5; i++) game.frame(0.1);
+    expect(game.shots).toBe(1);
+    await game.resume();
+    for (let i = 0; i < 5; i++) game.frame(0.1);
+    expect(game.shots).toBe(1);
+  });
+
   it('applies the held arrow keys to the player every frame', () => {
     const { game, weapon } = makePlaying();
     key(game, 'ArrowLeft');
