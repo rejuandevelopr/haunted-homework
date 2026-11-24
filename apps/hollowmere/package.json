@@ -13,6 +13,7 @@
     "check:prod": "node scripts/check-prod-bundle.mjs",
     "perf": "node scripts/perf.mjs",
     "alloc": "node scripts/alloc-check.mjs",
+    "level-run": "node scripts/level-run.mjs",
     "test": "vitest run"
   },
   "dependencies": {
