@@ -145,15 +145,16 @@ describe('MatchSpirits', () => {
     expect(spirits.visible).toBe(false);
   });
 
-  it('writes every label text unchanged with fillText only, numbered by position in its row (requirement 9.5)', () => {
+  it('writes every label text unchanged with fillText only, numbered with its digit key (requirement 9.5)', () => {
     const { spirits, calls } = make();
     const rightOrder = [2, 0, 3, 1];
     spirits.show({ pairs: PAIRS, rightOrder, highContrast: false });
     const texts = calls.filter((c) => c.name === 'fillText').map((c) => c.args[0] as string);
     const expected: string[] = [];
     const measure = spirits.atlas.measure;
+    // 4 pairs: the left spirits are keys 1 to 4, the right spirits keys 5 to 8, each in its own order.
     PAIRS.forEach((pair, i) => expected.push(String(i + 1), ...fitSign(pair.left, measure).lines));
-    rightOrder.forEach((j, p) => expected.push(String(p + 1), ...fitSign(PAIRS[j]!.right, measure).lines));
+    rightOrder.forEach((j, p) => expected.push(String(PAIRS.length + p + 1), ...fitSign(PAIRS[j]!.right, measure).lines));
     expect(texts).toEqual(expected);
     // Pack text never becomes markup: the angle brackets stay in the string.
     expect(texts.join(' ')).toContain('<b>8</b>');
@@ -239,23 +240,60 @@ describe('MatchSpirits', () => {
     }
   });
 
-  it('counts the left spirits for digit keys until one is selected, then the right spirits (requirement 9.9)', () => {
+  it('maps digit keys 1 to n to the left spirits and n + 1 to 2n to the right spirits, in every step (requirement 9.9)', () => {
     const { spirits } = make();
     const rightOrder = [3, 1, 0, 2];
     spirits.show({ pairs: PAIRS, rightOrder, highContrast: false });
     spirits.placeAt(0, 0, -6);
+    // Whatever the puzzle step, the same key picks the same spirit.
+    for (const puzzle of [createMatchPuzzle(4), shootLeft(createMatchPuzzle(4), 2), shootRight(shootLeft(createMatchPuzzle(4), 0), 1)]) {
+      spirits.setPuzzle(puzzle);
+      const set = createTargetSet();
+      spirits.writeTargets(set);
+      onScreen(set);
+      for (let n = 1; n <= 4; n++) expect(spirits.leftAt(set, nthFromLeft(set, n))).toBe(n - 1);
+      for (let n = 5; n <= 8; n++) expect(spirits.rightAt(set, nthFromLeft(set, n))).toBe(rightOrder[n - 5]);
+      expect(nthFromLeft(set, 9)).toBe(-1);
+    }
+  });
+
+  it('keeps the key order even when the screen order of the spirits differs', () => {
+    const { spirits } = make();
+    spirits.show({ pairs: PAIRS, rightOrder: [3, 1, 0, 2], highContrast: false });
+    spirits.placeAt(0, 0, -6);
+    const set = createTargetSet();
+    spirits.writeTargets(set);
+    onScreen(set);
+    // Put every right spirit left of every left spirit on screen: the keys do not follow screen x.
+    for (let t = 0; t < set.count; t++) set.screenX[t] = set.kind[t] === TargetKind.RightSpirit ? -1 + t * 0.01 : 0.5 + t * 0.01;
+    expect(spirits.leftAt(set, nthFromLeft(set, 1))).toBe(0);
+    expect(spirits.rightAt(set, nthFromLeft(set, 5))).toBe(3);
+  });
+
+  it('shows on each label the digit key of its spirit, left 1 to n, then right n + 1 to 2n', () => {
+    const { spirits, calls } = make();
+    spirits.show({ pairs: pairs(3), rightOrder: [2, 0, 1], highContrast: false });
+    const numbers = calls.filter((c) => c.name === 'fillText').map((c) => c.args[0] as string).filter((text) => /^\d$/.test(text));
+    expect(numbers).toEqual(['1', '2', '3', '4', '5', '6']);
+  });
+
+  it('with more pairs than half the keys, counts the left spirits until one is selected, then the right spirits', () => {
+    const { spirits } = make();
+    const rightOrder = [4, 2, 0, 3, 1];
+    spirits.show({ pairs: pairs(5), rightOrder, highContrast: false });
+    spirits.placeAt(0, 0, -6);
     let set = createTargetSet();
     spirits.writeTargets(set);
     onScreen(set);
-    for (let n = 1; n <= 4; n++) expect(spirits.leftAt(set, nthFromLeft(set, n))).toBe(n - 1);
-    expect(nthFromLeft(set, 5)).toBe(-1);
+    for (let n = 1; n <= 5; n++) expect(spirits.leftAt(set, nthFromLeft(set, n))).toBe(n - 1);
+    expect(nthFromLeft(set, 6)).toBe(-1);
 
-    spirits.setPuzzle(shootLeft(createMatchPuzzle(4), 2));
+    spirits.setPuzzle(shootLeft(createMatchPuzzle(5), 2));
     set = createTargetSet();
     spirits.writeTargets(set);
     onScreen(set);
-    for (let n = 1; n <= 4; n++) expect(spirits.rightAt(set, nthFromLeft(set, n))).toBe(rightOrder[n - 1]);
-    expect(nthFromLeft(set, 5)).toBe(-1);
+    for (let n = 1; n <= 5; n++) expect(spirits.rightAt(set, nthFromLeft(set, n))).toBe(rightOrder[n - 1]);
+    expect(nthFromLeft(set, 6)).toBe(-1);
     // Every spirit stays shootable with the blaster: a left spirit is still a left spirit target.
     expect(spirits.leftAt(set, 0)).toBe(0);
   });

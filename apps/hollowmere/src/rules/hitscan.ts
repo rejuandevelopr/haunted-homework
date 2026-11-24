@@ -21,8 +21,16 @@ export interface TargetSet {
   /** Written by the view after projection to the screen. */
   readonly screenX: Float32Array;
   readonly onScreen: Uint8Array;
-  /** 1 for wisps, candles and spirits: the targets the digit keys can pick. */
+  /**
+   * What the digit keys can do with the target: 0 not a digit target, 1 a digit target counted by screen
+   * position from the left (wisps, candles), `fixedDigit(k)` a digit target that always answers digit key k.
+   */
   readonly answerTarget: Uint8Array;
+}
+
+/** The `answerTarget` value of a target that always answers digit key `k` (1 or more), whatever its place on screen. */
+export function fixedDigit(k: number): number {
+  return k + 1;
 }
 
 export function createTargetSet(): TargetSet {
@@ -87,13 +95,19 @@ const sortBuffer = new Uint8Array(MAX_TARGETS);
 /**
  * The Nth answer target counted from the left of the screen, or -1 (requirements 5.7 and 9.9).
  * `n` is 1 based. Only entries with `answerTarget` and `onScreen` set count. Ties in `screenX` go to the lower index.
+ * An entry made with `fixedDigit(k)` answers key k and is left out of the counting by screen position.
  */
 export function nthFromLeft(set: TargetSet, n: number): number {
   if (!Number.isInteger(n) || n < 1) return -1;
   const total = set.count < MAX_TARGETS ? set.count : MAX_TARGETS;
   let size = 0;
   for (let i = 0; i < total; i++) {
-    if (set.answerTarget[i] !== 1 || set.onScreen[i] !== 1) continue;
+    const kind = set.answerTarget[i]!;
+    if (kind === 0 || set.onScreen[i] !== 1) continue;
+    if (kind !== 1) {
+      if (kind === fixedDigit(n)) return i;
+      continue;
+    }
     const key = set.screenX[i]!;
     let j = size;
     while (j > 0 && set.screenX[sortBuffer[j - 1]!]! > key) {

@@ -17,13 +17,14 @@
 // because an order and a match question are never on screen together; this entity redraws every slot it uses
 // when a question is shown.
 //
-// Digit keys (requirement 9.9). The design says the keys count all spirits left to right, but 8 pairs make 16
-// spirits and only 8 keys. So the digit key targets depend on the step of the puzzle: while no left spirit is
-// selected, the left spirits are the answer targets (keys 1 to n pick the Nth left spirit, which selects it or
-// releases its chain); while a left spirit is selected, the right spirits are the answer targets (keys 1 to n
-// pick the Nth right spirit, which chains it). Every spirit stays shootable with the blaster at all times. The
-// number on a label is the position of its spirit in its own row, so the digit a player presses is the number
-// printed on the spirit in the active row.
+// Digit keys (requirement 9.9). A keyboard only player can follow one fixed order: the left spirits are keys 1
+// to n from left to right, then the right spirits are keys n + 1 to 2n from left to right. The number on each
+// label is its key and never changes while the question is shown. That works while every spirit has a key,
+// that is up to 4 pairs (`MAX_DIGIT_KEYS` keys). With 5 to 8 pairs there are more spirits than keys, so the
+// keys follow the step of the puzzle instead: while no left spirit is selected, keys 1 to n pick the Nth left
+// spirit (select it or release its chain); while one is selected, keys 1 to n pick the Nth right spirit (chain
+// it). Each label then shows the position of its spirit in its own row, which is the key of the active row.
+// Every spirit stays shootable with the blaster at all times.
 //
 // The entity is a view. `rules/matchPuzzle` owns the puzzle (`shootLeft`, `shootRight`, `matchResponse`,
 // `resetMatchPuzzle`); the presenter passes the new state to `setPuzzle` after every shot and calls `reset`
@@ -48,7 +49,7 @@ import {
 } from 'three';
 import { paletteColor } from '../render/palette';
 import { getToonMaterial } from '../render/toonMaterials';
-import { MAX_TARGETS, TargetKind, type TargetSet } from '../rules/hitscan';
+import { MAX_TARGETS, TargetKind, fixedDigit, type TargetSet } from '../rules/hitscan';
 import type { MatchPair, MatchPuzzle } from '../rules/matchPuzzle';
 import { SIGN_ATLAS_SLOTS, signSlotUv, type SignUv } from '../rules/signAtlas';
 import { SignAtlas } from './SignAtlas';
@@ -58,6 +59,8 @@ import { SIGN_FORWARD, SIGN_TOP_BELOW, WISP_BODY_RADIUS, buildWispBodyGeometry, 
 export const MAX_SPIRIT_PAIRS = 8;
 /** Spirits, and so labels and body instances, at the most: one left and one right per pair. */
 export const MAX_SPIRITS = MAX_SPIRIT_PAIRS * 2;
+/** Digit keys 1 to 8 (`InputRouter`). With at most this many spirits each one has its own key. */
+export const MAX_DIGIT_KEYS = 8;
 /** Chain links in the one instanced chain mesh: up to 8 bindings of up to 8 links. */
 export const CHAIN_LINK_CAPACITY = 64;
 export const LINKS_PER_CHAIN = CHAIN_LINK_CAPACITY / MAX_SPIRIT_PAIRS;
@@ -167,6 +170,8 @@ export class MatchSpirits {
   private readonly baseY = new Float32Array(MAX_SPIRITS);
   /** Current local y of each body, with the bob. */
   private readonly curY = new Float32Array(MAX_SPIRITS);
+  /** The digit key of each instance (1 to 8), or 0 when the keys follow the step of the puzzle (5 to 8 pairs). */
+  private readonly digitKey = new Uint8Array(MAX_SPIRITS);
   /** Label size in meters per instance. */
   private readonly labelW = new Float32Array(MAX_SPIRITS);
   private readonly labelH = new Float32Array(MAX_SPIRITS);
@@ -308,8 +313,12 @@ export class MatchSpirits {
     for (let i = 0; i < MAX_SPIRITS; i++) {
       if (i >= 2 * n) this.atlas.clearSlot(i);
     }
-    const draw = (instance: number, position: number, text: string, y: number): void => {
-      const layout = this.atlas.drawNumberedSign(instance, String(position + 1), text, options.highContrast);
+    // One fixed key per spirit when every spirit has a key: left spirits 1 to n, right spirits n + 1 to 2n.
+    const fixedKeys = 2 * n <= MAX_DIGIT_KEYS;
+    this.digitKey.fill(0);
+    const draw = (instance: number, position: number, text: string, y: number, key: number): void => {
+      this.digitKey[instance] = fixedKeys ? key : 0;
+      const layout = this.atlas.drawNumberedSign(instance, String(fixedKeys ? key : position + 1), text, options.highContrast);
       // Keep the readable text height unless the label would be wider than the spacing allows.
       const metersPerPx = Math.min(layout.metersPerPx, maxLabelWidth / layout.widthPx);
       this.labelW[instance] = layout.widthPx * metersPerPx;
@@ -319,10 +328,10 @@ export class MatchSpirits {
       this.baseX[instance] = (position - (n - 1) / 2) * spacing;
       this.baseY[instance] = y;
     };
-    for (let i = 0; i < n; i++) draw(i, i, options.pairs[i]!.left, LEFT_ROW_Y);
+    for (let i = 0; i < n; i++) draw(i, i, options.pairs[i]!.left, LEFT_ROW_Y, i + 1);
     for (let p = 0; p < n; p++) {
       const j = order[p]!;
-      draw(n + j, p, options.pairs[j]!.right, RIGHT_ROW_Y);
+      draw(n + j, p, options.pairs[j]!.right, RIGHT_ROW_Y, n + p + 1);
     }
     this.atlas.commit();
     this.labelUv.needsUpdate = true;
@@ -505,7 +514,8 @@ export class MatchSpirits {
 
   /**
    * Appends one sphere per spirit to the target set: `TargetKind.LeftSpirit` or `TargetKind.RightSpirit`, `ref`
-   * = pair index. Every spirit is shootable. Only the row of the current step is a digit key target: the left
+   * = pair index. Every spirit is shootable. With up to 4 pairs every spirit answers its own fixed digit key (left
+   * 1 to n, right n + 1 to 2n). With more pairs only the row of the current step is a digit key target: the left
    * spirits while no left spirit is selected, the right spirits while one is (see the file header). Allocation free.
    */
   writeTargets(set: TargetSet): void {
@@ -523,7 +533,8 @@ export class MatchSpirits {
       set.radius[t] = SPIRIT_HIT_RADIUS;
       set.kind[t] = isLeft ? TargetKind.LeftSpirit : TargetKind.RightSpirit;
       set.ref[t] = isLeft ? i : i - n;
-      set.answerTarget[t] = isLeft ? leftKeys : 1 - leftKeys;
+      const key = this.digitKey[i]!;
+      set.answerTarget[t] = key > 0 ? fixedDigit(key) : isLeft ? leftKeys : 1 - leftKeys;
       set.onScreen[t] = 0;
       set.count = t + 1;
     }

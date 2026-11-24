@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MAX_TARGETS, TargetKind, createTargetSet, firstHit, nthFromLeft, type TargetSet } from './hitscan';
+import { MAX_TARGETS, TargetKind, createTargetSet, firstHit, fixedDigit, nthFromLeft, type TargetSet } from './hitscan';
 
 interface Sphere {
   readonly x: number;
@@ -156,5 +156,29 @@ describe('hitscan unit', () => {
     expect(nthFromLeft(set, 0)).toBe(-1);
     expect(nthFromLeft(set, 1.5)).toBe(-1);
     expect(nthFromLeft(set, 2)).toBe(-1);
+  });
+});
+
+describe('nthFromLeft with fixed digit targets', () => {
+  it('a fixed digit target answers its own key whatever its screen position, and is left out of the screen count', () => {
+    const set = createTargetSet();
+    // Entry 0 is fixed to key 3 and sits farthest left. Entries 1 and 2 count by screen position.
+    const entries: readonly [number, number][] = [
+      [-0.9, fixedDigit(3)],
+      [0.2, 1],
+      [0.6, 1],
+    ];
+    entries.forEach(([screenX, answerTarget], i) => {
+      set.kind[i] = TargetKind.Wisp;
+      set.screenX[i] = screenX;
+      set.onScreen[i] = 1;
+      set.answerTarget[i] = answerTarget;
+    });
+    set.count = 3;
+    expect(nthFromLeft(set, 3)).toBe(0);
+    expect(nthFromLeft(set, 1)).toBe(1);
+    expect(nthFromLeft(set, 2)).toBe(2);
+    set.onScreen[0] = 0;
+    expect(nthFromLeft(set, 3)).toBe(-1);
   });
 });
