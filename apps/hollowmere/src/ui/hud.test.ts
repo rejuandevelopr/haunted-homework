@@ -271,6 +271,16 @@ describe('Hud source and stylesheet', () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*#hud \.hud-radio\.is-speaking\s*\{\s*animation:\s*none/);
   });
 
+  it('moves the subtitle under the question scroll with one class while the card is open (requirements 17.7, 17.8)', () => {
+    const css = stripComments(readFileSync(path.join(UI_DIR, 'hud.css'), 'utf8'));
+    // Closed: above the bottom center. Open: a top offset and no bottom anchor, so the band clears the card.
+    expect(css).toMatch(/\.hud-subtitle\s*\{[^}]*bottom:\s*calc\(var\(--hud-unit\) \* 11\.5\)/);
+    expect(css).toMatch(/#hud\.is-subtitle-raised \.hud-subtitle\s*\{[^}]*top:[^}]*bottom:\s*auto/);
+    const code = stripComments(readFileSync(path.join(UI_DIR, 'Hud.ts'), 'utf8'));
+    expect(code).toMatch(/setSubtitleRaised\(raised: boolean\)[\s\S]*?if \(raised === this\.lastRaised\) return;/);
+    expect(code).toContain("classList.toggle('is-subtitle-raised', raised)");
+  });
+
   it('uses palette variables for every color and the HUD fonts (requirement 17.10)', () => {
     const css = stripComments(readFileSync(path.join(UI_DIR, 'hud.css'), 'utf8'));
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

@@ -53,6 +53,7 @@ interface HudRecord {
   boss: number | null | undefined;
   crosshair: boolean | null;
   subtitle: string | null | undefined;
+  raised: boolean | null;
   radio: boolean | null;
   dim: boolean | null;
   calls: number;
@@ -68,6 +69,7 @@ function fakeHud(): { hud: GameHud; seen: HudRecord } {
     boss: undefined,
     crosshair: null,
     subtitle: undefined,
+    raised: null,
     radio: null,
     dim: null,
     calls: 0,
@@ -104,6 +106,10 @@ function fakeHud(): { hud: GameHud; seen: HudRecord } {
     setSubtitle: (text) => {
       seen.calls += 1;
       seen.subtitle = text;
+    },
+    setSubtitleRaised: (raised) => {
+      seen.calls += 1;
+      seen.raised = raised;
     },
     setRadio: (speaking) => {
       seen.calls += 1;
@@ -2619,6 +2625,26 @@ describe('Game narrator lines (requirement 25)', () => {
     // The card has the teaching; the roast is not in it.
     expect(seen.cardContent?.feedback).toBeTruthy();
     expect(JSON.stringify(seen.cardContent)).not.toContain(shown[0] ?? 'no roast');
+  });
+
+  it('the subtitle band moves up while the explanation card is open and comes back when it is dismissed', () => {
+    const { game, weapon, hud } = makeAnswering();
+    game.frame(0.1);
+    expect(hud.raised).toBe(false);
+
+    weapon.hit = wrongOption(game);
+    click(game);
+    game.frame(0.1);
+    expect(game.screen).toBe('explanation');
+    expect(hud.raised).toBe(true);
+
+    // Still raised once the lock is over and until a key dismisses the card.
+    for (let i = 0; i < 20; i++) game.frame(0.1);
+    expect(hud.raised).toBe(true);
+    key(game, 'Space', ' ');
+    expect(game.screen).toBe('playing');
+    game.frame(0.1);
+    expect(hud.raised).toBe(false);
   });
 
   it('a streak of 3 adds a streak line after the third right answer', () => {

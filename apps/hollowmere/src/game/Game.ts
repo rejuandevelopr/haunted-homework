@@ -112,6 +112,7 @@ export type GameHud = Pick<
   | 'setBoss'
   | 'setCrosshair'
   | 'setSubtitle'
+  | 'setSubtitleRaised'
   | 'setRadio'
   | 'setDim'
 >;
@@ -973,6 +974,9 @@ export class Game {
     // The "Subtitles" setting only hides the bar. The queue keeps its timing and the radio still pulses while
     // Mortimer speaks, so the lines replay the same with the switch on or off (requirements 25.8, 25.14).
     hud.setSubtitle(this.settings.subtitles ? this.subtitleText : null);
+    // While the explanation card is open the band moves up under the question scroll, so it never covers
+    // the card (requirements 17.8, 25.7). The card lock holds the card open state.
+    hud.setSubtitleRaised(this.cardLock.shown);
     hud.setRadio(this.subtitleText !== null);
     // The veil is on exactly while the candle is dimming (requirement 11.6).
     hud.setDim(this.candle.phase === 'dimming');

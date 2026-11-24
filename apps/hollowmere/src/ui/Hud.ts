@@ -59,6 +59,8 @@ export class Hud {
   private readonly score: HTMLElement;
   private readonly crosshair: HTMLElement;
   private readonly subtitle: HTMLElement;
+  /** The top center block (boss bar and question scroll), the anchor of a raised subtitle band. */
+  private readonly top: HTMLElement;
   private readonly radio: HTMLElement;
   private readonly dim: HTMLElement;
 
@@ -83,6 +85,8 @@ export class Hud {
   private lastDim = false;
   /** The radio starts still: the markup has no `is-speaking` class. */
   private lastRadio = false;
+  /** The subtitle band starts above the bottom center: no `is-subtitle-raised` class. */
+  private lastRaised = false;
 
   constructor(parent: HTMLElement = document.body, state: HudState = MOCK_HUD_STATE) {
     this.root = document.createElement('div');
@@ -115,6 +119,9 @@ export class Hud {
     this.score = this.hook('score');
     this.crosshair = this.hook('crosshair');
     this.subtitle = this.hook('subtitle');
+    const top = this.root.querySelector<HTMLElement>('.hud-top');
+    if (!top) throw new Error('HUD markup is missing the top center block');
+    this.top = top;
     this.radio = this.hook('radio');
     this.dim = this.hook('dim');
 
@@ -251,6 +258,22 @@ export class Hud {
     this.lastSubtitle = value;
     this.subtitle.textContent = value ?? '';
     this.subtitle.hidden = value === null;
+  }
+
+  /**
+   * Moves the subtitle band under the question scroll while the explanation card is open, so the band never
+   * covers the card (requirements 17.8, 25.7). Off puts it back above the bottom center. Change only: the
+   * class is toggled and the scroll's bottom edge is read once per open, never per frame (requirement 17.7).
+   * When the HUD has no layout (hidden, or a test DOM) the stylesheet's fallback offset applies.
+   */
+  setSubtitleRaised(raised: boolean): void {
+    if (raised === this.lastRaised) return;
+    this.lastRaised = raised;
+    this.root.classList.toggle('is-subtitle-raised', raised);
+    if (!raised) return;
+    const bottom = this.top.getBoundingClientRect().bottom;
+    if (bottom > 0) this.root.style.setProperty('--hud-subtitle-top', `${bottom}px`);
+    else this.root.style.removeProperty('--hud-subtitle-top');
   }
 
   /** The radio icon at the bottom left pulses while Mortimer speaks (requirement 25.14). */

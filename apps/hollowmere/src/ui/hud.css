@@ -583,6 +583,14 @@
   text-align: center;
 }
 
+/* While the explanation card is open, the band sits just under the question scroll, so it never covers the
+   card, the scroll or the wisps at chest height. `Hud.setSubtitleRaised` sets `--hud-subtitle-top` to the
+   scroll's bottom edge when the card opens; the fallback is a two line scroll. */
+#hud.is-subtitle-raised .hud-subtitle {
+  top: calc(var(--hud-subtitle-top, calc(var(--hud-unit) * 17)) + var(--hud-unit) * 1.4);
+  bottom: auto;
+}
+
 /* ---------- Mortimer's radio, bottom left above the candle badge ---------- */
 
 #hud .hud-radio {
