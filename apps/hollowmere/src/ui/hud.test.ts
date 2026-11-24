@@ -298,6 +298,35 @@ describe('Hud source and stylesheet', () => {
     expect(css).toContain("'Special Elite'");
     expect(css).toContain("'Barlow Condensed'");
   });
+
+  it('has a hidden, decorative hit marker at the crosshair, beside the crosshair (requirement 24.1)', () => {
+    const out = renderHudMarkup(MOCK_HUD_STATE);
+    const marker = tagOf(out, 'hit-marker');
+    expect(marker).toContain('class="hud-hit-marker"');
+    expect(marker).toContain('aria-hidden="true"');
+    expect(marker).toContain(' hidden');
+    // A sibling of the crosshair, not inside it: the crosshair hiding never decides the marker.
+    expect(out.indexOf(marker)).toBeGreaterThan(out.indexOf(tagOf(out, 'crosshair')));
+    const css = stripComments(readFileSync(path.join(UI_DIR, 'hud.css'), 'utf8'));
+    expect(css).toMatch(/\.hud-hit-marker\s*\{[^}]*left:\s*50%;[^}]*top:\s*50%/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*#hud \.hud-hit-marker\s*\{\s*animation:\s*none/);
+  });
+
+  it('shows the hit marker and the candle bar flash through change only setters (requirements 17.7, 24.1, 24.8)', () => {
+    const code = stripComments(readFileSync(path.join(UI_DIR, 'Hud.ts'), 'utf8'));
+    expect(code).toMatch(/setHitMarker\(visible: boolean\)[\s\S]*?if \(visible === this\.lastHitMarker\) return;/);
+    expect(code).toContain('this.hitMarker.hidden = !visible');
+    expect(code).toMatch(/setWaxFlash\(on: boolean\)[\s\S]*?if \(on === this\.lastWaxFlash\) return;/);
+    expect(code).toContain("this.waxBar.classList.toggle('is-flash', on)");
+    // The HUD has no timers: `Game` owns the 0.15 s and 0.4 s.
+    expect(code).not.toMatch(/setTimeout|setInterval|requestAnimationFrame/);
+  });
+
+  it('flashes the candle bar with palette colors only (requirement 24.8)', () => {
+    const css = stripComments(readFileSync(path.join(UI_DIR, 'hud.css'), 'utf8'));
+    expect(css).toMatch(/\.hud-bar\.is-flash\s*\{[^}]*background:\s*var\(--hlk-blood-candy\)/);
+    expect(css).toMatch(/\.hud-bar\.is-flash \.hud-bar-fill\s*\{[^}]*background:\s*var\(--hlk-bone\)/);
+  });
 });
 
 describe('ZONE_GOALS', () => {

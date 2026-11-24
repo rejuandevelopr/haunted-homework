@@ -1,5 +1,5 @@
 import * as fc from 'fast-check';
-import { Matrix4, Vector3, type InstancedBufferAttribute } from 'three';
+import { Color, Matrix4, Vector3, type InstancedBufferAttribute } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PALETTE } from '../render/palette';
 import { createTargetSet, MAX_TARGETS, nthFromLeft, TargetKind } from '../rules/hitscan';
@@ -12,6 +12,7 @@ import {
   OrderCandles,
   SHELF_HEIGHT,
   TAG_METERS_PER_PX,
+  WAX_FLASH_BOOST,
   WAX_HEIGHT,
   type CandleOrigin,
 } from './OrderCandles';
@@ -283,6 +284,35 @@ describe('OrderCandles', () => {
     row.show({ items: items(4), highContrast: false });
     expect(row.litCount).toBe(0);
     for (let i = 0; i < 4; i++) expect(flameScale(row, i).y).toBe(0);
+  });
+
+  it('draws a flashing candle brighter than white through its instance color, and puts it back (requirement 24.1)', () => {
+    const { row } = make();
+    row.show({ items: items(3), highContrast: false });
+    const rest = new Color();
+    row.wax.getColorAt(1, rest);
+    expect([rest.r, rest.g, rest.b]).toEqual([1, 1, 1]);
+    row.setHitFlash(1, true);
+    expect(row.flashingItem).toBe(1);
+    const flash = new Color();
+    row.wax.getColorAt(1, flash);
+    // The mist wax times this goes past white; the neighbours stay at rest.
+    expect(flash.r).toBeGreaterThan(WAX_FLASH_BOOST * 0.5);
+    expect(Math.min(flash.r, flash.g, flash.b)).toBeGreaterThan(1.5);
+    const other = new Color();
+    row.wax.getColorAt(0, other);
+    expect(other.r).toBe(1);
+    row.setHitFlash(1, false);
+    expect(row.flashingItem).toBe(-1);
+    row.wax.getColorAt(1, rest);
+    expect([rest.r, rest.g, rest.b]).toEqual([1, 1, 1]);
+    // A candle that is not shown does nothing, and a new question starts with no flash.
+    row.setHitFlash(7, true);
+    row.setHitFlash(2, true);
+    row.show({ items: items(3), highContrast: false });
+    expect(row.flashingItem).toBe(-1);
+    row.wax.getColorAt(2, rest);
+    expect(rest.r).toBe(1);
   });
 
   it('gives the position of a flame for the smoke puff', () => {

@@ -49,6 +49,7 @@ import {
 } from 'three';
 import { paletteColor } from '../render/palette';
 import { getToonMaterial } from '../render/toonMaterials';
+import { HIT_FLASH_TOKEN } from '../rules/hitFeedback';
 import { MAX_TARGETS, TargetKind, fixedDigit, type TargetSet } from '../rules/hitscan';
 import type { MatchPair, MatchPuzzle } from '../rules/matchPuzzle';
 import { SIGN_ATLAS_SLOTS, signSlotUv, type SignUv } from '../rules/signAtlas';
@@ -209,6 +210,9 @@ export class MatchSpirits {
   private readonly selectColor = paletteColor('candle');
   private readonly pulseColor = paletteColor('pumpkin');
   private readonly color = new Color();
+  private readonly flashColor = paletteColor(HIT_FLASH_TOKEN);
+  /** The instance drawn white for the hit flash (requirement 24.1), or -1. Left i: i, right j: n + j. */
+  private flashInstance = -1;
 
   /** @param atlas Needs 16 slots. Tests pass one on a stand in canvas. */
   constructor(atlas: SignAtlas = new SignAtlas(undefined, SIGN_ATLAS_SLOTS)) {
@@ -339,6 +343,7 @@ export class MatchSpirits {
     this.active = n;
     this.clock = 0;
     this.selected = -1;
+    this.flashInstance = -1;
     this.boundRight.fill(-1);
     this.rightBound.fill(0);
     this.chainAge.fill(0);
@@ -354,6 +359,7 @@ export class MatchSpirits {
     this.active = 0;
     this.clock = 0;
     this.selected = -1;
+    this.flashInstance = -1;
     this.boundRight.fill(-1);
     this.rightBound.fill(0);
     this.chainAge.fill(0);
@@ -415,6 +421,19 @@ export class MatchSpirits {
     this.writeFrame();
   }
 
+  /**
+   * The hit flash (requirement 24.1): spirit `pair` of the left row (or the right row with `right`) is drawn white
+   * through its instance color while `on`, and goes back to its puzzle color when off. `Game` times it (0.1 s).
+   * One spirit flashes at a time. A spirit that is not shown does nothing. Allocation free.
+   */
+  setHitFlash(right: boolean, pair: number, on: boolean): void {
+    const n = this.active;
+    if (!Number.isInteger(pair) || pair < 0 || pair >= n) return;
+    const instance = right ? n + pair : pair;
+    this.flashInstance = on ? instance : -1;
+    this.applyColors();
+  }
+
   /** The instance colors from the puzzle: mist, slime for a bound spirit. The selected one is colored by the pulse. */
   private applyColors(): void {
     const n = this.active;
@@ -423,14 +442,21 @@ export class MatchSpirits {
       this.bodies.setColorAt(n + i, this.rightBound[i] === 1 ? this.boundColor : this.unboundColor);
     }
     if (this.selected >= 0) this.writeSelectionColor();
+    else this.writeFlashColor();
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
   }
 
-  /** Candle to pumpkin with the pulse, on the selected spirit. */
+  /** Candle to pumpkin with the pulse, on the selected spirit. The white of the hit flash wins over it. */
   private writeSelectionColor(): void {
     const wave = 0.5 + 0.5 * Math.sin(this.clock * SELECT_PULSE_SPEED);
     this.bodies.setColorAt(this.selected, this.color.copy(this.selectColor).lerp(this.pulseColor, wave));
+    this.writeFlashColor();
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
+  }
+
+  /** The spirit that flashes is white. */
+  private writeFlashColor(): void {
+    if (this.flashInstance >= 0) this.bodies.setColorAt(this.flashInstance, this.flashColor);
   }
 
   /** Writes the body, label and hit sphere of every spirit, then the chain links. */

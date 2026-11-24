@@ -2,6 +2,7 @@ import * as fc from 'fast-check';
 import { Color, Matrix4, Vector3, type InstancedBufferAttribute } from 'three';
 import { describe, expect, it } from 'vitest';
 import { paletteColor } from '../render/palette';
+import { HIT_FLASH_TOKEN } from '../rules/hitFeedback';
 import { createTargetSet, MAX_TARGETS, nthFromLeft, TargetKind, type TargetSet } from '../rules/hitscan';
 import { createMatchPuzzle, resetMatchPuzzle, shootLeft, shootRight, type MatchPair, type MatchPuzzle } from '../rules/matchPuzzle';
 import { SIGN_ATLAS_SLOTS, SIGN_SLOTS, signSlotUv, type SignUv } from '../rules/signAtlas';
@@ -428,6 +429,35 @@ describe('MatchSpirits', () => {
     spirits.update(0.05);
     expect(decomposed(spirits.bodies, 1).scale.x).toBeCloseTo(1, 6);
     expect(sameColor(colorOf(spirits, 1), paletteColor('mist'))).toBe(true);
+  });
+
+  it('draws a flashing spirit white through its instance color, over the selection pulse, and puts it back (requirement 24.1)', () => {
+    const { spirits } = make();
+    spirits.show({ pairs: pairs(3), highContrast: false });
+    const mist = paletteColor('mist');
+    const flash = paletteColor(HIT_FLASH_TOKEN);
+    // A right spirit: instance 3 + 2.
+    spirits.setHitFlash(true, 2, true);
+    expect(sameColor(colorOf(spirits, 3 + 2), flash)).toBe(true);
+    expect(sameColor(colorOf(spirits, 2), mist)).toBe(true);
+    spirits.setHitFlash(true, 2, false);
+    expect(sameColor(colorOf(spirits, 3 + 2), mist)).toBe(true);
+
+    // A left spirit that the shot selected: the white wins over the pulse while it flashes, then the pulse returns.
+    spirits.setPuzzle(shootLeft(createMatchPuzzle(3), 1));
+    spirits.setHitFlash(false, 1, true);
+    for (let i = 0; i < 10; i++) {
+      spirits.update(1 / 30);
+      expect(sameColor(colorOf(spirits, 1), flash)).toBe(true);
+    }
+    spirits.setHitFlash(false, 1, false);
+    expect(sameColor(colorOf(spirits, 1), flash)).toBe(false);
+
+    // A spirit that is not shown does nothing, and a new question starts with no flash.
+    spirits.setHitFlash(false, 7, true);
+    spirits.setHitFlash(true, 0, true);
+    spirits.show({ pairs: pairs(3), highContrast: false });
+    expect(sameColor(colorOf(spirits, 3), mist)).toBe(true);
   });
 
   it('does not pulse while time stands still', () => {

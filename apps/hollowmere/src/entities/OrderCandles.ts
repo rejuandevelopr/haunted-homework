@@ -16,6 +16,7 @@
 // and allocate nothing.
 import {
   BoxGeometry,
+  Color,
   CylinderGeometry,
   DynamicDrawUsage,
   Group,
@@ -34,6 +35,7 @@ import {
 } from 'three';
 import { paletteColor } from '../render/palette';
 import { getToonMaterial } from '../render/toonMaterials';
+import { HIT_FLASH_TOKEN } from '../rules/hitFeedback';
 import { MAX_TARGETS, TargetKind, type TargetSet } from '../rules/hitscan';
 import { SIGN_SLOTS, signSlotUv, type SignUv } from '../rules/signAtlas';
 import { SIGN_SLOT_WIDTH_PX } from '../rules/signLayout';
@@ -80,6 +82,12 @@ const FLARE_DECAY = 4;
 /** Lit flames flicker by this share of their size, at about 1.8 turns per second. */
 const FLICKER = 0.08;
 const FLICKER_SPEED = 11;
+
+/**
+ * The wax is mist colored and the instance color multiplies it, so a plain white instance color leaves it as it
+ * is. The hit flash (requirement 24.1) uses the flash token times this, which takes the wax past white.
+ */
+export const WAX_FLASH_BOOST = 3;
 
 /** The items of one `order` question and the signs style. */
 export interface OrderCandlesShowOptions {
@@ -136,6 +144,11 @@ export class OrderCandles {
   /** Extra flame size right after lighting, 1 down to 0. */
   private readonly flare = new Float32Array(MAX_CANDLES);
   private clock = 0;
+  /** The candle whose wax is drawn white for the hit flash, or -1. */
+  private flashItem = -1;
+  /** The wax at rest (the instance color is the identity) and at the top of the hit flash. */
+  private readonly waxColor = new Color(1, 1, 1);
+  private readonly flashColor = paletteColor(HIT_FLASH_TOKEN).multiplyScalar(WAX_FLASH_BOOST);
 
   /** Placement: ground point and yaw of the row. */
   private ox = 0;
@@ -163,6 +176,8 @@ export class OrderCandles {
 
     this.wax = new InstancedMesh(new CylinderGeometry(1, 1, 1, 8), createWaxMaterial(), MAX_CANDLES);
     this.wax.name = 'candle-wax';
+    // Creates the instance color buffer now, so `show` and the hit flash never allocate it.
+    for (let i = 0; i < MAX_CANDLES; i++) this.wax.setColorAt(i, this.waxColor);
     this.flames = new InstancedMesh(new SphereGeometry(0.5, 6, 4), createFlameMaterial(), MAX_CANDLES);
     this.flames.name = 'candle-flames';
 
@@ -238,10 +253,12 @@ export class OrderCandles {
       this.hide();
       return;
     }
+    this.flashItem = -1;
     for (let i = 0; i < MAX_CANDLES; i++) {
       this.burning[i] = 0;
       this.level[i] = 0;
       this.flare[i] = 0;
+      this.wax.setColorAt(i, this.waxColor);
       if (i >= n) {
         this.atlas.clearSlot(i);
         continue;
@@ -262,6 +279,7 @@ export class OrderCandles {
     this.atlas.commit();
     this.tagUv.needsUpdate = true;
     this.wax.instanceMatrix.needsUpdate = true;
+    if (this.wax.instanceColor) this.wax.instanceColor.needsUpdate = true;
     this.tags.instanceMatrix.needsUpdate = true;
 
     this.shelf.scale.set((n - 1) * CANDLE_SPACING + 2 * SHELF_MARGIN, SHELF_HEIGHT, SHELF_DEPTH);
@@ -277,10 +295,28 @@ export class OrderCandles {
     this.writeFlames();
   }
 
+  /**
+   * The hit flash (requirement 24.1): the wax of candle `item` is drawn white through its instance color while
+   * `on`, and goes back to mist when off. `Game` times it (0.1 s). One candle flashes at a time. A candle that
+   * is not shown does nothing. Allocation free.
+   */
+  setHitFlash(item: number, on: boolean): void {
+    if (!Number.isInteger(item) || item < 0 || item >= this.active) return;
+    this.flashItem = on ? item : -1;
+    this.wax.setColorAt(item, on ? this.flashColor : this.waxColor);
+    if (this.wax.instanceColor) this.wax.instanceColor.needsUpdate = true;
+  }
+
+  /** The candle whose wax flashes now, or -1. */
+  get flashingItem(): number {
+    return this.flashItem;
+  }
+
   /** Removes the row. */
   hide(): void {
     this.active = 0;
     this.clock = 0;
+    this.flashItem = -1;
     this.burning.fill(0);
     this.level.fill(0);
     this.flare.fill(0);

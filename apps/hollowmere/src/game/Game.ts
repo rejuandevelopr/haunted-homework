@@ -37,6 +37,7 @@ import type { Settings } from '../rules/settings';
 import { simScale } from '../rules/timeScale';
 import * as candleRules from '../rules/candle';
 import * as enemyDirectorRules from '../rules/enemyDirector';
+import * as hitFeedbackRules from '../rules/hitFeedback';
 import { COLLAPSE_RADIUS } from '../rules/skeletonBrain';
 import type { SoundCue } from '../rules/soundCues';
 import { LEVEL_ZONES, ZONES, type ZoneId } from '../rules/zones';
@@ -116,7 +117,18 @@ export type GameHud = Pick<
   | 'setSubtitleRaised'
   | 'setRadio'
   | 'setDim'
->;
+> &
+  /** The hit marker and the candle bar flash (SHOULD tier). Optional, so a HUD without them still works. */
+  Partial<Pick<Hud, 'setHitMarker' | 'setWaxFlash'>>;
+
+/**
+ * The white hit flash of a shot target (requirement 24.1), as `Game` drives it. `kind` and `ref` are the `TargetSet`
+ * fields of the target that was hit. The views write the white through their instance color; `main.ts` routes
+ * a call to the view that owns the target. Runs on a shot and when the 0.1 s are over, never per frame.
+ */
+export interface GameHitFlash {
+  set(kind: number, ref: number, on: boolean): void;
+}
 
 /** The Lantern Blaster viewmodel (`entities/Blaster.ts`). */
 export interface GameWeapon {
@@ -338,6 +350,8 @@ export interface GameContext {
   readonly lamps?: GameLamps;
   /** The sound. Optional, so tests and builds without audio can leave it out. */
   readonly audio?: GameAudio;
+  /** The white hit flash of the shot target. Optional, so tests without a scene can leave it out. */
+  readonly hitFlash?: GameHitFlash;
   readonly renderer: Pick<Renderer, 'render'>;
   readonly world: WorldViews;
   readonly titleCamera: TitleCamera;
@@ -417,6 +431,9 @@ export class Game {
   private readonly timeOfDay: GameTimeOfDay | null;
   private readonly lamps: GameLamps | null;
   private readonly audio: GameAudio | null;
+  private readonly hitFlash: GameHitFlash | null;
+  /** The real time timers of the hit flash, the hit marker and the candle bar flash (requirements 24.1, 24.8). */
+  private readonly feedback = hitFeedbackRules.createHitFeedback();
   /** The night to sunrise progression and the lit lamp bits of this run (design 3.12). */
   private readonly dawn = dawnRules.createDawn();
   /** The dawn value last given to `timeOfDay`, so a frame with no change calls nothing (and a dev scrub is not undone). */
@@ -513,6 +530,7 @@ export class Game {
     this.timeOfDay = context.timeOfDay ?? null;
     this.lamps = context.lamps ?? null;
     this.audio = context.audio ?? null;
+    this.hitFlash = context.hitFlash ?? null;
 
     const routerHost: InputRouterHost = {
       screen: () => this.screenState.name,
@@ -983,6 +1001,9 @@ export class Game {
     // The boss bar shows in the Bell Tower: three segments, one emptied per phase broken (requirements 16.4, 16.5).
     hud.setBoss(bossSegmentsLeft(progress));
     hud.setCrosshair(this.screenState.name === 'playing');
+    // The hit marker (0.15 s) and the candle bar flash on wax loss (requirements 24.1, 24.8).
+    hud.setHitMarker?.(this.feedback.markerLeft > 0);
+    hud.setWaxFlash?.(this.feedback.waxLeft > 0);
     // The "Subtitles" setting only hides the bar. The queue keeps its timing and the radio still pulses while
     // Mortimer speaks, so the lines replay the same with the switch on or off (requirements 25.8, 25.14).
     hud.setSubtitle(this.settings.subtitles ? this.subtitleText : null);
@@ -1005,6 +1026,13 @@ export class Game {
     // 1. input: the router applies held arrow keys to the player (requirement 5.6). The router only
     // holds them in play and drops them on blur, and the player only turns on simulation time.
     this.player.setTurnInput(this.router.turnYaw, this.router.turnPitch);
+    // The hit feedback timers run on the real clock (they stand still under a menu). When the 0.1 s of a flash
+    // are over, the target goes back to its own color before the views below draw it.
+    const feedback = this.feedback;
+    const feedbackDt = realClockRuns(this.screenState.name) ? realDt : 0;
+    if ((hitFeedbackRules.step(feedback, feedbackDt) & hitFeedbackRules.FeedbackStep.FlashEnded) !== 0) {
+      this.hitFlash?.set(feedback.flashKind, feedback.flashRef, false);
+    }
     // 2. lock: the card lock and the blaster cooldown count real time. The lock waits while the pause
     // menu covers the card, so a pause never gives a free dismissal (requirements 8.5, 8.9).
     if (this.screenState.name === 'explanation') cardLockRules.step(this.cardLock, realDt);
@@ -1199,14 +1227,40 @@ export class Game {
     this.weapon.recoil();
     this.audio?.play('shoot');
     if (target < 0 || target >= this.targets.count) return;
-    if (this.targets.kind[target] === TargetKind.Skeleton) {
+    const kind = this.targets.kind[target]!;
+    const ref = this.targets.ref[target]!;
+    // Any hit shows the marker at the crosshair for 0.15 s (requirement 24.1).
+    hitFeedbackRules.markHit(this.feedback);
+    if (kind === TargetKind.Skeleton) {
       this.audio?.play('hit');
-      this.skeletons?.hit(this.targets.ref[target]!);
+      this.skeletons?.hit(ref);
       return;
     }
-    if (this.presenter === null) return;
-    const response = this.presenter.onHit(this.targets.kind[target]!, this.targets.ref[target]!);
-    if (response !== null) this.answer(response);
+    if (this.presenter !== null) {
+      const response = this.presenter.onHit(kind, ref);
+      if (response !== null) this.answer(response);
+    }
+    // The flash starts after the answer, so the white shows over the red of a wrong wisp.
+    this.flashTarget(kind, ref);
+  }
+
+  /**
+   * The shot target turns white for 0.1 s (requirement 24.1). A target that is still flashing is put back first.
+   * Skeletons are skinned meshes with no instance color and show the marker, the knockback and the daze stars.
+   */
+  private flashTarget(kind: number, ref: number): void {
+    if (this.hitFlash === null) return;
+    const feedback = this.feedback;
+    if (hitFeedbackRules.flashing(feedback)) this.hitFlash.set(feedback.flashKind, feedback.flashRef, false);
+    hitFeedbackRules.startFlash(feedback, kind, ref);
+    this.hitFlash.set(kind, ref, true);
+  }
+
+  /** Puts a flashing target back to its color and stops every hit feedback timer (a new run, back to the title). */
+  private clearHitFeedback(): void {
+    const feedback = this.feedback;
+    if (hitFeedbackRules.flashing(feedback)) this.hitFlash?.set(feedback.flashKind, feedback.flashRef, false);
+    hitFeedbackRules.reset(feedback);
   }
 
   /**
@@ -1333,7 +1387,9 @@ export class Game {
     const target = Math.min(Math.max(wax, 0), MAX_WAX);
     const candle = this.candle;
     if (target < candle.wax) {
+      const before = candle.wax;
       this.onCandleEffect(candleRules.damage(candle, candle.wax - target, 'wrong', this.cardLock.shown));
+      if (candle.wax < before) hitFeedbackRules.startWaxFlash(this.feedback);
     } else if (candle.phase === 'lit') {
       candle.wax = target;
     }
@@ -1346,7 +1402,11 @@ export class Game {
   private hurt(amount: number, source: candleRules.DamageSource, cardShown: boolean): void {
     const before = this.candle.wax;
     this.onCandleEffect(candleRules.damage(this.candle, amount, source, cardShown));
-    if (this.candle.wax < before) this.audio?.play('waxLoss');
+    if (this.candle.wax < before) {
+      this.audio?.play('waxLoss');
+      // The candle bar flashes, the visual cue of the wax loss sound (requirement 24.8).
+      hitFeedbackRules.startWaxFlash(this.feedback);
+    }
   }
 
   /**
@@ -1365,6 +1425,7 @@ export class Game {
     this.nextQuestionIn = 0;
     this.zoneCompleteQueued = false;
     this.levelCompleteQueued = false;
+    this.clearHitFeedback();
     this.skeletons?.clearAll();
     this.vfx?.clear();
     this.card?.hide();

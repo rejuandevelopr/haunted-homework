@@ -57,6 +57,8 @@ interface HudRecord {
   raised: boolean | null;
   radio: boolean | null;
   dim: boolean | null;
+  hitMarker: boolean | null;
+  waxFlash: boolean | null;
   calls: number;
 }
 
@@ -73,6 +75,8 @@ function fakeHud(): { hud: GameHud; seen: HudRecord } {
     raised: null,
     radio: null,
     dim: null,
+    hitMarker: null,
+    waxFlash: null,
     calls: 0,
   };
   const hud: GameHud = {
@@ -119,6 +123,14 @@ function fakeHud(): { hud: GameHud; seen: HudRecord } {
     setDim: (on) => {
       seen.calls += 1;
       seen.dim = on;
+    },
+    setHitMarker: (visible) => {
+      seen.calls += 1;
+      seen.hitMarker = visible;
+    },
+    setWaxFlash: (on) => {
+      seen.calls += 1;
+      seen.waxFlash = on;
     },
   };
   return { hud, seen };
@@ -2832,5 +2844,137 @@ describe('Game sound cues (requirement 24.5)', () => {
     const h = makeAnswering();
     h.weapon.hit = rightOption(h.game);
     expect(() => click(h.game)).not.toThrow();
+  });
+});
+
+/** A fake hit flash that records every call as `[kind, ref, on]`. */
+function recordFlash() {
+  const calls: [number, number, boolean][] = [];
+  return { hitFlash: { set: (kind: number, ref: number, on: boolean) => void calls.push([kind, ref, on]) }, calls };
+}
+
+describe('Game hit feedback (requirements 24.1, 24.8)', () => {
+  it('flashes the shot wisp white for 0.1 s and shows the hit marker for 0.15 s, in real time', () => {
+    const { hitFlash, calls } = recordFlash();
+    const { game, weapon, hud } = makeAnswering({ hitFlash });
+    const right = rightOption(game);
+    weapon.hit = right;
+    click(game);
+    // The flash starts with the shot, after the answer was handled.
+    expect(calls).toEqual([[TargetKind.Wisp, right, true]]);
+    game.frame(0.04);
+    game.frame(0.04);
+    expect(calls).toHaveLength(1);
+    expect(hud.hitMarker).toBe(true);
+    // 0.12 s: the flash is over and the wisp goes back to its color; the marker still shows.
+    game.frame(0.04);
+    expect(calls).toEqual([
+      [TargetKind.Wisp, right, true],
+      [TargetKind.Wisp, right, false],
+    ]);
+    expect(hud.hitMarker).toBe(true);
+    // 0.16 s: the marker is gone too, and the flash was ended only once.
+    game.frame(0.04);
+    expect(hud.hitMarker).toBe(false);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('a wrong answer flashes the wisp white too, and the slow motion behind the card does not stretch it', () => {
+    const { hitFlash, calls } = recordFlash();
+    const { game, weapon } = makeAnswering({ hitFlash });
+    const wrong = wrongOption(game);
+    weapon.hit = wrong;
+    click(game);
+    expect(game.screen).toBe('explanation');
+    expect(calls).toEqual([[TargetKind.Wisp, wrong, true]]);
+    game.frame(0.06);
+    game.frame(0.06);
+    expect(calls[1]).toEqual([TargetKind.Wisp, wrong, false]);
+  });
+
+  it('a shot that hits nothing shows no marker and no flash', () => {
+    const { hitFlash, calls } = recordFlash();
+    const { game, weapon, hud } = makeAnswering({ hitFlash });
+    weapon.hit = -1;
+    click(game);
+    game.frame(0.04);
+    expect(calls).toEqual([]);
+    expect(hud.hitMarker).toBe(false);
+  });
+
+  it('a shot that hits a skeleton shows the marker, and has no instance color to flash', () => {
+    const { hitFlash, calls } = recordFlash();
+    const { skeletons, seen } = fakeSkeletons();
+    const h = makeAnswering({ dev: IN_MARKET, skeletons, hitFlash });
+    seen.target = true;
+    h.game.frame(0.016);
+    h.weapon.hit = h.game.targets.count - 1;
+    click(h.game);
+    h.game.frame(0.04);
+    expect(h.hud.hitMarker).toBe(true);
+    expect(calls).toEqual([]);
+  });
+
+  it('puts a flashing target back and clears the marker when a new run starts', () => {
+    const { hitFlash, calls } = recordFlash();
+    const { game, weapon, hud } = makeAnswering({ hitFlash });
+    const right = rightOption(game);
+    weapon.hit = right;
+    click(game);
+    game.frame(0.02);
+    expect(hud.hitMarker).toBe(true);
+    game.startRun(9);
+    expect(calls.at(-1)).toEqual([TargetKind.Wisp, right, false]);
+    game.frame(0.016);
+    expect(hud.hitMarker).toBe(false);
+  });
+
+  it('stands still while paused: the flash and the marker do not run out behind the menu', () => {
+    const { hitFlash, calls } = recordFlash();
+    const { game, weapon } = makeAnswering({ hitFlash });
+    weapon.hit = rightOption(game);
+    click(game);
+    escape(game);
+    for (let i = 0; i < 5; i++) game.frame(0.1);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('works without a hit flash view (tests without a scene)', () => {
+    const { game, weapon, hud } = makeAnswering();
+    weapon.hit = rightOption(game);
+    click(game);
+    game.frame(0.04);
+    expect(hud.hitMarker).toBe(true);
+  });
+
+  it('flashes the candle bar for 0.4 s when wax is lost', () => {
+    const { game, hud } = makePlaying();
+    game.frame(0.016);
+    expect(hud.waxFlash).toBe(false);
+    game.setWax(80);
+    game.frame(0.1);
+    expect(hud.waxFlash).toBe(true);
+    game.frame(0.1);
+    game.frame(0.1);
+    expect(hud.waxFlash).toBe(true);
+    game.frame(0.1);
+    game.frame(0.1);
+    expect(hud.waxFlash).toBe(false);
+  });
+
+  it('a wrong answer that costs wax flashes the candle bar, and one that costs none does not', () => {
+    const market = makeAnswering({ dev: IN_MARKET });
+    market.weapon.hit = wrongOption(market.game);
+    click(market.game);
+    market.game.frame(0.016);
+    expect(market.hud.wax).toBeLessThan(MAX_WAX);
+    expect(market.hud.waxFlash).toBe(true);
+
+    const yard = makeAnswering();
+    yard.weapon.hit = wrongOption(yard.game);
+    click(yard.game);
+    yard.game.frame(0.016);
+    expect(yard.hud.wax).toBe(MAX_WAX);
+    expect(yard.hud.waxFlash).toBe(false);
   });
 });

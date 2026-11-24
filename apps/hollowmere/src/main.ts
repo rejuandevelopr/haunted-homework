@@ -32,6 +32,7 @@ import { Sky } from './render/Sky';
 import { NIGHT, TimeOfDay } from './render/timeOfDay';
 import { FOG_GLOW_UNIFORMS, HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
 import type { DevTools } from './debug/devTools';
+import { TargetKind } from './rules/hitscan';
 import { resolvePackRequest } from './rules/packRequest';
 import { createSafeStorage, loadSettings, saveSettings } from './rules/storage';
 import { LEVEL_ZONES, ZONES, type ZoneId } from './rules/zones';
@@ -361,6 +362,15 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     // The night turns to sunrise with every counted answer, and each completed zone lights its street lamps.
     timeOfDay,
     lamps: { setLit: (mask, instant) => zoneWorlds.setLampMask(mask, instant) },
+    // The shot target turns white for 0.1 s through its instance color. Each view owns its own target kind.
+    hitFlash: {
+      set: (kind, ref, on) => {
+        if (kind === TargetKind.Wisp) wisps.setHitFlash(ref, on);
+        else if (kind === TargetKind.Candle) orderCandles.setHitFlash(ref, on);
+        else if (kind === TargetKind.LeftSpirit) matchSpirits.setHitFlash(false, ref, on);
+        else if (kind === TargetKind.RightSpirit) matchSpirits.setHitFlash(true, ref, on);
+      },
+    },
     renderer,
     world: {
       update(simDt, elapsed) {

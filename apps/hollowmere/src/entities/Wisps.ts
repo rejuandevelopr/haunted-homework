@@ -33,6 +33,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paletteColor, type PaletteToken } from '../render/palette';
 import { getToonMaterial, TOON_PROGRAM_CACHE_KEY } from '../render/toonMaterials';
+import { HIT_FLASH_TOKEN } from '../rules/hitFeedback';
 import { MAX_TARGETS, TargetKind, type TargetSet } from '../rules/hitscan';
 import { SIGN_SLOTS, signSlotUv, type SignUv } from '../rules/signAtlas';
 import { createWispSlot, mixSeed, planWispSlots, type WispFigure, type WispSlot } from '../rules/wispLayout';
@@ -226,6 +227,10 @@ export function createWispSignMaterial(atlas: SignAtlas): MeshBasicMaterial {
 
 const UP = new Vector3(0, 1, 0);
 
+/** The two body colors a flashed wisp goes back to. */
+const SLIME = paletteColor(BODY_TOKEN);
+const RED = paletteColor('blood-candy');
+
 /** What happened to the shown wisps: nothing yet, a correct shot (burst and fade), or a wrong one (red split). */
 const Resolution = { None: 0, Correct: 1, Wrong: 2 } as const;
 type Resolution = (typeof Resolution)[keyof typeof Resolution];
@@ -277,6 +282,9 @@ export class Wisps {
   private resolvedOption = -1;
   /** Simulation seconds since the shot. */
   private resolveClock = 0;
+  /** The wisp that is drawn white for the hit flash (requirement 24.1), or -1. */
+  private flashOption = -1;
+  private readonly flashColor = paletteColor(HIT_FLASH_TOKEN);
 
   private readonly point = new Vector3();
   private readonly at = new Vector3();
@@ -358,6 +366,7 @@ export class Wisps {
     this.resolution = Resolution.None;
     this.resolvedOption = -1;
     this.resolveClock = 0;
+    this.flashOption = -1;
     for (let i = 0; i < WISP_SIGN_CAPACITY; i++) {
       // Every slot goes back to slime, including the slot the red twin of a wrong shot used.
       this.bodies.setColorAt(i, slime);
@@ -398,6 +407,7 @@ export class Wisps {
     this.resolution = Resolution.None;
     this.resolvedOption = -1;
     this.resolveClock = 0;
+    this.flashOption = -1;
     this.bodies.count = 0;
     this.signs.count = 0;
     this.bodies.visible = false;
@@ -426,8 +436,10 @@ export class Wisps {
       sampleWispPath(this.paths[i]!, this.clock, point);
       const yaw = Math.atan2(cam.x - point.x, cam.z - point.z);
       this.turn.setFromAxisAngle(UP, yaw);
-      // The shot wisp of a correct answer is gone (the burst replaces it); the others fade out.
-      const scale = resolution === Resolution.Correct ? (i === resolved ? 0 : fade) : 1;
+      // The shot wisp of a correct answer is gone (the burst replaces it) once its white flash is over; the
+      // others fade out.
+      const gone = i === resolved && this.flashOption !== i;
+      const scale = resolution === Resolution.Correct ? (gone ? 0 : i === resolved ? 1 : fade) : 1;
       // The shot wisp of a wrong answer is the left red twin; the right twin is the extra body after the last wisp.
       const wrongTwin = resolution === Resolution.Wrong && i === resolved;
       const side = wrongTwin ? -split : 0;
@@ -508,6 +520,25 @@ export class Wisps {
     // Place the twins now, so the first frame after the shot already shows both.
     this.update(0);
     return true;
+  }
+
+  /**
+   * The hit flash (requirement 24.1): wisp `option` is drawn white through its instance color while `on`, and goes
+   * back to its own color when off (slime, or blood-candy for the shot wisp of a wrong answer). `Game` times it
+   * (0.1 s). Only one wisp flashes at a time. After a correct shot the flashing wisp stays on screen until the
+   * flash is over, then the burst has it. An option that is not shown does nothing. Allocation free.
+   */
+  setHitFlash(option: number, on: boolean): void {
+    if (!Number.isInteger(option) || option < 0 || option >= this.active) return;
+    if (on) {
+      this.flashOption = option;
+      this.bodies.setColorAt(option, this.flashColor);
+    } else {
+      if (this.flashOption === option) this.flashOption = -1;
+      const red = this.resolution === Resolution.Wrong && option === this.resolvedOption;
+      this.bodies.setColorAt(option, red ? RED : SLIME);
+    }
+    if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
   }
 
   /** True when the wisps show, none was shot yet and `option` is one of them. Writes its position to `out`. */

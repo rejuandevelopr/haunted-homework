@@ -58,6 +58,7 @@ export class Hud {
   private readonly streakFill: HTMLElement;
   private readonly score: HTMLElement;
   private readonly crosshair: HTMLElement;
+  private readonly hitMarker: HTMLElement;
   private readonly subtitle: HTMLElement;
   /** The top center block (boss bar and question scroll), the anchor of a raised subtitle band. */
   private readonly top: HTMLElement;
@@ -81,6 +82,9 @@ export class Hud {
   private lastBoss: number | null | undefined;
   private lastCrosshair: boolean | undefined;
   private lastSubtitle: string | null | undefined;
+  /** The hit marker starts hidden and the candle bar starts calm: the markup has `hidden` and no `is-flash` class. */
+  private lastHitMarker = false;
+  private lastWaxFlash = false;
   /** The veil starts off: the markup has no `is-dim` class. */
   private lastDim = false;
   /** The radio starts still: the markup has no `is-speaking` class. */
@@ -118,6 +122,7 @@ export class Hud {
     this.streakFill = this.hook('streak-fill');
     this.score = this.hook('score');
     this.crosshair = this.hook('crosshair');
+    this.hitMarker = this.hook('hit-marker');
     this.subtitle = this.hook('subtitle');
     const top = this.root.querySelector<HTMLElement>('.hud-top');
     if (!top) throw new Error('HUD markup is missing the top center block');
@@ -249,6 +254,26 @@ export class Hud {
     if (visible === this.lastCrosshair) return;
     this.lastCrosshair = visible;
     this.crosshair.hidden = !visible;
+  }
+
+  /**
+   * The hit marker at the crosshair (requirement 24.1). `Game` keeps it on for 0.15 s after a shot that hit something.
+   * Change only: the `hidden` attribute is written when the value changes, never per frame.
+   */
+  setHitMarker(visible: boolean): void {
+    if (visible === this.lastHitMarker) return;
+    this.lastHitMarker = visible;
+    this.hitMarker.hidden = !visible;
+  }
+
+  /**
+   * The candle bar flash on wax loss (requirement 24.8): the `is-flash` class on the wax bar, on while `Game`
+   * says so (0.4 s after wax was lost). Change only.
+   */
+  setWaxFlash(on: boolean): void {
+    if (on === this.lastWaxFlash) return;
+    this.lastWaxFlash = on;
+    this.waxBar.classList.toggle('is-flash', on);
   }
 
   /** The subtitle band above the bottom center. Null or empty hides it. */

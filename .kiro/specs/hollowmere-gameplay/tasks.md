@@ -749,7 +749,7 @@ Tasks marked "Budget" read the F3 overlay or `window.__perf` (dev only) in the z
   - [x] 30.5 End of task: app tests, app typecheck, commit "30: mortimer subtitles"
 
 - [ ] 31. [SHOULD] Game feel: hit flash, hit marker and screen shake (Req 24.1 to 24.4, 24.8) Visual
-  - [ ] 31.1 White hit flash of 0.1 s through instance color, CSS hit marker of 0.15 s at the crosshair, candle bar flash on wax loss
+  - [x] 31.1 White hit flash of 0.1 s through instance color, CSS hit marker of 0.15 s at the crosshair, candle bar flash on wax loss
     - _Requirements: 24.1, 24.8_
   - [ ] 31.2 `src/rules/shake.ts`: offset added after `PlayerController.update`, at most 0.03 rad, gone after 0.2 s, never written into yaw or pitch, off with `prefers-reduced-motion` or Relaxed_Mode
     - _Requirements: 24.2, 24.3_

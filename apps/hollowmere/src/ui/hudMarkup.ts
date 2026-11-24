@@ -43,6 +43,7 @@ export const HUD_HOOKS = [
   'streak-marker',
   'score',
   'crosshair',
+  'hit-marker',
   'subtitle',
   'radio',
   'dim',
@@ -229,6 +230,21 @@ function renderCrosshair(state: HudState): string {
   );
 }
 
+/**
+ * The hit marker (requirement 24.1): a cross of four ticks at the crosshair, bone with an ink outline. Hidden by
+ * default; `Hud.setHitMarker` shows it for 0.15 s after a shot that hit something. It is a sibling of the crosshair
+ * (not inside it), so the crosshair hiding never decides the marker.
+ */
+function renderHitMarker(): string {
+  return (
+    `<div class="hud-hit-marker" aria-hidden="true" ${hook('hit-marker')} hidden>` +
+    `<svg viewBox="0 0 48 48" focusable="false">` +
+    `<path class="no-fill ink-stroke-wide" d="M7 7l9 9M41 7l-9 9M7 41l9-9M41 41l-9-9"/>` +
+    `<path class="no-fill bone-stroke" d="M7 7l9 9M41 7l-9 9M7 41l9-9M41 41l-9-9"/>` +
+    `</svg></div>`
+  );
+}
+
 function renderSubtitle(state: HudState): string {
   const text = state.subtitle ?? '';
   return `<p class="hud-subtitle" ${hook('subtitle')}${hidden(text === '')}>${escapeHtml(text)}</p>`;
@@ -275,6 +291,7 @@ export function renderHudMarkup(state: HudState): string {
     renderScore(state) +
     renderSubtitle(state) +
     renderRadio() +
-    renderCrosshair(state)
+    renderCrosshair(state) +
+    renderHitMarker()
   );
 }

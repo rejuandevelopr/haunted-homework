@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { answerMarker } from '@hlk/kit';
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3, type InstancedBufferAttribute } from 'three';
 import { SPAWN, STREET_WISP_AREA } from '../level/street.layout';
+import { paletteColor } from '../render/palette';
+import { HIT_FLASH_TOKEN } from '../rules/hitFeedback';
 import { createTargetSet, TargetKind } from '../rules/hitscan';
 import { signSlotUv, type SignUv } from '../rules/signAtlas';
 import { fitSign } from '../rules/signLayout';
@@ -286,6 +288,67 @@ describe('Wisps', () => {
     expect(wisps.bodies.count).toBe(OPTIONS.length);
     expect(colors.getY(1)).toBeGreaterThan(colors.getX(1));
     expect(wisps.resolveWrong(9, out)).toBe(false);
+  });
+
+  it('draws a flashing wisp white through its instance color and puts it back to slime (requirement 24.1)', () => {
+    const { wisps } = make();
+    showFour(wisps);
+    const colors = wisps.bodies.instanceColor!;
+    const slime = paletteColor('slime');
+    const flash = paletteColor(HIT_FLASH_TOKEN);
+    expect(colors.getX(2)).toBeCloseTo(slime.r, 6);
+    wisps.setHitFlash(2, true);
+    expect(colors.getX(2)).toBeCloseTo(flash.r, 5);
+    expect(colors.getY(2)).toBeCloseTo(flash.g, 5);
+    expect(colors.getZ(2)).toBeCloseTo(flash.b, 5);
+    // The other wisps keep their color.
+    expect(colors.getX(1)).toBeCloseTo(slime.r, 6);
+    wisps.setHitFlash(2, false);
+    expect(colors.getX(2)).toBeCloseTo(slime.r, 5);
+    expect(colors.getY(2)).toBeCloseTo(slime.g, 5);
+    expect(colors.getZ(2)).toBeCloseTo(slime.b, 5);
+    // A wisp that is not shown does nothing.
+    wisps.setHitFlash(9, true);
+    wisps.setHitFlash(-1, true);
+    expect(colors.getX(9)).toBeCloseTo(slime.r, 6);
+  });
+
+  it('keeps the correct wisp on screen while it flashes, then the burst has it (requirements 7.2, 24.1)', () => {
+    const { wisps } = make();
+    showFour(wisps);
+    wisps.update(0.1);
+    const out = { x: 0, y: 0, z: 0 };
+    expect(wisps.resolveCorrect(2, out)).toBe(true);
+    wisps.setHitFlash(2, true);
+    const matrix = new Matrix4();
+    const scaleOf = (i: number): number => {
+      wisps.bodies.getMatrixAt(i, matrix);
+      return new Vector3().setFromMatrixScale(matrix).x;
+    };
+    wisps.update(0.05);
+    expect(scaleOf(2)).toBeCloseTo(1, 5);
+    wisps.setHitFlash(2, false);
+    wisps.update(0.05);
+    expect(scaleOf(2)).toBe(0);
+  });
+
+  it('a flashing wrong wisp goes back to red, not slime, when the flash ends (requirements 8.1, 24.1)', () => {
+    const { wisps } = make();
+    showFour(wisps);
+    const out = { x: 0, y: 0, z: 0 };
+    expect(wisps.resolveWrong(1, out)).toBe(true);
+    wisps.setHitFlash(1, true);
+    const colors = wisps.bodies.instanceColor!;
+    const flash = paletteColor(HIT_FLASH_TOKEN);
+    expect(colors.getY(1)).toBeCloseTo(flash.g, 5);
+    wisps.setHitFlash(1, false);
+    const red = paletteColor('blood-candy');
+    expect(colors.getX(1)).toBeCloseTo(red.r, 5);
+    expect(colors.getY(1)).toBeCloseTo(red.g, 5);
+    // The next question starts from slime again, with no flash left over.
+    wisps.setHitFlash(2, true);
+    showFour(wisps);
+    expect(colors.getX(2)).toBeCloseTo(paletteColor('slime').r, 5);
   });
 
   it('rejects more options than a multiple choice question can have', () => {

@@ -398,6 +398,19 @@
   border-right: calc(var(--hud-unit) * 0.2) solid var(--hlk-ink);
 }
 
+/* Wax loss: for 0.4 s the bar lights up. The bar turns blood-candy, so the wax that is gone shows red, and the
+   fill that is left turns bone. A color change only, so it needs no reduced motion rule (requirement 24.8). */
+#hud .hud-bar.is-flash {
+  background: var(--hlk-blood-candy);
+  box-shadow:
+    0 calc(var(--hud-unit) * 0.25) 0 var(--hlk-ink),
+    0 0 0 calc(var(--hud-unit) * 0.3) var(--hlk-bone);
+}
+
+#hud .hud-bar.is-flash .hud-bar-fill {
+  background: var(--hlk-bone);
+}
+
 /* ---------- Bottom center: streak meter with the ability row next to it ---------- */
 
 /* The group is sized by the streak meter alone, so the meter sits on the screen center;
@@ -851,4 +864,42 @@
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+/* ---------- Hit marker, at the crosshair (requirement 24.1) ---------- */
+
+/* Four ticks round the crosshair, on for 0.15 s after a shot that hit something. `Game` times it and
+   `Hud.setHitMarker` shows and hides it; the pop is only a small shrink on the way in. */
+#hud .hud-hit-marker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--hud-unit) * 5);
+  height: calc(var(--hud-unit) * 5);
+  transform: translate(-50%, -50%);
+  animation: hud-hit-pop 0.15s ease-out;
+}
+
+#hud .hud-hit-marker svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke-linecap: round;
+}
+
+@keyframes hud-hit-pop {
+  from {
+    transform: translate(-50%, -50%) scale(1.5);
+  }
+
+  to {
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hud .hud-hit-marker {
+    animation: none;
+  }
 }
