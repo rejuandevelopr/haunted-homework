@@ -15,6 +15,9 @@ asset-packs/
 # Neon CLI context (pins the project and dev branch for this machine)
 .neon
 
+# Vercel CLI link and local build output
+.vercel
+
 # Dependencies and build output
 node_modules/
 dist/
