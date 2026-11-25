@@ -32,7 +32,7 @@
   - `kit/src/builder/` as in design "Files". Export from `kit/src/index.ts` with TSDoc. No network, no DOM.
   - Unit tests: every input limit (edges 7, 8, 15, 16 questions; notes 4,000 and 4,001; `http:` and `javascript:` urls rejected), prompt marks teacher data, repair message caps at 20 errors, `finalizePack` drops model sources and sets the teacher's.
 
-- [ ] 3. [MUST] API core: http, client key, rate limit, db (Req 4, 6, 7, 10)
+- [x] 3. [MUST] API core: http, client key, rate limit, db (Req 4, 6, 7, 10)
   - `api/_lib/`: JSON and error helpers (one error shape, no CORS on POST), `clientKey` (salted SHA-256, raw IP never returned or logged), `rateLimit` (design SQL, injected `db`), `db.ts` (Neon `neon()` wrapper behind a small interface).
   - Unit tests with a fake db: 5th call passes, 6th gets 429, cap 0 blocks, day cap blocks, db error fails closed, the hash differs per salt, the raw IP appears in no query parameter.
 

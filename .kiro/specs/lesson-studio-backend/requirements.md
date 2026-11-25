@@ -42,7 +42,8 @@ These follow the request that created this spec. `game-design.md` and `tech.md` 
 - `POST /api/pack` SHALL accept `{ pack }` of at most 200 KB, run `validatePack` again, require https source urls, store the pack under a new id and return `{ id }`. A pack that fails SHALL get `422` and be stored nowhere.
 - `GET /api/pack/:id` SHALL return the stored pack, or `404`. An id that does not match `^[A-Za-z0-9]{10}$` SHALL get `404` with no database query.
 - A stored pack never changes. `GET` SHALL send `Cache-Control: public, max-age=300, s-maxage=86400` and `Access-Control-Allow-Origin: *` so any app can read it.
-- Errors SHALL use one shape: `{ error: { code, message } }` with codes `bad_request`, `rate_limited`, `daily_cap`, `generation_failed`, `upstream_unavailable`, `not_found`.
+- Errors SHALL use one shape: `{ error: { code, message } }` with codes `bad_request`, `invalid_pack` (save failed validation, 422), `rate_limited`, `daily_cap`, `generation_failed`, `upstream_unavailable`, `not_found`.
+- JSON `POST` bodies SHALL need `Content-Type: application/json` (else 415), so another site cannot trigger a call with a form post. A body over its limit SHALL get 413.
 
 ## 5. Database [MUST]
 - The database SHALL be Neon Postgres, reached with the Neon serverless driver and `DATABASE_URL` (pooled).
