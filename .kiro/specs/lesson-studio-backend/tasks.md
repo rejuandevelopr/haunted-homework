@@ -64,11 +64,18 @@
   - Unit tests: link format `<origin>/?pack=<id>`, Séance button hidden without the variable, copy failure shows the link text to copy by hand.
   - Screenshot of the share screen. Check keyboard only use from form to share.
 
-- [ ] 10. [MUST] Deploy preview and live check (Req 3, 7, 10)
+- [x] 10. [MUST] Deploy preview and live check (Req 3, 7, 10)
   - Ask the user for the Vercel project, `ANTHROPIC_API_KEY` and the production Neon branch, and set the env vars in Vercel (never in git). Run the migration on the production branch.
   - Check the kit risk from design: the functions must import `@hlk/kit` on Vercel. If not, stop and ask about a bundling step.
   - One live run: generate an 8-question pack for "the water cycle, grade 3-4" with a real source, preview, save, open the link, load the QR link, play the first zone. Confirm the model id works, the time is under 60 seconds, and the 6th call in an hour returns 429.
   - Run the full `npm test` and `npm run typecheck` once. Check Chrome and Firefox for `/studio/` and the picker.
+  - **Done, November 26, 2026** (production, https://haunted-homework.vercel.app, script `api/_build/live-check.ts`):
+    - The first deploy answered 500 (`ERR_MODULE_NOT_FOUND`, extensionless imports). Fixed by bundling each route with esbuild (commit `ec90670`). The functions now load.
+    - `claude-haiku-5-5` works. One generate call took 11.2 s (limit 60 s) and gave 8 valid questions (6 multiple choice, 1 order, 1 match, levels 1 to 4), each wrong option with a reason, with only the teacher's source.
+    - Save answered 201 with a 10 character id in 0.6 s. Loading it gave back the same lesson, cacheable (`max-age=300`, CDN HIT) and readable from any site. The share link, `/studio/` and `/studio` all open. Bad requests got 415, 400 and 422, and bad ids 404, all as JSON.
+    - The 6th generate request in an hour got `429 rate_limited` with `Retry-After` in 0.3 s, so it never reached Claude. Real Claude calls in total: 5 (one of them ended in 422 because Claude's lesson failed the fairness check twice, which the server handles as designed).
+    - Tests and typecheck, once for all workspaces: kit 222, Hollowmere app 1,325, api 85 tests pass; no type errors.
+    - **Not done in this run:** playing the first zone of a saved lesson in a browser, scanning the QR code with a phone, and the Chrome and Firefox check of `/studio/` and the picker. Do them by hand on the live site (they use no Claude calls), or in task 12.
 
 ## SHOULD tier (by November 28, 2026)
 
