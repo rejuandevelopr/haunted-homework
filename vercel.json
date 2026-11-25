@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build --workspace apps/hollowmere",
+  "outputDirectory": "apps/hollowmere/dist",
+  "rewrites": [{ "source": "/studio", "destination": "/studio/index.html" }],
+  "functions": {
+    "api/generate.ts": { "maxDuration": 60 }
+  }
+}

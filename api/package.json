@@ -1,0 +1,23 @@
+{
+  "name": "@hlk/api",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Haunted Homework API: generate, save and load question packs. Vercel functions on Neon Postgres.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate": "node --env-file-if-exists=../.env.local _db/migrate.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@hlk/kit": "*",
+    "@neondatabase/serverless": "^1.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "fast-check": "^4.10.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}
