@@ -40,7 +40,7 @@
   - `claude.ts` (SDK, forced tool, 25 s timeout, no retry) behind a `PackModel` interface. `generate.ts` with `createGenerateHandler`.
   - Unit tests with a fake model: valid first try, invalid then repaired (`repaired: true`, second call carries the errors), invalid twice gives 422 with messages, model timeout gives 503, limited calls never reach the model, a notes field with "ignore previous instructions" is inside the data block.
 
-- [ ] 5. [MUST] `POST /api/pack` and `GET /api/pack/:id` (Req 4, 5, 10)
+- [x] 5. [MUST] `POST /api/pack` and `GET /api/pack/:id` (Req 4, 5, 10)
   - `pack/index.ts`, `pack/[id].ts`, id generation (10 base62 characters, one retry on collision), 200 KB limit, https source check.
   - Unit tests: save then load round trip with a fake db, invalid pack not stored, bad id gives 404 with no query, headers on GET.
   - **Property test** (fast-check, 100+ runs): for arbitrary mutated packs, whenever the handler stores a row, `validatePack(stored)` is ok, and whenever it rejects, nothing is stored. Tag: `// Feature: lesson-studio-backend, Property 1: stored packs always validate`.

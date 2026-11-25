@@ -14,6 +14,7 @@ export interface RecordedCall {
 export class FakeDb implements Db {
   readonly calls: RecordedCall[] = [];
   readonly counters = new Map<string, { count: number; expiresAt: string }>();
+  readonly packs = new Map<string, unknown>();
   failWith: Error | null = null;
 
   async query(text: string, params: readonly unknown[] = []): Promise<Row[]> {
@@ -27,6 +28,16 @@ export class FakeDb implements Db {
       const count = (existing?.count ?? 0) + 1;
       this.counters.set(key, { count, expiresAt: existing?.expiresAt ?? expiresAt });
       return [{ count }];
+    }
+    if (text.includes('INSERT INTO packs')) {
+      const id = String(params[0]);
+      if (this.packs.has(id)) return [];
+      this.packs.set(id, JSON.parse(String(params[1])) as unknown);
+      return [{ id }];
+    }
+    if (text.includes('SELECT pack FROM packs')) {
+      const id = String(params[0]);
+      return this.packs.has(id) ? [{ pack: this.packs.get(id) }] : [];
     }
     if (text.includes('DELETE FROM rate_limits')) {
       const before = String(params[0]);

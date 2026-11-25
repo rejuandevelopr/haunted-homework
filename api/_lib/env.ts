@@ -16,6 +16,20 @@ export interface ApiEnv {
   readonly generateDailyCap: number;
 }
 
+/**
+ * Reads only the variables a route needs, so loading a shared pack does not depend on the Claude key.
+ *
+ * @param source An environment object, normally `process.env`.
+ * @param names Variables that must be set and not blank.
+ * @returns The trimmed values by name.
+ * @throws EnvError naming the missing variables. Values never appear in the message.
+ */
+export function readVars(source: Readonly<Record<string, string | undefined>>, names: readonly string[]): Record<string, string> {
+  const missing = names.filter((name) => (source[name] ?? '').trim() === '');
+  if (missing.length > 0) throw new EnvError(`Missing environment variables: ${missing.join(', ')}`);
+  return Object.fromEntries(names.map((name) => [name, (source[name] ?? '').trim()]));
+}
+
 /** Raised when a required variable is missing or malformed. The message holds names only. */
 export class EnvError extends Error {}
 
