@@ -12,6 +12,9 @@ asset-packs/
 .env.*
 !.env.example
 
+# Neon CLI context (pins the project and dev branch for this machine)
+.neon
+
 # Dependencies and build output
 node_modules/
 dist/

@@ -7,6 +7,7 @@
  *
  * - **Schema**: `questionPackSchema`, the question types and `toJsonSchema`.
  * - **Validation**: `validatePack`, the gate every pack passes before an app loads it.
+ * - **Builder**: `parseGenerateInput`, `buildGenerateRequest`, `buildRepairMessage` and `finalizePack` for an AI lesson builder.
  * - **Engine**: `checkAnswer`, `createSession` and `next`, difficulty, scoring and the seeded generator.
  * - **Fractions**: `parseFraction`, `normalise` and `fractionEquals` for numeric answers.
  * - **Report**: `buildReport`, `reportToJson` and `reportToText`.
@@ -50,6 +51,15 @@ export type {
 export { validatePack } from './validate/validatePack';
 export { findUnsafeWords } from './validate/contentFilter';
 export type { ValidationError, ValidationErrorCode, ValidationResult } from './validate/types';
+
+// AI lesson builder (pure: input checks, prompt text, final touches; no network)
+export { GENERATE_LIMITS, GRADE_BANDS, TEACHER_SOURCE_LICENSE } from './builder/limits';
+export type { GradeBand } from './builder/limits';
+export { generateInputSchema, isPlainHttpsUrl, parseGenerateInput } from './builder/input';
+export type { GenerateInput, GenerateInputResult } from './builder/input';
+export { MAX_REPAIR_ERRORS, PACK_TOOL_NAME, buildGenerateRequest, buildRepairMessage } from './builder/prompt';
+export type { GenerateRequestParts } from './builder/prompt';
+export { finalizePack } from './builder/finalize';
 
 // Fractions
 export { fractionEquals, fractionToNumber, fractionToString, makeFraction, normalise, parseFraction } from './math/fraction';

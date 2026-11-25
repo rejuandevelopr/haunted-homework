@@ -28,7 +28,7 @@
   - Create `api/package.json` (`@hlk/kit`, `@anthropic-ai/sdk`, `@neondatabase/serverless`), `tsconfig.json` (strict), vitest config (`_lib/**/*.test.ts`), root `vercel.json` (build, output `apps/hollowmere/dist`, `/studio` rewrite, `maxDuration` 60 for generate).
   - Write `.env.example` with `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `IP_HASH_SALT`, `GENERATE_DAILY_CAP`. Confirm `.env` stays ignored.
 
-- [ ] 2. [MUST] Kit builder: input, prompt, finalize (Req 3, 7, 10)
+- [x] 2. [MUST] Kit builder: input, prompt, finalize (Req 3, 7, 10)
   - `kit/src/builder/` as in design "Files". Export from `kit/src/index.ts` with TSDoc. No network, no DOM.
   - Unit tests: every input limit (edges 7, 8, 15, 16 questions; notes 4,000 and 4,001; `http:` and `javascript:` urls rejected), prompt marks teacher data, repair message caps at 20 errors, `finalizePack` drops model sources and sets the teacher's.
 
