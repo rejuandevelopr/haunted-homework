@@ -5,6 +5,7 @@
   "description": "Haunted Homework API: generate, save and load question packs. Vercel functions on Neon Postgres.",
   "type": "module",
   "scripts": {
+    "build": "node _build/bundle.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:migrate": "node --env-file-if-exists=../.env.local _db/migrate.mjs"
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "esbuild": "^0.28.2",
     "fast-check": "^4.10.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"

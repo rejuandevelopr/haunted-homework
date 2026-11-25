@@ -26,9 +26,11 @@ kit/src/builder/        pure, no network, no DOM
                         buildRepairMessage(errors) -> string (first 20 errors, "path: message")
   finalize.ts           finalizePack(raw, input, id?) -> sets id, gradeBand, sources (teacher's only)
 api/                    Vercel functions, Web handlers: export function POST(request: Request): Promise<Response>
-  generate.ts           POST /api/generate
-  pack/index.ts         POST /api/pack
-  pack/[id].ts          GET  /api/pack/:id
+  generate.js           GENERATED bundle: POST /api/generate     (do not edit; from _routes/generate.ts)
+  pack/index.js         GENERATED bundle: POST /api/pack         (from _routes/packSave.ts)
+  pack/[id].js          GENERATED bundle: GET  /api/pack/:id     (from _routes/packLoad.ts)
+  _routes/              the route sources (not routed: underscore)
+  _build/bundle.ts      esbuild script: npm run build --workspace @hlk/api
   _lib/                 not routed (underscore). http.ts, clientKey.ts, rateLimit.ts, db.ts, claude.ts, handlers.ts, *.test.ts
   _db/001_init.sql      migration; _db/migrate.mjs runs it with DATABASE_URL_UNPOOLED
 apps/hollowmere/
@@ -90,6 +92,6 @@ Setup follows the Neon skills (`neon`, `neon-postgres`): sign in with `neon auth
 | Request | 6 to 15 questions | 8 to 15. Lowering the kit minimum would change `validatePack` for every app. |
 
 ## Risks
-- **Kit is TypeScript source** (`main: ./src/index.ts`). Vercel might not compile it inside a function. Task 10 checks this on a preview deploy. The fallback is a bundling step, which needs a new dev dependency, so it needs approval.
+- **Kit is TypeScript source, and the API imports without file extensions.** Vercel runs each file in `api/` with Node's own ES module loader, which needs an extension on every relative import. The first preview deploy answered 500 with `ERR_MODULE_NOT_FOUND`. **Fixed:** esbuild (dev dependency, approved) bundles each route into one plain JavaScript file (`api/generate.js`, `api/pack/index.js`, `api/pack/[id].js`) from the sources in `api/_routes/`. The generated files are committed. `api/_lib/bundle.test.ts` fails if they are out of date, and loads each one in plain Node. After changing anything under `api/_lib` or `kit/src`, run `npm run build --workspace @hlk/api`.
 - **Model id.** `claude-haiku-5-5` was taken from the request and Anthropic's Haiku 5.5 announcement. Task 10 confirms it with the one live call. `ANTHROPIC_MODEL` overrides it.
 - **Fixed rate windows** and a shared hash salt: rotating `IP_HASH_SALT` resets everyone's limit. Acceptable for v1.

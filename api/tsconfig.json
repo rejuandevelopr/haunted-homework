@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["*.ts", "pack", "_lib", "vitest.config.ts"]
+  "include": ["_routes", "_lib", "_build", "vitest.config.ts"]
 }

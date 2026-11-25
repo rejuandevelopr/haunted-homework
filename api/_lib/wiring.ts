@@ -1,16 +1,15 @@
 /**
- * Connects the real services (Claude, Neon, environment) to the handlers. Route files call these once per
- * cold start. Tests do not import this file.
+ * Connects the real services (Neon, environment) to the save and load handlers. Route files call these once per
+ * cold start. Tests do not import this file. The Claude client is wired in `wiringGenerate.ts`, so the save and
+ * load routes do not carry it in their bundles.
  */
-import Anthropic from '@anthropic-ai/sdk';
-import { createClaudeModel, MODEL_TIMEOUT_MS } from './claude';
 import { createNeonDb } from './db';
-import { EnvError, readEnv, readVars } from './env';
-import { createGenerateHandler } from './generateHandler';
+import { EnvError, readVars } from './env';
 import { errorResponse } from './http';
 import { createLoadHandler, createSaveHandler } from './packHandlers';
 
-type Handler = (request: Request) => Promise<Response>;
+/** A route handler: a Web request in, a Web response out. */
+export type Handler = (request: Request) => Promise<Response>;
 
 /**
  * Builds a route handler on first use and keeps it for later calls. A missing or broken setting gives a
@@ -32,19 +31,6 @@ export function lazyHandler(build: (source: Readonly<Record<string, string | und
     return handler(request);
   };
 }
-
-/** Handler for `POST /api/generate` with the real Claude client. */
-export const generateHandler: Handler = lazyHandler((source) => {
-  const env = readEnv(source);
-  const client = new Anthropic({ apiKey: env.anthropicApiKey, maxRetries: 0, timeout: MODEL_TIMEOUT_MS });
-  return createGenerateHandler({
-    model: createClaudeModel({ client: { messages: { create: (params) => client.messages.create(params) } }, model: env.anthropicModel }),
-    db: createNeonDb(env.databaseUrl),
-    now: () => new Date(),
-    ipHashSalt: env.ipHashSalt,
-    dailyCap: env.generateDailyCap,
-  });
-});
 
 /** Handler for `POST /api/pack`. Needs only the database and the salt. */
 export const saveHandler: Handler = lazyHandler((source) => {
