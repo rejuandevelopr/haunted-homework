@@ -89,6 +89,8 @@ The eleven Kenney files total 109 KB, copied unchanged from `sound-packs/` (not 
 | Asset | Source | License | Used for |
 |---|---|---|---|
 | Showcase pack "Fractions" | apps/hollowmere/src/content/showcase-fractions.json, hand written for this project. Topics follow OpenStax Prealgebra 2e, chapter 4 (https://openstax.org/details/books/prealgebra-2e) | Project code license for the wording. Source book CC BY 4.0, cited in the pack's `sources` | Built in demo pack for Hollowmere (loaded when the URL has no `?pack=`) |
+| Bundled pack "The Solar System" | apps/hollowmere/src/content/solar-system.json, hand written for this project. Facts checked against NASA Science: Planets (https://science.nasa.gov/solar-system/planets/), Earth, Venus, Mars and Jupiter facts pages (all under https://science.nasa.gov/), each cited in the pack's `sources` | Project code license for the wording. NASA content is generally not under copyright in the United States (NASA media usage guidelines). Only facts are used, no NASA images or text are copied | Lesson picker pack, loaded with `?pack=solar-system` |
+| Bundled pack "Ancient Egypt" | apps/hollowmere/src/content/ancient-egypt.json, hand written for this project. Facts checked against OpenStax World History Volume 1, section 3.3 Ancient Egypt (https://openstax.org/books/world-history-volume-1/pages/3-3-ancient-egypt) | Project code license for the wording. Source book CC BY 4.0, cited in the pack's `sources`. No figures from the book are used (some are NC-SA) | Lesson picker pack, loaded with `?pack=ancient-egypt` |
 
 ## Pre-existing code
 None. All code was written during the Kiroween 2026 submission period (from October 30, 2026).

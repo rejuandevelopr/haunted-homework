@@ -1,0 +1,205 @@
+{
+  "id": "solar-system",
+  "title": "The Solar System",
+  "subject": "science",
+  "gradeBand": "5-6",
+  "topic": "The Sun, the eight planets, their order, size and what makes each one special",
+  "sources": [
+    {
+      "title": "Planets of our Solar System (NASA Science)",
+      "url": "https://science.nasa.gov/solar-system/planets/",
+      "license": "Public domain in the US (NASA media usage guidelines)"
+    },
+    {
+      "title": "Earth Facts (NASA Science)",
+      "url": "https://science.nasa.gov/earth/facts/",
+      "license": "Public domain in the US (NASA media usage guidelines)"
+    },
+    {
+      "title": "Venus Facts (NASA Science)",
+      "url": "https://science.nasa.gov/venus/venus-facts/",
+      "license": "Public domain in the US (NASA media usage guidelines)"
+    },
+    {
+      "title": "Mars Facts (NASA Science)",
+      "url": "https://science.nasa.gov/mars/facts/",
+      "license": "Public domain in the US (NASA media usage guidelines)"
+    },
+    {
+      "title": "Jupiter Facts (NASA Science)",
+      "url": "https://science.nasa.gov/jupiter/jupiter-facts/",
+      "license": "Public domain in the US (NASA media usage guidelines)"
+    }
+  ],
+  "questions": [
+    {
+      "id": "ss-01",
+      "type": "multipleChoice",
+      "difficulty": 1,
+      "skillTag": "sun-and-planets",
+      "prompt": "What sits at the center of our solar system?",
+      "options": ["The Sun", "The Moon", "Earth", "Jupiter"],
+      "correctIndex": 0,
+      "explanation": "The Sun is a star at the center of our solar system. Earth and the other planets travel around it.",
+      "distractorReasons": {
+        "1": "The Moon travels around Earth. It is much smaller than the Sun and not at the center.",
+        "2": "Earth is a planet that goes around the Sun, just like the other seven planets.",
+        "3": "Jupiter is the biggest planet, but it also goes around the Sun."
+      }
+    },
+    {
+      "id": "ss-02",
+      "type": "multipleChoice",
+      "difficulty": 1,
+      "skillTag": "sun-and-planets",
+      "prompt": "How many planets are in our solar system?",
+      "options": ["7", "8", "9", "10"],
+      "correctIndex": 1,
+      "explanation": "There are eight planets. In 2006 astronomers decided Pluto is a dwarf planet, which left eight planets.",
+      "distractorReasons": {
+        "0": "Seven leaves one out. Count Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus and Neptune.",
+        "2": "Nine counts Pluto, which became a dwarf planet in 2006.",
+        "3": "Ten is too many. There are eight planets, plus a few dwarf planets."
+      }
+    },
+    {
+      "id": "ss-03",
+      "type": "multipleChoice",
+      "difficulty": 1,
+      "skillTag": "planet-order",
+      "prompt": "Which planet is closest to the Sun?",
+      "options": ["Mercury", "Venus", "Earth", "Mars"],
+      "correctIndex": 0,
+      "explanation": "Mercury is the first planet from the Sun. It is also the smallest planet.",
+      "distractorReasons": {
+        "1": "Venus is second from the Sun. Mercury is closer.",
+        "2": "Earth is third from the Sun, our home between Venus and Mars.",
+        "3": "Mars is fourth from the Sun, farther out than Earth."
+      }
+    },
+    {
+      "id": "ss-04",
+      "type": "multipleChoice",
+      "difficulty": 1,
+      "skillTag": "planet-features",
+      "prompt": "Which planet is called the Red Planet?",
+      "options": ["Venus", "Mars", "Jupiter", "Neptune"],
+      "correctIndex": 1,
+      "explanation": "Iron in the rocks and dust of Mars has rusted. That gives the whole planet a reddish look.",
+      "distractorReasons": {
+        "0": "Venus is hidden under thick clouds. It is the hottest planet, but it is not the red one.",
+        "2": "Jupiter has a red storm called the Great Red Spot, but the planet itself is striped, not red.",
+        "3": "Neptune is a cold, blue planet far out in space."
+      }
+    },
+    {
+      "id": "ss-05",
+      "type": "multipleChoice",
+      "difficulty": 2,
+      "skillTag": "planet-features",
+      "prompt": "Which planet is the largest in our solar system?",
+      "options": ["Earth", "Saturn", "Jupiter", "Neptune"],
+      "correctIndex": 2,
+      "explanation": "Jupiter is the biggest planet. If it were hollow, about 1,000 Earths could fit inside it.",
+      "distractorReasons": {
+        "0": "Earth is much smaller than Jupiter. It is only the fifth largest planet.",
+        "1": "Saturn is the second largest planet, so Jupiter is still bigger.",
+        "3": "Neptune is the fourth largest planet, far smaller than Jupiter."
+      }
+    },
+    {
+      "id": "ss-06",
+      "type": "multipleChoice",
+      "difficulty": 2,
+      "skillTag": "planet-groups",
+      "prompt": "Which four planets are the rocky inner planets?",
+      "options": [
+        "Mercury, Venus, Earth and Mars",
+        "Jupiter, Saturn, Uranus and Neptune",
+        "Earth, Mars, Jupiter and Saturn",
+        "Mercury, Venus, Saturn and Neptune"
+      ],
+      "correctIndex": 0,
+      "explanation": "The four planets closest to the Sun are made of rock and metal. The four planets farther out are much bigger.",
+      "distractorReasons": {
+        "1": "Those four are the outer planets, far from the Sun. They are giants, not small and rocky.",
+        "2": "Jupiter and Saturn are giant planets, so they do not belong to the rocky group.",
+        "3": "Saturn and Neptune are giant outer planets. The rocky group is the first four from the Sun."
+      }
+    },
+    {
+      "id": "ss-07",
+      "type": "multipleChoice",
+      "difficulty": 3,
+      "skillTag": "planet-features",
+      "prompt": "Venus is farther from the Sun than Mercury, but Venus is hotter. Why?",
+      "options": [
+        "Its thick atmosphere traps heat",
+        "It spins faster than Mercury",
+        "It has many moons",
+        "It is bigger than Mercury"
+      ],
+      "correctIndex": 0,
+      "explanation": "Venus has a very thick atmosphere that traps heat like a heavy blanket. That makes it the hottest planet of all.",
+      "distractorReasons": {
+        "1": "Venus actually spins very slowly. One day on Venus lasts about 243 Earth days.",
+        "2": "Venus has no moons at all, so moons cannot explain the heat.",
+        "3": "Venus is bigger than Mercury, but size does not make a planet hotter. The thick air does."
+      }
+    },
+    {
+      "id": "ss-08",
+      "type": "numeric",
+      "difficulty": 2,
+      "skillTag": "orbits-and-years",
+      "prompt": "About how many days does Earth take to go once around the Sun? Use the number of days in a normal year.",
+      "answer": 365,
+      "tolerance": 0,
+      "explanation": "One trip around the Sun takes 365.25 days, so a normal year has 365. Every four years we add a leap day to catch up."
+    },
+    {
+      "id": "ss-09",
+      "type": "numeric",
+      "difficulty": 3,
+      "skillTag": "size-and-distance",
+      "prompt": "Earth is 1 astronomical unit (AU) from the Sun. Jupiter is about 5.2 AU from the Sun. How many AU farther out is Jupiter than Earth?",
+      "answer": 4.2,
+      "tolerance": 0,
+      "explanation": "Subtract Earth's distance from Jupiter's: 5.2 - 1 = 4.2. Jupiter is about 4.2 AU farther from the Sun."
+    },
+    {
+      "id": "ss-10",
+      "type": "order",
+      "difficulty": 2,
+      "skillTag": "planet-order",
+      "prompt": "Put these planets in order from closest to the Sun to farthest.",
+      "items": ["Earth", "Mercury", "Mars", "Venus"],
+      "correctOrder": [1, 3, 0, 2],
+      "explanation": "Going out from the Sun the order is Mercury, Venus, Earth and then Mars."
+    },
+    {
+      "id": "ss-11",
+      "type": "order",
+      "difficulty": 3,
+      "skillTag": "size-and-distance",
+      "prompt": "Put these planets in order from smallest to largest.",
+      "items": ["Earth", "Jupiter", "Mercury", "Mars"],
+      "correctOrder": [2, 3, 0, 1],
+      "explanation": "Mercury is the smallest planet, then Mars, then Earth. Jupiter is the largest planet of all."
+    },
+    {
+      "id": "ss-12",
+      "type": "match",
+      "difficulty": 2,
+      "skillTag": "planet-features",
+      "prompt": "Match each planet to something it is known for.",
+      "pairs": [
+        { "left": "Mars", "right": "Rusty red dust" },
+        { "left": "Venus", "right": "Hottest planet" },
+        { "left": "Jupiter", "right": "Great Red Spot storm" },
+        { "left": "Neptune", "right": "Farthest from the Sun" }
+      ],
+      "explanation": "Mars has rusty red dust, Venus is the hottest planet, Jupiter has the Great Red Spot storm, and Neptune is the farthest planet from the Sun."
+    }
+  ]
+}

@@ -45,7 +45,7 @@
   - Unit tests: save then load round trip with a fake db, invalid pack not stored, bad id gives 404 with no query, headers on GET.
   - **Property test** (fast-check, 100+ runs): for arbitrary mutated packs, whenever the handler stores a row, `validatePack(stored)` is ok, and whenever it rejects, nothing is stored. Tag: `// Feature: lesson-studio-backend, Property 1: stored packs always validate`.
 
-- [ ] 6. [MUST] Two bundled packs (Req 1)
+- [x] 6. [MUST] Two bundled packs (Req 1)
   - Write `solar-system.json` and `ancient-egypt.json` in `apps/hollowmere/src/content/`: 12 questions each, at least 3 question types, explanations, distractor reasons, sources with title, https url and license (OpenStax Astronomy 2e and NASA for the solar system, OpenStax World History for Egypt). Check each fact against its source.
   - Add `bundled.ts` (registry of the three) and a test that all three pass `validatePack`, have 12 or more questions and a source each. Add rows to `ASSETS.md` for the content and its licenses.
 
