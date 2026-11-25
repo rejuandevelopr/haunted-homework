@@ -36,7 +36,7 @@
   - `api/_lib/`: JSON and error helpers (one error shape, no CORS on POST), `clientKey` (salted SHA-256, raw IP never returned or logged), `rateLimit` (design SQL, injected `db`), `db.ts` (Neon `neon()` wrapper behind a small interface).
   - Unit tests with a fake db: 5th call passes, 6th gets 429, cap 0 blocks, day cap blocks, db error fails closed, the hash differs per salt, the raw IP appears in no query parameter.
 
-- [ ] 4. [MUST] `POST /api/generate` (Req 3, 6, 7, 10)
+- [x] 4. [MUST] `POST /api/generate` (Req 3, 6, 7, 10)
   - `claude.ts` (SDK, forced tool, 25 s timeout, no retry) behind a `PackModel` interface. `generate.ts` with `createGenerateHandler`.
   - Unit tests with a fake model: valid first try, invalid then repaired (`repaired: true`, second call carries the errors), invalid twice gives 422 with messages, model timeout gives 503, limited calls never reach the model, a notes field with "ignore previous instructions" is inside the data block.
 
