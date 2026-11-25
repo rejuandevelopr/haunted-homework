@@ -122,6 +122,61 @@ describe('reduce: form, generating, error', () => {
   });
 });
 
+describe('saving and sharing', () => {
+  const preview = (): StudioState => previewState(fullPack);
+
+  it('Save moves a valid lesson to saving, and a second click while saving does nothing', () => {
+    const saving = reduce(preview(), { type: 'save' });
+    expect(saving).toMatchObject({ name: 'saving', values: valid, repaired: false });
+    if (saving.name !== 'saving') throw new Error('expected saving');
+    expect(saving.pack).toBe(fullPack);
+    expect(reduce(saving, { type: 'save' })).toBe(saving);
+  });
+
+  it('refuses to save a lesson that fails the kit validator, and says so', () => {
+    const broken = { ...fullPack, questions: fullPack.questions.slice(0, 3) } as QuestionPack;
+    const state = reduce(previewState(broken), { type: 'save' });
+    expect(state).toMatchObject({ name: 'preview' });
+    if (state.name !== 'preview') throw new Error('expected preview');
+    expect(state.notice).toContain('cannot be saved');
+  });
+
+  it('a saved lesson goes to the share screen with its id, and only from saving', () => {
+    const saving = reduce(preview(), { type: 'save' });
+    const shared = reduce(saving, { type: 'saved', id: 'AbCdEfGhIj' });
+    expect(shared).toMatchObject({ name: 'shared', id: 'AbCdEfGhIj', values: valid });
+    expect(reduce(preview(), { type: 'saved', id: 'AbCdEfGhIj' }).name).toBe('preview');
+    expect(reduce(INITIAL_STATE, { type: 'saved', id: 'AbCdEfGhIj' })).toBe(INITIAL_STATE);
+  });
+
+  it('a failed save returns to the review with the same lesson and the reason, ready to try again', () => {
+    const saving = reduce(preview(), { type: 'save' });
+    const failure = failureFor('upstream_unavailable', { action: 'save' });
+    const back = reduce(saving, { type: 'saveFailed', failure });
+    if (back.name !== 'preview') throw new Error('expected preview');
+    expect(back.pack).toBe(fullPack);
+    expect(back.notice).toBe(failure.message);
+    expect(reduce(back, { type: 'save' }).name).toBe('saving');
+    expect(reduce(preview(), { type: 'saveFailed', failure }).name).toBe('preview');
+  });
+
+  it('does not let the teacher leave or change the lesson while it is saving or after it is saved', () => {
+    const saving = reduce(preview(), { type: 'save' });
+    expect(reduce(saving, { type: 'backToForm' })).toBe(saving);
+    expect(reduce(saving, { type: 'deleteQuestion', id: 'fr-01' })).toBe(saving);
+    const shared = reduce(saving, { type: 'saved', id: 'AbCdEfGhIj' });
+    expect(reduce(shared, { type: 'backToForm' })).toBe(shared);
+    expect(reduce(shared, { type: 'deleteQuestion', id: 'fr-01' })).toBe(shared);
+    expect(reduce(shared, { type: 'save' })).toBe(shared);
+  });
+
+  it('"Make another lesson" starts with an empty form, only from the share screen', () => {
+    const shared = reduce(reduce(preview(), { type: 'save' }), { type: 'saved', id: 'AbCdEfGhIj' });
+    expect(reduce(shared, { type: 'startOver' })).toEqual({ name: 'form', values: DEFAULT_FORM });
+    expect(reduce(preview(), { type: 'startOver' }).name).toBe('preview');
+  });
+});
+
 describe('deleting questions', () => {
   it('deletes a question and keeps a valid lesson', () => {
     const next = reduce(previewState(fullPack), { type: 'deleteQuestion', id: 'fr-03' });

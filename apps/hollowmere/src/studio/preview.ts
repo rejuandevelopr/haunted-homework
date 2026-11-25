@@ -1,20 +1,21 @@
-import { answerMarker, isPlainHttpsUrl, type AnswerMarker, type Question, type QuestionPack } from '@hlk/kit';
+import { answerMarker, isPlainHttpsUrl, validatePack, type AnswerMarker, type Question, type QuestionPack } from '@hlk/kit';
 import { difficultyLabel, difficultySummary, numericAnswerText, typeLabel } from './cardLabels';
 import { el, uid, type View } from './dom';
-import { deleteBlockedReason } from './studioModel';
+import { deleteBlockedReason, SAVE_LABEL } from './studioModel';
 
 export interface PreviewOptions {
   readonly pack: QuestionPack;
   /** A line to announce, for example why a question could not be deleted. */
   readonly notice: string | null;
   readonly onDelete: (questionId: string) => void;
+  readonly onSave: () => void;
   readonly onBack: () => void;
 }
 
 export interface PreviewView extends View {
   /** Moves the focus to a card (by position), or to the page heading when there is none. */
   focusCard(index: number): void;
-  /** The `<aside>` next to the cards. Task 9 puts Save and the share links here. */
+  /** The `<aside>` next to the cards, with the summary, Save and "Back to the form". */
   readonly aside: HTMLElement;
 }
 
@@ -188,10 +189,18 @@ export function showPreview(parent: HTMLElement, options: PreviewOptions): Previ
   const notice = el('p', 'st-notice');
   notice.setAttribute('role', 'status');
   notice.textContent = options.notice ?? '';
+  // Save is only active for a lesson the kit validator accepts. Deleting keeps the lesson valid, so this is a guard.
+  const savable = validatePack(pack).ok;
+  const save = el('button', 'st-btn st-btn-primary st-save', SAVE_LABEL);
+  save.type = 'button';
+  if (!savable) save.setAttribute('aria-disabled', 'true');
+  save.addEventListener('click', () => {
+    if (savable) options.onSave();
+  });
   const back = el('button', 'st-btn', 'Back to the form');
   back.type = 'button';
   back.addEventListener('click', options.onBack);
-  summary.append(notice, back);
+  summary.append(notice, save, back);
   aside.append(summary);
 
   layout.append(main, aside);

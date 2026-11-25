@@ -58,6 +58,40 @@ describe('Studio views source', () => {
     expect(preview).toContain("link.rel = 'noopener noreferrer';");
   });
 
+  it('labels the count dropdown "Questions", short enough to stay on one line with Grade', () => {
+    expect(read('form.ts')).toContain("field('Questions', count, 'narrow')");
+    expect(read('form.ts')).not.toContain('Number of questions');
+  });
+
+  it('share screen: Play now and the link are real links and inputs, the QR code is drawn with DOM calls and has a text label', () => {
+    const share = read('share.ts');
+    expect(share).toContain("el('a', 'st-btn st-btn-primary st-btn-big', 'Play now')");
+    expect(share).toContain('play.href = options.links.play;');
+    expect(share).toContain('link.readOnly = true;');
+    expect(share).toContain("svg.setAttribute('role', 'img');");
+    expect(share).toContain("'QR code for the lesson link'");
+    expect(share).toContain('qrPathData(matrix)');
+  });
+
+  it('share screen: the Séance button exists only when there is a Séance link', () => {
+    const share = read('share.ts');
+    expect(share).toMatch(/if \(options\.links\.seance !== null\) \{[\s\S]*?'Play in Séance Tutor'/);
+  });
+
+  it('share screen: a refused copy selects the link and says how to copy it by hand', () => {
+    const share = read('share.ts');
+    expect(share).toContain('link.select();');
+    expect(share).toContain('Your browser did not allow copying. The link is selected: press Ctrl+C to copy it.');
+    expect(share).toContain("copyStatus.setAttribute('role', 'status');");
+  });
+
+  it('review screen: a Save and share button that only acts for a valid lesson', () => {
+    const preview = read('preview.ts');
+    expect(preview).toContain('SAVE_LABEL');
+    expect(preview).toContain('const savable = validatePack(pack).ok;');
+    expect(preview).toContain('if (savable) options.onSave();');
+  });
+
   it('shows one honest status line while waiting, and an alert with Try again on a failure', () => {
     const status = read('status.ts');
     expect(status).toContain("GENERATING_STATUS = 'Writing questions'");

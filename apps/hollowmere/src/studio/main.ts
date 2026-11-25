@@ -1,11 +1,13 @@
 // Entry point of the Lesson Studio page (/studio/). It owns the state machine and swaps the views.
 // No Three.js is loaded here: only the kit, the Studio views and the API call.
 import { PALETTE, PALETTE_NAMES } from '@hlk/kit';
-import { requestGenerate } from './api';
+import { requestGenerate, savePack } from './api';
 import { el, type View } from './dom';
 import { showForm } from './form';
 import { showPreview, type PreviewView } from './preview';
-import { showFailure, showGenerating } from './status';
+import { showShare } from './share';
+import { shareLinks } from './shareModel';
+import { showFailure, showGenerating, showSaving } from './status';
 import { INITIAL_STATE, reduce, type StudioEvent, type StudioState } from './studioModel';
 import './studio.css';
 
@@ -59,6 +61,7 @@ function render(): void {
           focusAfterRender = index;
           dispatch({ type: 'deleteQuestion', id });
         },
+        onSave: () => dispatch({ type: 'save' }),
         onBack: () => dispatch({ type: 'backToForm' }),
       });
       view = preview;
@@ -66,7 +69,29 @@ function render(): void {
       focusAfterRender = null;
       break;
     }
+    case 'saving':
+      view = showSaving(main);
+      break;
+    case 'shared': {
+      const share = showShare(main, {
+        title: current.pack.title,
+        questionCount: current.pack.questions.length,
+        links: shareLinks(window.location.origin, current.id, import.meta.env.VITE_SEANCE_URL),
+        clipboard: navigator.clipboard,
+        onStartOver: () => dispatch({ type: 'startOver' }),
+      });
+      view = share;
+      share.focus();
+      break;
+    }
   }
+}
+
+async function save(started: Extract<StudioState, { name: 'saving' }>): Promise<void> {
+  const outcome = await savePack(started.pack);
+  // A late answer for a screen that is gone changes nothing.
+  if (state !== started) return;
+  dispatch(outcome.ok ? { type: 'saved', id: outcome.id } : { type: 'saveFailed', failure: outcome.failure });
 }
 
 async function generate(started: Extract<StudioState, { name: 'generating' }>): Promise<void> {
@@ -82,6 +107,7 @@ function dispatch(event: StudioEvent): void {
   state = next;
   render();
   if (state.name === 'generating') void generate(state);
+  else if (state.name === 'saving') void save(state);
 }
 
 render();

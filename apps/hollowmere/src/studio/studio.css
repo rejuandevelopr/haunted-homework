@@ -181,6 +181,8 @@ body {
 
 .st-input {
   width: 100%;
+  /* Same height for text boxes and dropdowns, so a row of fields lines up. */
+  min-height: 46px;
   padding: 10px 12px;
   background: var(--hlk-bone);
   color: var(--hlk-ink);
@@ -246,6 +248,13 @@ body {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
+}
+
+/* Links that look like buttons ("Play now", "Play in Séance Tutor"). */
+a.st-btn {
+  display: block;
+  text-align: center;
+  text-decoration: none;
 }
 
 .st-btn:hover {
@@ -730,5 +739,111 @@ body {
   .st-btn:hover,
   .st-btn:active {
     transform: none;
+  }
+}
+
+/* ---------- Share: Play now, the link, and the QR code for the classroom ---------- */
+
+.st-share {
+  width: min(960px, 100%);
+}
+
+.st-share-lesson {
+  margin: -8px 0 22px;
+  text-align: center;
+  font-size: 19px;
+  color: var(--hlk-mist);
+}
+
+.st-share-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 32px;
+  align-items: center;
+}
+
+.st-share-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.st-link-row {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.st-link-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.st-link-row .st-btn {
+  flex: none;
+}
+
+.st-copy-status {
+  min-height: 3em;
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: var(--hlk-candle);
+}
+
+.st-qr {
+  margin: 0;
+  padding: 16px 16px 12px;
+  background: var(--hlk-bone);
+  color: var(--hlk-ink);
+  border: 4px solid var(--hlk-ink);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 3px var(--hlk-candle),
+    0 6px 0 3px var(--hlk-ink);
+  text-align: center;
+}
+
+/* Dark modules on a light ground with a quiet border: the way a scanner reads best. */
+.st-qr-svg {
+  display: block;
+  width: 240px;
+  height: 240px;
+}
+
+.st-qr-light {
+  fill: var(--hlk-bone);
+}
+
+.st-qr-dark {
+  fill: var(--hlk-ink);
+}
+
+.st-qr-caption {
+  margin-top: 6px;
+  font-family: var(--st-font-num);
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.st-start-over {
+  display: block;
+  margin: 26px auto 0;
+}
+
+@media (max-width: 720px) {
+  .st-share-grid {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+  }
+
+  .st-qr {
+    justify-self: center;
+  }
+
+  .st-link-row {
+    flex-direction: column;
   }
 }

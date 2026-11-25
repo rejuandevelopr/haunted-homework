@@ -28,6 +28,21 @@ describe('failureFor', () => {
 describe('isFailureCode', () => {
   it('knows the codes the Studio has messages for', () => {
     for (const code of FAILURE_CODES) expect(isFailureCode(code)).toBe(true);
-    for (const other of ['not_found', 'invalid_pack', '', 5, null, undefined]) expect(isFailureCode(other)).toBe(false);
+    for (const other of ['not_found', '', 5, null, undefined]) expect(isFailureCode(other)).toBe(false);
+  });
+});
+
+describe('failureFor when saving', () => {
+  it('uses words that fit a save, not a new lesson', () => {
+    expect(failureFor('rate_limited', { action: 'save', retryAfterSeconds: 600 }).message).toBe(
+      'That is a lot of saves this hour. Please try again in about 10 minutes.',
+    );
+    expect(failureFor('upstream_unavailable', { action: 'save' }).message).toContain('could not keep this lesson');
+    expect(failureFor('invalid_pack').message).toContain('fairness check');
+  });
+
+  it('keeps the generate words by default', () => {
+    expect(failureFor('rate_limited', { retryAfterSeconds: 600 }).message).toContain('five lessons this hour');
+    expect(failureFor('upstream_unavailable').message).toContain('not answering');
   });
 });

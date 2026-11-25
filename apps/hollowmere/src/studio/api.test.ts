@@ -1,7 +1,7 @@
-import { parseGenerateInput } from '@hlk/kit';
+import { parseGenerateInput, validatePack } from '@hlk/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import showcase from '../content/showcase-fractions.json';
-import { GENERATE_TIMEOUT_MS, requestGenerate } from './api';
+import { GENERATE_TIMEOUT_MS, SAVE_TIMEOUT_MS, requestGenerate, savePack } from './api';
 
 const parsed = parseGenerateInput({
   topic: 'Fractions',
@@ -92,5 +92,69 @@ describe('requestGenerate', () => {
     const pending = requestGenerate(input, fetchFn, '/api');
     await vi.advanceTimersByTimeAsync(GENERATE_TIMEOUT_MS + 1);
     expect(await pending).toMatchObject({ ok: false, failure: { code: 'timeout' } });
+  });
+});
+
+describe('savePack', () => {
+  const checkedShowcase = validatePack(showcase);
+  if (!checkedShowcase.ok) throw new Error('showcase must be valid');
+  const pack = checkedShowcase.pack;
+
+  it('posts { pack } to /pack and gives back the id', async () => {
+    const fetchFn = fetchReturning(json({ id: 'AbCdEfGhIj' }, 201));
+    expect(await savePack(pack, fetchFn, '/api')).toEqual({ ok: true, id: 'AbCdEfGhIj' });
+    const [url, init] = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/pack');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({ pack });
+  });
+
+  it('never sends a lesson that fails the kit validator', async () => {
+    const broken = { ...pack, questions: pack.questions.slice(0, 3) };
+    const fetchFn = vi.fn() as unknown as typeof fetch;
+    const result = await savePack(broken, fetchFn, '/api');
+    expect(result).toMatchObject({ ok: false, failure: { code: 'invalid_pack' } });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('only accepts an id in the shape the API makes, because the id goes into a link', async () => {
+    for (const id of ['short', 'AbCdEfGhIjK', 'abcde-fghi', '../../x', 'javascript:1', 5, null, undefined]) {
+      const result = await savePack(pack, fetchReturning(json({ id }, 201)), '/api');
+      expect(result, String(id)).toMatchObject({ ok: false, failure: { code: 'upstream_unavailable' } });
+    }
+  });
+
+  it('maps the API errors, with save words and the wait time', async () => {
+    const limited = await savePack(pack, fetchReturning(apiError('rate_limited', 429, {}, { 'retry-after': '1800' })), '/api');
+    expect(limited).toMatchObject({ ok: false, failure: { code: 'rate_limited' } });
+    if (!limited.ok) expect(limited.failure.message).toContain('about 30 minutes');
+    const invalid = await savePack(pack, fetchReturning(apiError('invalid_pack', 422, { details: ['a'] })), '/api');
+    expect(invalid).toMatchObject({ failure: { code: 'invalid_pack', details: ['a'] } });
+    const noCode = await savePack(pack, fetchReturning(json({}, 422)), '/api');
+    expect(noCode).toMatchObject({ failure: { code: 'invalid_pack' } });
+    const down = await savePack(pack, fetchReturning(apiError('upstream_unavailable', 503)), '/api');
+    expect(down).toMatchObject({ failure: { code: 'upstream_unavailable' } });
+    if (!down.ok) expect(down.failure.message).toContain('could not keep this lesson');
+  });
+
+  it('reports a network failure, an answer that is not JSON, and a timeout', async () => {
+    const reject = vi.fn(async () => {
+      throw new TypeError('failed to fetch');
+    }) as unknown as typeof fetch;
+    expect(await savePack(pack, reject, '/api')).toMatchObject({ failure: { code: 'network' } });
+    expect(await savePack(pack, fetchReturning(new Response('<html>', { status: 404 })), '/api')).toMatchObject({
+      failure: { code: 'upstream_unavailable' },
+    });
+
+    vi.useFakeTimers();
+    const hang = vi.fn(
+      (_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, rejectPromise) => {
+          init?.signal?.addEventListener('abort', () => rejectPromise(new DOMException('aborted', 'AbortError')));
+        }),
+    ) as unknown as typeof fetch;
+    const pending = savePack(pack, hang, '/api');
+    await vi.advanceTimersByTimeAsync(SAVE_TIMEOUT_MS + 1);
+    expect(await pending).toMatchObject({ failure: { code: 'timeout' } });
   });
 });

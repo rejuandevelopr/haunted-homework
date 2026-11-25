@@ -104,7 +104,7 @@ export function showForm(parent: HTMLElement, options: FormOptions): FormView {
   form.append(
     field('Topic', topic, 'wide'),
     field('Grade', grade, 'narrow'),
-    field('Number of questions', count, 'narrow'),
+    field('Questions', count, 'narrow'),
     field('Source title', sourceTitle, 'half'),
     field('Source link', sourceUrl, 'half'),
     sourceNote,

@@ -89,6 +89,8 @@ export function deleteBlockedReason(pack: QuestionPack, questionId: string): str
 
 export type StudioState =
   | { readonly name: 'form'; readonly values: FormValues }
+  | { readonly name: 'saving'; readonly values: FormValues; readonly pack: QuestionPack; readonly repaired: boolean }
+  | { readonly name: 'shared'; readonly values: FormValues; readonly pack: QuestionPack; readonly id: string }
   | { readonly name: 'generating'; readonly values: FormValues; readonly input: GenerateInput }
   | { readonly name: 'error'; readonly values: FormValues; readonly input: GenerateInput | null; readonly failure: StudioFailure }
   | {
@@ -106,7 +108,14 @@ export type StudioEvent =
   | { readonly type: 'failed'; readonly failure: StudioFailure }
   | { readonly type: 'retry' }
   | { readonly type: 'backToForm' }
-  | { readonly type: 'deleteQuestion'; readonly id: string };
+  | { readonly type: 'deleteQuestion'; readonly id: string }
+  | { readonly type: 'save' }
+  | { readonly type: 'saved'; readonly id: string }
+  | { readonly type: 'saveFailed'; readonly failure: StudioFailure }
+  | { readonly type: 'startOver' };
+
+/** The text shown on the Save button. */
+export const SAVE_LABEL = 'Save and share';
 
 /** The state a page starts in. */
 export const INITIAL_STATE: StudioState = { name: 'form', values: DEFAULT_FORM };
@@ -140,7 +149,8 @@ export function reduce(state: StudioState, event: StudioEvent): StudioState {
       return check.ok ? { name: 'generating', values: state.values, input: check.input } : { name: 'form', values: state.values };
     }
     case 'backToForm':
-      if (state.name === 'form' || state.name === 'generating') return state;
+      // Only from the review or an error. Not while a lesson is being written or saved, and not after saving.
+      if (state.name !== 'preview' && state.name !== 'error') return state;
       return { name: 'form', values: state.values };
     case 'deleteQuestion': {
       if (state.name !== 'preview') return state;
@@ -150,5 +160,21 @@ export function reduce(state: StudioState, event: StudioEvent): StudioState {
       // `deleteBlockedReason` already checked, so this holds. If it ever does not, nothing is deleted.
       return result.ok ? { ...state, pack: result.pack, notice: null } : { ...state, notice: 'This question cannot be deleted.' };
     }
+    case 'save': {
+      // Save needs a lesson that passes the kit validator. A second click while saving does nothing.
+      if (state.name !== 'preview') return state;
+      if (!validatePack(state.pack).ok) return { ...state, notice: 'This lesson does not pass the fairness check, so it cannot be saved.' };
+      return { name: 'saving', values: state.values, pack: state.pack, repaired: state.repaired };
+    }
+    case 'saved':
+      if (state.name !== 'saving') return state;
+      return { name: 'shared', values: state.values, pack: state.pack, id: event.id };
+    case 'saveFailed':
+      // Back to the review with the same lesson. The Save button is still there to try again.
+      if (state.name !== 'saving') return state;
+      return { name: 'preview', values: state.values, pack: state.pack, repaired: state.repaired, notice: event.failure.message };
+    case 'startOver':
+      if (state.name !== 'shared') return state;
+      return INITIAL_STATE;
   }
 }

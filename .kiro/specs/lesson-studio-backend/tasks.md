@@ -59,7 +59,7 @@
   - Unit tests for the reducer and form rules (button disabled reasons, delete blocked at 8 questions, error keeps the form values).
   - Screenshots of the form and the preview, compared with `studio-create.jpg` and `studio-review.jpg`. Ignore the decorative sidebar and account icons (art-style.md).
 
-- [ ] 9. [MUST] Studio: save and share (Req 9) · Visual
+- [x] 9. [MUST] Studio: save and share (Req 9) · Visual
   - `share.ts`: Save, link with copy button, QR code from `qrcode-generator` drawn as SVG, "Play now", optional Séance button from `VITE_SEANCE_URL`.
   - Unit tests: link format `<origin>/?pack=<id>`, Séance button hidden without the variable, copy failure shows the link text to copy by hand.
   - Screenshot of the share screen. Check keyboard only use from form to share.

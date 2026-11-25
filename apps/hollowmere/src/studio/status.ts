@@ -4,15 +4,22 @@ import type { StudioFailure } from './failures';
 /** The one status line shown while the lesson is being written. It is the truth: the API is one request. */
 export const GENERATING_STATUS = 'Writing questions';
 
+/** What a waiting screen says. */
+export interface WaitingText {
+  readonly title: string;
+  readonly status: string;
+  readonly note: string;
+}
+
 /**
- * The waiting screen: three candles that light one by one, and one honest status line. The API is a single
+ * A waiting screen: three candles that light one by one, and one honest status line. The API is a single
  * request with no progress to report, so there are no made up steps.
  */
-export function showGenerating(parent: HTMLElement): View {
+function showWaiting(parent: HTMLElement, text: WaitingText): View {
   const titleId = uid('st-wait-title');
   const panel = el('section', 'st-panel st-center');
   panel.setAttribute('aria-labelledby', titleId);
-  const title = el('h2', 'st-panel-title', 'Summoning the questions');
+  const title = el('h2', 'st-panel-title', text.title);
   title.id = titleId;
 
   const candles = el('div', 'st-candles');
@@ -24,11 +31,28 @@ export function showGenerating(parent: HTMLElement): View {
     candles.append(candle);
   }
 
-  const status = el('p', 'st-status', `${GENERATING_STATUS}...`);
+  const status = el('p', 'st-status', text.status);
   status.setAttribute('role', 'status');
-  panel.append(title, candles, status, el('p', 'st-note', 'This usually takes 10 to 30 seconds. Please keep this page open.'));
+  panel.append(title, candles, status, el('p', 'st-note', text.note));
   parent.append(panel);
   return { root: panel, dispose: () => panel.remove() };
+}
+
+/** The screen while the lesson is being written. */
+export function showGenerating(parent: HTMLElement): View {
+  return showWaiting(parent, {
+    title: 'Summoning the questions',
+    status: `${GENERATING_STATUS}...`,
+    note: 'This usually takes 10 to 30 seconds. Please keep this page open.',
+  });
+}
+
+/** The status line while the lesson is being saved. */
+export const SAVING_STATUS = 'Saving your lesson';
+
+/** The screen while the lesson is being saved. */
+export function showSaving(parent: HTMLElement): View {
+  return showWaiting(parent, { title: 'Keeping your lesson safe', status: `${SAVING_STATUS}...`, note: 'Just a moment.' });
 }
 
 export interface FailureOptions {
