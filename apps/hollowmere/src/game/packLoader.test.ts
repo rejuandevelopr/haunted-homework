@@ -25,6 +25,20 @@ describe('loadPack', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
+  it('loads every bundled pack by name without a request, and validates each one', async () => {
+    const titles = { 'showcase-fractions': 'Fractions', 'solar-system': 'The Solar System', 'ancient-egypt': 'Ancient Egypt' } as const;
+    for (const [name, title] of Object.entries(titles)) {
+      const fetchFn = vi.fn() as unknown as typeof fetch;
+      const result = await loadPack(resolvePackRequest(`?pack=${name}`), fetchFn);
+      expect(result.ok, name).toBe(true);
+      if (result.ok) {
+        expect(result.packId).toBeNull();
+        expect(result.pack.title).toBe(title);
+      }
+      expect(fetchFn).not.toHaveBeenCalled();
+    }
+  });
+
   it('loads a valid remote pack and asks the API for the encoded id', async () => {
     const fetchFn = fetchReturning(new Response(JSON.stringify(showcase), { status: 200 }));
     const result = await loadPack(remote, fetchFn);

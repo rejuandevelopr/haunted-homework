@@ -1,6 +1,7 @@
 import type { QuestionPack } from '@hlk/kit';
 import { FogExp2, HemisphereLight, PerspectiveCamera, Scene, Timer } from 'three';
 import { AudioBus } from './audio/AudioBus';
+import { bundledLessons } from './content/lessons';
 import { AssetLoader } from './core/AssetLoader';
 import { Blaster } from './entities/Blaster';
 import { buildBlasterModel, createBlasterMaterials } from './entities/models/blasterModel';
@@ -19,6 +20,7 @@ import { Vfx } from './entities/Vfx';
 import { Wisps } from './entities/Wisps';
 import { loadScrollFont, WorldScroll } from './entities/WorldScroll';
 import { CameraAim } from './game/CameraAim';
+import type { StartOptions } from './game/bootPlan';
 import { Game, TITLE_ZONE, type GameZones } from './game/Game';
 import { QuestionPresenter } from './game/QuestionPresenter';
 import { randomSeed } from './game/SessionHost';
@@ -33,7 +35,6 @@ import { NIGHT, TimeOfDay } from './render/timeOfDay';
 import { FOG_GLOW_UNIFORMS, HEIGHT_FOG_UNIFORMS } from './render/toonMaterials';
 import type { DevTools } from './debug/devTools';
 import { TargetKind } from './rules/hitscan';
-import { resolvePackRequest } from './rules/packRequest';
 import { createSafeStorage, loadSettings, saveSettings } from './rules/storage';
 import { LEVEL_ZONES, ZONES, type ZoneId } from './rules/zones';
 import { ExplanationCard } from './ui/ExplanationCard';
@@ -47,7 +48,7 @@ import { ZoneTransitionView } from './ui/ZoneTransitionView';
  * This function builds the views and runs the one animation loop. Everything that moves in the
  * game, and every rule, lives in `Game` and the kit.
  */
-export async function startGame(pack: QuestionPack): Promise<void> {
+export async function startGame(pack: QuestionPack, options: StartOptions = {}): Promise<void> {
   const container = document.getElementById('app');
   if (!container) throw new Error('Missing #app container');
 
@@ -419,7 +420,6 @@ export async function startGame(pack: QuestionPack): Promise<void> {
   game.router.attach(window, document);
 
   // Menus follow the screen state. The street shows behind the title, so the HUD is hidden there.
-  const remotePack = resolvePackRequest(window.location.search);
   const menus = new Menus({
     parent: document.body,
     packTitle: pack.title,
@@ -427,7 +427,10 @@ export async function startGame(pack: QuestionPack): Promise<void> {
     settings: () => game?.currentSettings ?? settings,
     // "Try Séance Tutor" exists only when VITE_SEANCE_URL is set; a remote pack goes along by id.
     seanceUrl: import.meta.env.VITE_SEANCE_URL ?? '',
-    remotePackId: remotePack.kind === 'remote' ? remotePack.id : null,
+    remotePackId: options.remotePackId ?? null,
+    lessons: bundledLessons(),
+    currentLesson: options.bundledName ?? null,
+    ...(options.pickerNotice !== undefined ? { pickerNotice: options.pickerNotice } : {}),
   });
   game.onScreenChange = (state) => {
     menus.show(state);

@@ -1,12 +1,16 @@
 import { reportToText, type LearningReport } from '@hlk/kit';
+import type { BundledName } from '../../content/bundledNames';
+import type { LessonEntry } from '../../content/lessons';
+import { lessonHref, STUDIO_PATH } from '../../rules/lessonLinks';
 import type { ScreenState } from '../../rules/screenFlow';
 import type { Settings } from '../../rules/settings';
 import { showConfirmRestartScreen } from './ConfirmRestartScreen';
+import { showLessonPicker, type LessonPicker } from './LessonPicker';
 import { showPauseScreen, type PauseScreen } from './PauseScreen';
 import { buildResultsModel } from './resultsModel';
 import { showResultsScreen } from './ResultsScreen';
 import { showSettingsScreen } from './SettingsScreen';
-import { showTitleScreen } from './TitleScreen';
+import { showTitleScreen, type TitleScreen } from './TitleScreen';
 
 /** What the menu buttons do. `Game` provides all of it. */
 export interface MenuActions {
@@ -36,8 +40,16 @@ export interface MenusOptions {
   readonly seanceUrl?: string;
   /** The id of a pack loaded from the API, or null for the showcase pack. */
   readonly remotePackId: string | null;
-  /** Leaves for the Séance Tutor. Defaults to `window.location.assign`. */
+  /** Leaves for the Séance Tutor or another lesson. Defaults to `window.location.assign`. */
   readonly navigate?: (href: string) => void;
+  /** The lessons the picker lists. */
+  readonly lessons: readonly LessonEntry[];
+  /** The bundled lesson that is loaded now, or null for a lesson from the API. */
+  readonly currentLesson: BundledName | null;
+  /** When set, the picker opens by itself the first time the title shows, with this line above the list. */
+  readonly pickerNotice?: string;
+  /** The address of this page, read when a lesson is chosen. Defaults to `window.location.href`. */
+  readonly currentHref?: () => string;
 }
 
 /** Shown under the pause menu when the browser refuses the pointer lock on Resume. */
@@ -51,23 +63,72 @@ export const RESUME_AGAIN_HINT = 'Click Resume again to aim';
 export class Menus {
   private current: { dispose(): void } | null = null;
   private pause: PauseScreen | null = null;
+  private title: TitleScreen | null = null;
+  private picker: LessonPicker | null = null;
+  /** The notice is used once: the first time the title shows. */
+  private pendingNotice: string | undefined;
 
-  constructor(private readonly options: MenusOptions) {}
+  constructor(private readonly options: MenusOptions) {
+    this.pendingNotice = options.pickerNotice;
+  }
+
+  private navigate(href: string): void {
+    (this.options.navigate ?? ((target: string) => window.location.assign(target)))(href);
+  }
+
+  /** Opens the lesson picker over the title. The title is inert meanwhile, so the keyboard stays in the picker. */
+  private openPicker(notice?: string): void {
+    if (this.picker || !this.title) return;
+    this.title.root.inert = true;
+    this.picker = showLessonPicker(this.options.parent, {
+      lessons: this.options.lessons,
+      currentName: this.options.currentLesson,
+      ...(notice !== undefined ? { notice } : {}),
+      studioHref: STUDIO_PATH,
+      onChoose: (name) => {
+        // Choosing the lesson that is already loaded just closes the picker.
+        if (name === this.options.currentLesson) this.closePicker();
+        else this.navigate(lessonHref((this.options.currentHref ?? (() => window.location.href))(), name));
+      },
+      onClose: () => this.closePicker(),
+    });
+  }
+
+  private closePicker(): void {
+    this.picker?.dispose();
+    this.picker = null;
+    if (this.title) {
+      this.title.root.inert = false;
+      this.title.focusChooseLesson();
+    }
+  }
 
   show(state: ScreenState): void {
+    this.picker?.dispose();
+    this.picker = null;
+    this.title = null;
     this.current?.dispose();
     this.current = null;
     this.pause = null;
     const { parent, packTitle, actions } = this.options;
 
     switch (state.name) {
-      case 'title':
-        this.current = showTitleScreen(parent, {
+      case 'title': {
+        const title = showTitleScreen(parent, {
           packTitle,
           onPlay: () => actions.play(),
           onSettings: () => actions.openSettings(),
+          onChooseLesson: () => this.openPicker(),
         });
+        this.title = title;
+        this.current = title;
+        if (this.pendingNotice !== undefined) {
+          const notice = this.pendingNotice;
+          this.pendingNotice = undefined;
+          this.openPicker(notice);
+        }
         break;
+      }
       case 'settings':
         this.current = showSettingsScreen(parent, {
           settings: this.options.settings(),
@@ -100,7 +161,6 @@ export class Menus {
       case 'results': {
         // The report is built when the screen opens, from every answer in the session log (requirement 18.5).
         const report = actions.learningReport();
-        const navigate = this.options.navigate ?? ((href: string) => window.location.assign(href));
         this.current = showResultsScreen(parent, {
           model: buildResultsModel(report, {
             seanceUrl: this.options.seanceUrl,
@@ -108,7 +168,7 @@ export class Menus {
           }),
           reportText: reportToText(report),
           onPlayAgain: () => actions.playAgain(),
-          onSeance: navigate,
+          onSeance: (href) => this.navigate(href),
         });
         break;
       }
@@ -118,6 +178,9 @@ export class Menus {
   }
 
   dispose(): void {
+    this.picker?.dispose();
+    this.picker = null;
+    this.title = null;
     this.current?.dispose();
     this.current = null;
     this.pause = null;

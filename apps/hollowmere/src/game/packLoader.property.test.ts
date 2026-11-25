@@ -2,6 +2,7 @@ import { validatePack } from '@hlk/kit';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import showcase from '../content/showcase-fractions.json';
+import { isBundledName } from '../content/bundledNames';
 import { PACK_ID_PATTERN, resolvePackRequest } from '../rules/packRequest';
 import { loadPack, MAX_PACK_BYTES } from './packLoader';
 
@@ -140,6 +141,9 @@ describe('pack loading properties', () => {
           const result = await loadPack(request, fetchFn);
           expect(result).toMatchObject({ ok: false, reason: 'badId' });
           expect(fetchFn).not.toHaveBeenCalled();
+        } else if (request.kind === 'bundled') {
+          expect(isBundledName(request.name)).toBe(true);
+          expect(new URLSearchParams(search).get('pack')).toBe(request.name);
         } else {
           expect(new URLSearchParams(search).has('pack')).toBe(false);
         }

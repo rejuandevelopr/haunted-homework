@@ -1,5 +1,5 @@
 import { validatePack, type QuestionPack } from '@hlk/kit';
-import showcase from '../content/showcase-fractions.json';
+import { bundledPackJson } from '../content/bundled';
 import type { PackRequest } from '../rules/packRequest';
 
 /** Longest wait for a pack request, in milliseconds. */
@@ -74,8 +74,8 @@ async function loadRemote(id: string, fetchFn: typeof fetch): Promise<PackLoadRe
 }
 
 /**
- * Loads the pack for a request. The showcase pack is bundled JSON; a remote pack is
- * fetched from the API. Either way the result is `ok: true` only when `validatePack`
+ * Loads the pack for a request. The showcase pack and the other bundled packs are JSON inside the
+ * app; a remote pack is fetched from the API. Either way the result is `ok: true` only when `validatePack`
  * accepted the pack, so nothing unvalidated reaches a session.
  *
  * @param request From `resolvePackRequest`.
@@ -87,7 +87,9 @@ export async function loadPack(
 ): Promise<PackLoadResult> {
   switch (request.kind) {
     case 'showcase':
-      return validated(showcase, null);
+      return validated(bundledPackJson('showcase-fractions'), null);
+    case 'bundled':
+      return validated(bundledPackJson(request.name), null);
     case 'badId': {
       const shown = request.raw.length > MAX_ID_SHOWN ? `${request.raw.slice(0, MAX_ID_SHOWN)}...` : request.raw;
       return fail('badId', [MSG_BAD_ID, `The pack id "${shown}" is not valid.`]);

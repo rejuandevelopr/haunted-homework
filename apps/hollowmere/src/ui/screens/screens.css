@@ -309,6 +309,11 @@
   width: 100%;
 }
 
+/* Wide enough for "Choose a lesson" on one line. */
+.hlk-screen-title .hlk-menu {
+  width: min(100%, calc(var(--s-unit) * 30));
+}
+
 .hlk-plank-big {
   font-size: calc(var(--s-unit) * 3.4);
   padding-top: calc(var(--s-unit) * 1.2);
@@ -646,4 +651,133 @@
   .hlk-plank:active {
     transform: none;
   }
+}
+
+/* ---------- Lesson picker: a parchment panel over the title, one plank card per lesson ---------- */
+
+.hlk-screen-picker {
+  z-index: 110;
+  background: color-mix(in srgb, var(--hlk-ink-night) 78%, transparent);
+}
+
+.hlk-picker-panel {
+  /* No overflow here: the scroll rollers sit outside the panel edges. The screen root scrolls on small windows. */
+  width: min(calc(var(--s-unit) * 60), 100%);
+  flex: none;
+}
+
+/* A friendly line on a candle colored tag, for example when a shared lesson could not be loaded. */
+.hlk-notice {
+  margin: 0;
+  width: 100%;
+  padding: calc(var(--s-unit) * 0.8) calc(var(--s-unit) * 1.4);
+  background: var(--hlk-candle);
+  color: var(--hlk-ink);
+  border: var(--s-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.4);
+  font-family: var(--s-font-text);
+  font-size: calc(var(--s-unit) * 1.5);
+  line-height: 1.35;
+}
+
+.hlk-lesson-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--s-unit) * 1);
+}
+
+.hlk-lesson {
+  appearance: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'title badge'
+    'meta badge';
+  align-items: center;
+  column-gap: calc(var(--s-unit) * 1);
+  row-gap: calc(var(--s-unit) * 0.3);
+  padding: calc(var(--s-unit) * 0.9) calc(var(--s-unit) * 1.6);
+  background: var(--hlk-night-navy);
+  color: var(--hlk-bone);
+  border: var(--s-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.6);
+  box-shadow:
+    inset 0 calc(var(--s-unit) * 0.25) 0 var(--hlk-stone-blue),
+    inset 0 calc(var(--s-unit) * -0.35) 0 var(--hlk-ink-night),
+    0 calc(var(--s-unit) * 0.4) 0 var(--hlk-ink);
+  font-family: var(--s-font-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.hlk-lesson[aria-current='true'] {
+  background: var(--hlk-dusk-teal);
+}
+
+.hlk-lesson:hover {
+  transform: translateY(calc(var(--s-unit) * -0.15));
+}
+
+.hlk-lesson:focus-visible {
+  outline: calc(var(--s-unit) * 0.35) solid var(--s-focus);
+  outline-offset: calc(var(--s-unit) * 0.35);
+}
+
+.hlk-lesson-title {
+  grid-area: title;
+  font-family: var(--s-font-num);
+  font-weight: 800;
+  font-size: calc(var(--s-unit) * 2.6);
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.hlk-lesson-meta {
+  grid-area: meta;
+  font-size: calc(var(--s-unit) * 1.4);
+  color: var(--hlk-mist);
+}
+
+/* The words "Playing now" mark the loaded lesson, so color is never the only cue. */
+.hlk-lesson-badge {
+  grid-area: badge;
+  padding: calc(var(--s-unit) * 0.3) calc(var(--s-unit) * 1);
+  background: var(--hlk-slime);
+  color: var(--hlk-ink);
+  border: var(--s-outline) solid var(--hlk-ink);
+  border-radius: calc(var(--s-unit) * 0.4);
+  font-family: var(--s-font-num);
+  font-weight: 800;
+  font-size: calc(var(--s-unit) * 1.4);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.hlk-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--s-unit) * 1);
+  width: 100%;
+}
+
+.hlk-picker-actions .hlk-plank {
+  flex: 1 1 calc(var(--s-unit) * 20);
+  padding-left: calc(var(--s-unit) * 1.2);
+  padding-right: calc(var(--s-unit) * 1.2);
+  font-size: calc(var(--s-unit) * 2.2);
+  white-space: nowrap;
+}
+
+/* The Lesson Studio link looks like a plank button but is a real link. */
+.hlk-plank-link {
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
 }

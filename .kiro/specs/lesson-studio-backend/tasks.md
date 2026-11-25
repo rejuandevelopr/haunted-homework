@@ -49,7 +49,7 @@
   - Write `solar-system.json` and `ancient-egypt.json` in `apps/hollowmere/src/content/`: 12 questions each, at least 3 question types, explanations, distractor reasons, sources with title, https url and license (OpenStax Astronomy 2e and NASA for the solar system, OpenStax World History for Egypt). Check each fact against its source.
   - Add `bundled.ts` (registry of the three) and a test that all three pass `validatePack`, have 12 or more questions and a source each. Add rows to `ASSETS.md` for the content and its licenses.
 
-- [ ] 7. [MUST] Lesson picker, `?pack` resolution, failure fallback (Req 2) · Visual
+- [x] 7. [MUST] Lesson picker, `?pack` resolution, failure fallback (Req 2) · Visual
   - Add `bundled` to `PackRequest` and `loadPack`. Add `LessonPicker.ts` and the "Choose a lesson" plank button on the title screen. Update `boot.ts` and `main.ts` for the `pickerNotice` fallback. Keep `ErrorScreen` for broken bundled packs.
   - Update the tests for `packRequest` and `packLoader` (bundled name wins, `?pack=x` still remote, API 500 and 404 start the showcase with the notice). Run `npm run check:prod --workspace apps/hollowmere`.
   - Screenshot the title with the picker open and compare with `title.jpg`.
