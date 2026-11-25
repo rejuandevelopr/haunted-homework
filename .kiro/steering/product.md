@@ -43,6 +43,7 @@ A teacher, parent or student types a topic or pastes lesson notes. In seconds th
 - Every wrong answer gets a short, kind explanation (the narrator can roast, but must then teach).
 - Difficulty adapts: two wrong in a row lowers difficulty, three right raises it.
 - Facts must come from trusted sources. Where possible, ground generated content in open textbooks (OpenStax, CC BY) and cite them in the pack.
+- A generated lesson cites the source the teacher gave (title and https link, both required, license "Cited by the teacher"). The server drops any source the model writes, so a citation is never invented.
 
 ## Tone
 - Spooky but funny, never gory and never scary for a 9 year old. Cartoon only.

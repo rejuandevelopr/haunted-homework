@@ -123,6 +123,18 @@ Conventions:
 - **Problems and fixes:** By request, folders, package names and file paths were not renamed. That leaves the old name in places that are not user facing: the root `package.json` name (`haunted-lesson-kit`), `@hlk/kit` and the `hlk` shader uniform prefix. Those can change later in a separate commit if wanted. The `dist/` build of Hollowmere still has the old page title until the next build. The "Hollowmere Studio © 2026" footer in the studio concept images is listed as placeholder text in `art-style.md`, so it was left alone. The working tree held many untracked asset files, so only the files for this change were staged.
 - **Credits:** not recorded.
 
+### 2026-11-26 · lesson-studio-backend: from topic to shared link
+- **Built:** A spec (10 requirements, 12 tasks, MUST first) and its tasks 1 to 10: Neon Postgres tables and migration, a pure kit builder (input checks, prompt, repair message), `POST /api/generate` (Claude with a forced tool call, one repair try), `POST /api/pack`, `GET /api/pack/:id`, rate limits with a daily kill switch, two bundled lessons (Solar System, Ancient Egypt) and a lesson picker on the title screen, and the Lesson Studio page at `/studio/` (form, preview with delete, save, link, QR code, Play now). Live on Vercel. On production one generate call took 11.2 s and the 6th call in an hour got 429 in 0.3 s.
+- **Kiro feature:** Specs, steering, powers and MCP. The spec listed the steering deviations up front, so the docs could be updated in one pass once the user decided (task 11). The Neon power's skills gave the branch-first flow (`dev` for tests, `production` last, connection strings written to a git-ignored file, never printed). Playwright MCP measured layouts by script and took the few screenshots. A `PostFileSave` hook ran the kit tests after every kit file change.
+- **Problems and fixes:**
+  - The first deploy answered 500 (`ERR_MODULE_NOT_FOUND`). The risk was written in the design, but tests, typecheck and `vite build` all passed, because none of them load `api/` the way Vercel does (plain Node, which needs file extensions). The local `vercel build` could not run on Windows (symlink permission). Fix: esbuild bundles each route, the bundles are committed, and a test loads each one in a plain Node process. Lesson: a green build does not prove a function loads.
+  - The kit's `validatePack` needs 8 questions, so the request for 6 to 15 became 8 to 15, decided with the user instead of changing the kit.
+  - The agent's own live check expected an `s-maxage` header that Vercel's CDN removes. The site was right and the check was wrong, found by reading the real headers.
+  - The screenshot tool returned the page one step behind twice (a blank page, then the previous screen). Layouts were checked by measuring the page instead, with at most two screenshot rounds per visual task.
+  - Two secrets showed up in a screenshot (a dev database password and the salt). Both were rotated. Rule kept since: never print or paste a connection string.
+  - A secret scan test first flagged text inside the Neon driver. The pattern was tightened to real credential shapes.
+- **Credits:** not recorded. Real Claude calls on production: 5 (Haiku), one of them a 422 because the lesson failed the fairness check twice.
+
 ## Write-up notes
 
 

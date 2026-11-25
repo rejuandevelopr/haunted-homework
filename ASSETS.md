@@ -92,5 +92,15 @@ The eleven Kenney files total 109 KB, copied unchanged from `sound-packs/` (not 
 | Bundled pack "The Solar System" | apps/hollowmere/src/content/solar-system.json, hand written for this project. Facts checked against NASA Science: Planets (https://science.nasa.gov/solar-system/planets/), Earth, Venus, Mars and Jupiter facts pages (all under https://science.nasa.gov/), each cited in the pack's `sources` | Project code license for the wording. NASA content is generally not under copyright in the United States (NASA media usage guidelines). Only facts are used, no NASA images or text are copied | Lesson picker pack, loaded with `?pack=solar-system` |
 | Bundled pack "Ancient Egypt" | apps/hollowmere/src/content/ancient-egypt.json, hand written for this project. Facts checked against OpenStax World History Volume 1, section 3.3 Ancient Egypt (https://openstax.org/books/world-history-volume-1/pages/3-3-ancient-egypt) | Project code license for the wording. Source book CC BY 4.0, cited in the pack's `sources`. No figures from the book are used (some are NC-SA) | Lesson picker pack, loaded with `?pack=ancient-egypt` |
 
+## Third party libraries added for the Lesson Studio backend
+Installed with npm, not copied into the repo. Their licenses allow this open source use.
+
+| Library | Version | License | Used for |
+|---|---|---|---|
+| qrcode-generator | 2.0.4 | MIT | The QR code on the Studio share screen, made in the browser |
+| @anthropic-ai/sdk | 1.14.0 | Apache-2.0 | Calling Claude from `/api/generate` |
+| @neondatabase/serverless | 1.2.1 | MIT | Reading and writing packs in Neon Postgres |
+| esbuild | 0.28.2 | MIT | Bundling the API routes into plain JavaScript (dev dependency) |
+
 ## Pre-existing code
 None. All code was written during the Kiroween 2026 submission period (from October 30, 2026).

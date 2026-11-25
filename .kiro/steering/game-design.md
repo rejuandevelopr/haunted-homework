@@ -18,7 +18,7 @@ How every part of the product works, screen by screen. The product is called Hau
  /api/generate  ->  Claude builds question pack  ->  kit validatePack()
           |                                         (fails? retry once, then show errors)
           v
- KV store (packId)  ->  share link + QR code
+ Neon Postgres (packId)  ->  share link + QR code
           |
           +------------------------+
           v                        v
@@ -31,19 +31,18 @@ How every part of the product works, screen by screen. The product is called Hau
             [ Learning report ]  shareable link for the teacher
 ```
 
-Every app loads a pack by id: `?pack=<packId>`. With no pack id, apps load the built in showcase pack.
+Every app loads a pack by id: `?pack=<packId>`. With no pack id, apps load the built in showcase pack. In Hollowmere, `?pack=<name>` also loads a bundled lesson (`showcase-fractions`, `solar-system`, `ancient-egypt`), which needs no network. A saved pack id is 10 letters and digits and never has a hyphen, so it cannot equal a bundled name.
 
-## 2. Lesson Studio (`/apps/studio`, small web app)
+## 2. Lesson Studio (`/studio/`, a second page of the Hollowmere app)
 
-The front door. Also the landing page judges see first.
+There is no separate landing page: `/` is the game. A teacher reaches the Studio from the lesson picker (title screen, "Choose a lesson", "Make your own lesson"). The Studio page loads no Three.js.
 
 ### Screens
-1. **Landing**: headline "Any lesson. A haunted game. In 30 seconds.", short looping clip of Hollowmere, two buttons: "Make a game" and "Play the demo".
-2. **Create**: fields: topic (required), grade band (dropdown 3-4, 5-6, 7-8), subject (math, science, language, history, other), paste notes (optional, max 4,000 characters), number of questions (8, 12, 16). Button "Summon the questions".
-3. **Generating**: themed loading (candles lighting one by one) with real status lines: "Writing questions", "Checking answers", "Testing for fairness". Under 30 seconds target.
-4. **Review**: list of questions as cards. Each card shows type, difficulty, the correct answer highlighted, explanation, and a green "validated" badge. Teacher can edit text, delete a question, or regenerate one. Sources listed at the bottom.
-5. **Share**: big buttons "Play in Hollowmere" and "Play in Séance Tutor", copy link, QR code for classrooms.
-6. **Report view** (`/report/<sessionId>`): what a student mastered and what to revise. Copy as text button.
+1. **Create**: fields: topic (required), grade band (dropdown 3-4, 5-6, 7-8), questions (dropdown 8 to 15), source title and https link (both required: the book or page the facts come from), paste notes (optional, max 4,000 characters). There is no subject field: the model picks it. The button "Summon the questions" stays inactive, and says why, until the form passes the same checks the API makes.
+2. **Generating**: themed loading (candles lighting one by one) with one honest status line, "Writing questions". The API is a single request, so there are no separate steps. Three status lines would need streaming. Under 30 seconds target, 60 seconds at most.
+3. **Review**: list of questions as cards. Each card shows type, difficulty, the correct answer marked by a shape and the words "Correct answer", explanation, the reasons the wrong answers are wrong (folded away), and a "Validated" badge. The teacher can delete a question, but never below 8 questions or below two difficulty levels. Edit and Regenerate are not built (after v1). Sources are listed at the bottom. "Save and share" is in the summary panel.
+4. **Share**: "Play now" (and "Play in Séance Tutor" once that app exists and `VITE_SEANCE_URL` is set), a link with a copy button, and a QR code for classrooms, drawn in the browser.
+5. **Report view** (`/report/<sessionId>`): planned, not built. It shows what a student mastered and what to revise. Copy as text button. Nothing stores reports yet.
 
 ## 3. Hollowmere (`/apps/hollowmere`, flagship)
 
@@ -51,7 +50,7 @@ The front door. Also the landing page judges see first.
 You are the night watch of Hollowmere, a cursed town where ghosts feed on wrong answers. Each correct answer frees a ghost and relights the town.
 
 ### Screens
-1. **Title**: haunted street fly through, logo "HAUNTED HOMEWORK", subtitle "Tonight in Hollowmere: Fractions" (the pack title fills the part after the colon), "Play", "Settings".
+1. **Title**: haunted street fly through, logo "HAUNTED HOMEWORK", subtitle "Tonight in Hollowmere: Fractions" (the pack title fills the part after the colon), "Play", "Choose a lesson", "Settings". "Choose a lesson" opens the lesson picker: the three bundled lessons (title, subject, grade, number of questions, the loaded one marked "Playing now"), a "Make your own lesson" link to `/studio/` and "Back". If a shared lesson (`?pack=<id>`) cannot be loaded, the game starts the demo lesson with the picker open and one friendly line; the technical details go to the console only.
 2. **Onboarding** (skippable, 30 seconds, playable): narrator teaches move, aim, shoot the ghost with the right answer.
 3. **Level** (one level, four zones). 10 correct answers finish the level, about 5 to 8 minutes without wrong answers.
 4. **Pause / settings**: mouse sensitivity, volume, subtitles, "relaxed mode" (no timer, no damage), high contrast answer signs, and "Restart level", which asks for confirmation and starts a new session at Zone 1.
@@ -144,15 +143,17 @@ You sit at a candle lit table. A spirit wants to cross over but needs your help 
 |---|---|---|
 | Question pack format, validation, answer checking, difficulty, scoring, report | `/kit` | Apps never reimplement these |
 | Generating packs | `/api/generate` | Claude, structured JSON output, then validatePack, one retry with the errors fed back |
-| Storing packs and reports | `/api` + KV | Packs keyed by id, reports keyed by session id |
+| Storing and loading packs | `/api` + Neon Postgres | Table `packs`, keyed by a 10 character id. A pack never changes after it is saved. Reports are not stored yet. |
+| Limits and privacy | `/api` | 5 generations and 20 saves per client per hour, plus a daily cap (`GENERATE_DAILY_CAP`, 0 turns generation off). A client is a salted hash of the IP, never the IP. No accounts, no student data. |
 | Rendering and feel | each app | Uses kit UI tokens and narrator lines |
 
 ## 6. Showcase content
 - **Hollowmere demo pack**: fractions, grade 5 to 6 (equivalent fractions, adding unlike denominators, fraction of a number, comparing fractions). Hand written and validated.
+- **Bundled lessons** (Hollowmere lesson picker): Fractions (the demo pack above), The Solar System and Ancient Egypt, 12 questions each, with sources cited from NASA and OpenStax. Hand written and validated.
 - **Séance demo pack**: science vocabulary (photosynthesis, habitats). Hand written and validated.
 - **Live demo in the video**: a teacher types "the water cycle, grade 4" and plays it in both apps.
 
 ## 7. What "finished" means
-- Every screen above exists and is reachable. No dead buttons.
+- Every screen above exists and is reachable, except the ones marked planned (the report view). No dead buttons.
 - A first time player understands what to do within 20 seconds without reading anything outside the game.
 - Works with keyboard and mouse. Subtitles on by default.

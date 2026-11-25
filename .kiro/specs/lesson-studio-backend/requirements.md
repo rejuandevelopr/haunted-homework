@@ -11,6 +11,10 @@ These follow the request that created this spec. `game-design.md` and `tech.md` 
 - The title screen gets a third button, "Choose a lesson".
 - A failed remote pack no longer shows the error screen (Hollowmere Req 3.5). It opens the lesson picker.
 
+All of the above were approved by the user, and `game-design.md`, `tech.md`, `product.md` and Hollowmere requirement 3.5 were updated to match (task 11). Two more decisions:
+- There is no Studio landing page. `/` is the game, and the Studio is reached from "Make your own lesson" in the lesson picker.
+- Edit and Regenerate on the review cards, the report view and stored reports are after v1.
+
 ## Glossary
 - **Bundled pack**: a pack JSON file shipped inside the Hollowmere app. Its name is the file name without `.json`.
 - **Pack id**: 10 random letters and digits, made by the API. It never contains a hyphen, so it cannot equal a bundled name.

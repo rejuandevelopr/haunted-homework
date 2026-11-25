@@ -79,7 +79,7 @@
 
 ## SHOULD tier (by November 28, 2026)
 
-- [ ] 11. [SHOULD] Docs and steering updates (all)
+- [x] 11. [SHOULD] Docs and steering updates (all)
   - `api/README.md`: endpoints, env vars, how to run the migration, how a second app loads a pack by id.
   - Add a short entry to `docs/kiro-diary.md`.
   - After the user approves the deviations table in design.md, update `game-design.md` and `tech.md` to match, and mark Hollowmere Req 3.5 as changed.
