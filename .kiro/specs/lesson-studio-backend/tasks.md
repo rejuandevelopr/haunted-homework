@@ -54,7 +54,7 @@
   - Update the tests for `packRequest` and `packLoader` (bundled name wins, `?pack=x` still remote, API 500 and 404 start the showcase with the notice). Run `npm run check:prod --workspace apps/hollowmere`.
   - Screenshot the title with the picker open and compare with `title.jpg`.
 
-- [ ] 8. [MUST] Studio: form, generate, preview, delete (Req 8) · Visual
+- [x] 8. [MUST] Studio: form, generate, preview, delete (Req 8) · Visual
   - Second Vite entry `studio/index.html` (no Three.js), `studioModel.ts` reducer, `form.ts`, `preview.ts`, `api.ts`. Palette tokens and fonts from the kit. Dev proxy for `/api`.
   - Unit tests for the reducer and form rules (button disabled reasons, delete blocked at 8 questions, error keeps the form values).
   - Screenshots of the form and the preview, compared with `studio-create.jpg` and `studio-review.jpg`. Ignore the decorative sidebar and account icons (art-style.md).
