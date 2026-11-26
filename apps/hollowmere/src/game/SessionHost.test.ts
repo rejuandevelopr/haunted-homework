@@ -1,6 +1,6 @@
 import { validatePack, type AnswerResponse, type Question, type QuestionPack } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
-import showcaseJson from '../content/showcase-fractions.json';
+import showcaseJson from '@hlk/kit/content/showcase-fractions.json';
 import { parseSeedParam } from '../debug/devTools';
 import { randomSeed, SessionHost, type RandomSource } from './SessionHost';
 

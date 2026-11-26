@@ -1,7 +1,7 @@
 import { checkAnswer, validatePack, type Question } from '@hlk/kit';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import showcaseJson from '../content/showcase-fractions.json';
+import showcaseJson from '@hlk/kit/content/showcase-fractions.json';
 import { buildCardContent, CARD_HEADING, correctAnswerText, RIGHT_ANSWER_PREFIX } from './answerText';
 
 const validated = validatePack(showcaseJson);

@@ -1,7 +1,7 @@
 import { validatePack, type Question, type QuestionPack } from '@hlk/kit';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import showcaseJson from '../content/showcase-fractions.json';
+import showcaseJson from '@hlk/kit/content/showcase-fractions.json';
 import { applyAnswer, startRun, typesForNextPick } from '../rules/progress';
 import { ZONES } from '../rules/zones';
 import { SessionHost } from './SessionHost';

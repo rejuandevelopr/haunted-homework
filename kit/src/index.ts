@@ -10,6 +10,7 @@
  * - **Builder**: `parseGenerateInput`, `buildGenerateRequest`, `buildRepairMessage` and `finalizePack` for an AI lesson builder.
  * - **Engine**: `checkAnswer`, `createSession` and `next`, difficulty, scoring and the seeded generator.
  * - **Fractions**: `parseFraction`, `normalise` and `fractionEquals` for numeric answers.
+ * - **Loader**: `resolvePackRequest`, `loadPack` (bundled lessons and the API) and `playablePack`.
  * - **Report**: `buildReport`, `reportToJson` and `reportToText`.
  * - **UI**: palette tokens, fonts, answer markers, `healthLabel` and the narrator lines.
  *
@@ -102,6 +103,16 @@ export {
 } from './report/buildReport';
 export type { LearningReport, SkillReport, SkillStatus, WeakSkill } from './report/buildReport';
 export { reportToJson, reportToText } from './report/summary';
+
+// Pack loading: request from the URL, bundled lessons, API fetch, and a playable subset
+export { BUNDLED_NAMES, bundledPackJson, isBundledName } from './loader/bundled';
+export type { BundledName } from './loader/bundled';
+export { PACK_ID_PATTERN, resolvePackRequest } from './loader/packRequest';
+export type { PackRequest } from './loader/packRequest';
+export { MAX_PACK_BYTES, PACK_TIMEOUT_MS, loadPack } from './loader/loadPack';
+export type { LoadPackOptions, PackLoadFailure, PackLoadResult } from './loader/loadPack';
+export { PLAYABLE_TYPES, playablePack } from './loader/playablePack';
+export type { PlayablePackResult } from './loader/playablePack';
 
 // UI tokens and narrator (plain data, no DOM)
 export {

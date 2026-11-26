@@ -1,7 +1,7 @@
 import { checkAnswer, validatePack, type CurrentQuestion, type Question, type QuestionPack } from '@hlk/kit';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import showcaseJson from '../content/showcase-fractions.json';
+import showcaseJson from '@hlk/kit/content/showcase-fractions.json';
 import type { WispsShowOptions } from '../entities/Wisps';
 import type { MatchSpiritsShowOptions } from '../entities/MatchSpirits';
 import type { OrderCandlesShowOptions } from '../entities/OrderCandles';

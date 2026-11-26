@@ -11,7 +11,7 @@ import {
 import fc from 'fast-check';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import showcaseJson from '../content/showcase-fractions.json';
+import showcaseJson from '@hlk/kit/content/showcase-fractions.json';
 import type { CryptOpening } from '../entities/CryptDoors';
 import { DIM_SECONDS, RELIGHT_WAX, SEED_WAX } from '../rules/candle';
 import { VICTORY_SECONDS } from '../rules/screenFlow';

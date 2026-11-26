@@ -20,7 +20,7 @@
 
 ## Tasks
 
-- [ ] 1. Move the pack loader into the kit and add `playablePack` (Req 1, 2, 8.3)
+- [x] 1. Move the pack loader into the kit and add `playablePack` (Req 1, 2, 8.3)
   - Read `apps/hollowmere/src/game/packLoader.ts`, `rules/packRequest.ts`, `content/bundled.ts`, `content/bundledNames.ts`. Create `kit/src/loader/` as in design "Kit additions". Use `git mv` for the three JSON packs into `kit/src/content/` (enable `resolveJsonModule` in `kit/tsconfig.json` if needed).
   - Make the Hollowmere files thin wrappers with the same exports and signatures (the wrapper passes `import.meta.env.VITE_API_BASE` as `apiBase`). Do not change any other Hollowmere file, unless an import of a moved JSON file breaks.
   - Export from `kit/src/index.ts` with TSDoc. Add `kit/test/playablePack.test.ts`.

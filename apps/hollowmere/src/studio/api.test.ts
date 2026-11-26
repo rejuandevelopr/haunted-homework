@@ -1,6 +1,6 @@
 import { parseGenerateInput, validatePack } from '@hlk/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import showcase from '../content/showcase-fractions.json';
+import showcase from '@hlk/kit/content/showcase-fractions.json';
 import { GENERATE_TIMEOUT_MS, SAVE_TIMEOUT_MS, requestGenerate, savePack } from './api';
 
 const parsed = parseGenerateInput({

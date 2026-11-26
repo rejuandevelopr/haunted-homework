@@ -9,7 +9,7 @@ import {
 } from '@hlk/kit';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import showcaseJson from '../content/showcase-fractions.json';
+import showcaseJson from '@hlk/kit/content/showcase-fractions.json';
 import { SessionHost } from './SessionHost';
 
 const showcase = validatePack(showcaseJson);

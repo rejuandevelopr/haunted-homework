@@ -13,8 +13,8 @@ Why the move: apps may import game logic only from `@hlk/kit` and may never copy
 
 ## Kit additions (`kit/src/loader/`)
 
-- `resolvePackRequest(search, bundledNames)` and `loadPack(request, { bundled, apiBase, fetchFn })`: the current Hollowmere logic, unchanged (same limits, same messages, same `PackLoadResult`). `import.meta.env` is not read in the kit: the app passes `apiBase`.
-- `bundledPackJson(name)`, `BUNDLED_NAMES`, `isBundledName`: the three packs.
+- `resolvePackRequest(search)` and `loadPack(request, { apiBase, fetchFn })`: the current Hollowmere logic, unchanged (same limits, same messages, same `PackLoadResult`). `import.meta.env` is not read in the kit: the app passes `apiBase`.
+- `bundledPackJson(name)`, `BUNDLED_NAMES`, `isBundledName`: the three packs, read from `kit/src/content/*.json`. Tests import the JSON as `@hlk/kit/content/<name>.json` (a `package.json` export).
 - `playablePack(pack, types = ['multipleChoice','numeric'])` returns `{ ok: true, pack, skipped } | { ok: false, messages }`. It filters `questions`, then runs `validatePack()` on the copy. Pure data selection, no rules.
 - All exported from `kit/src/index.ts` with TSDoc.
 

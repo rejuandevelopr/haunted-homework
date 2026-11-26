@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import showcase from '../content/showcase-fractions.json';
+import showcase from '@hlk/kit/content/showcase-fractions.json';
 import { resolvePackRequest } from '../rules/packRequest';
 import { loadPack, MAX_PACK_BYTES, PACK_TIMEOUT_MS } from './packLoader';
 

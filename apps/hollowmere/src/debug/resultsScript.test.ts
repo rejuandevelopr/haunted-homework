@@ -1,6 +1,6 @@
 import { buildReport, validatePack } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
-import showcaseJson from '../content/showcase-fractions.json';
+import showcaseJson from '@hlk/kit/content/showcase-fractions.json';
 import { SessionHost } from '../game/SessionHost';
 import { LEVEL_ZONES, ZONES } from '../rules/zones';
 import { playScriptedRun } from './resultsScript';

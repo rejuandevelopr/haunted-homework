@@ -1,6 +1,6 @@
 import { buildReport, createSession, skillStatus, validatePack, type LearningReport, type WeakSkill } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
-import showcaseJson from '../../content/showcase-fractions.json';
+import showcaseJson from '@hlk/kit/content/showcase-fractions.json';
 import {
   buildResultsModel,
   copyReport,

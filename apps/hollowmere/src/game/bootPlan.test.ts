@@ -1,6 +1,6 @@
 import { validatePack } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
-import showcase from '../content/showcase-fractions.json';
+import showcase from '@hlk/kit/content/showcase-fractions.json';
 import type { PackRequest } from '../rules/packRequest';
 import { planBoot } from './bootPlan';
 import type { PackLoadFailure, PackLoadResult } from './packLoader';

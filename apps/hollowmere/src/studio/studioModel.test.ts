@@ -1,6 +1,6 @@
 import { GENERATE_LIMITS, validatePack, type QuestionPack } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
-import showcase from '../content/showcase-fractions.json';
+import showcase from '@hlk/kit/content/showcase-fractions.json';
 import { failureFor } from './failures';
 import {
   COUNT_CHOICES,

@@ -1,6 +1,6 @@
 import { validatePack, type Question, type QuestionType } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
-import showcase from './showcase-fractions.json';
+import showcase from '@hlk/kit/content/showcase-fractions.json';
 
 function countBy(questions: readonly Question[], type: QuestionType): Question[] {
   return questions.filter((q) => q.type === type);
