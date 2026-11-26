@@ -44,7 +44,7 @@ body {
 .sn-stat dt { font-size: 0.8rem; }
 .sn-stat dd { margin: 0; font-family: var(--font-numbers); font-weight: 800; font-size: 1.7rem; }
 .sn-weak { margin: 0; padding-left: 1.2em; text-align: left; max-width: 46ch; }
-.sn-numeric-label { align-self: stretch; text-align: left; color: var(--hlk-mist); font-size: 0.95rem; }
+.sn-numeric-label { flex: 1 1 100%; align-self: stretch; text-align: left; color: var(--hlk-mist); font-size: 0.95rem; }
 .sn-report { width: 100%; background: var(--hlk-bone); color: var(--hlk-ink); border: 3px solid var(--hlk-ink); border-radius: 10px; padding: 10px; font-family: var(--font-text); font-size: 0.9rem; }
 .sn-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 
@@ -53,31 +53,54 @@ body {
 .sn-top { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: start; }
 .sn-spirit { min-width: 0; }
 .sn-bubble { margin: 2px 0 0; min-height: 3em; color: var(--hlk-bone); font-size: 0.98rem; }
-.sn-candles { display: flex; gap: 12px; align-items: flex-end; padding-top: 6px; }
-.sn-candle { position: relative; display: block; width: 14px; height: 44px; }
-.sn-wax { position: absolute; inset: 14px 0 0; background: var(--hlk-bone); border: 2px solid var(--hlk-ink); border-radius: 4px 4px 2px 2px; }
-.sn-flame {
-  position: absolute; left: 50%; top: 0; width: 12px; height: 16px; margin-left: -6px;
-  background: var(--hlk-candle); border: 2px solid var(--hlk-ink); border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
-  box-shadow: 0 0 calc(6px + var(--glow, 0.35) * 26px) calc(var(--glow, 0.35) * 5px) color-mix(in srgb, var(--hlk-candle) 60%, transparent);
-  transform: scale(calc(0.7 + var(--glow, 0.35) * 0.5)); transform-origin: 50% 100%;
-  transition: transform 0.6s ease, box-shadow 0.6s ease;
+/* Three candles. The flame size and the halo follow --glow (0 to 1); a right answer lifts it clearly. */
+.sn-candles { position: relative; display: flex; gap: 16px; align-items: flex-end; padding: 8px 10px 0; }
+.sn-candles::before {
+  content: ''; position: absolute; inset: -14px -18px -4px; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--hlk-candle) 55%, transparent), transparent);
+  opacity: var(--glow, 0.3); transition: opacity 0.7s ease;
 }
+.sn-candle { position: relative; display: block; width: 24px; height: 74px; }
+.sn-wax {
+  position: absolute; inset: 30px 0 0; border: 3px solid var(--hlk-ink); border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(90deg, var(--hlk-bone) 0%, var(--hlk-bone) 60%, var(--hlk-mist) 100%);
+}
+.sn-flame {
+  position: absolute; left: 50%; top: 0; width: 22px; height: 32px; margin-left: -11px;
+  background: var(--hlk-candle); border: 3px solid var(--hlk-ink); border-radius: 50% 50% 50% 50% / 68% 68% 32% 32%;
+  box-shadow: 0 0 calc(8px + var(--glow, 0.3) * 34px) calc(var(--glow, 0.3) * 8px) color-mix(in srgb, var(--hlk-candle) 65%, transparent);
+  transform: scale(calc(0.62 + var(--glow, 0.3) * 0.55)); transform-origin: 50% 100%;
+  transition: transform 0.7s ease, box-shadow 0.7s ease;
+  animation: sn-sway 2.8s ease-in-out infinite;
+}
+.sn-flame::after { content: ''; position: absolute; left: 24%; right: 24%; bottom: 8%; height: 52%; border-radius: inherit; background: var(--hlk-bone); opacity: 0.85; }
+.sn-candle:nth-child(2) .sn-flame { animation-delay: -0.9s; animation-duration: 3.3s; }
+.sn-candle:nth-child(3) .sn-flame { animation-delay: -1.7s; animation-duration: 2.5s; }
 .sn-stats { grid-column: 1 / -1; margin: 0; color: var(--hlk-mist); font-family: var(--font-numbers); font-size: 0.95rem; letter-spacing: 0.05em; }
-[data-phase='right'] .sn-flame { animation: sn-flare 1s ease; }
-[data-phase='hint'] .sn-flame, [data-phase='card'] .sn-flame { animation: sn-flicker 1.2s ease; }
+[data-phase='right'] .sn-flame { animation: sn-sway 2.8s ease-in-out infinite, sn-flare 1.1s ease; }
+[data-phase='hint'] .sn-flame, [data-phase='card'] .sn-flame { animation: sn-sway 2.8s ease-in-out infinite, sn-dim 1.4s ease; }
 
 .sn-question { background: var(--hlk-bone); color: var(--hlk-ink); border: 3px solid var(--hlk-ink); border-radius: 14px; padding: 12px 16px; }
 .sn-question-text { margin: 0; font-size: clamp(1.05rem, 4.6vw, 1.3rem); font-weight: 400; }
 
-.sn-board { position: relative; width: min(100%, 560px, 72vh); aspect-ratio: 1 / 1; margin: 0 auto; }
+/* The board is capped by the window height too, so the spirit, the question, the board and the answer field fit on a laptop screen. */
+.sn-board { position: relative; z-index: 0; width: min(100%, 560px, 54vh); aspect-ratio: 1 / 1; margin: 0 auto; }
+/* A warm halo behind the board: it swells when the candles glow brighter. */
+.sn-board::before {
+  content: ''; position: absolute; inset: -5%; z-index: -1; border-radius: 28px; filter: blur(16px);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--hlk-pumpkin) 70%, transparent), transparent);
+  opacity: calc(var(--glow, 0.3) * 0.9); transition: opacity 0.7s ease;
+}
 .sn-art { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sn-art .a-board { fill: var(--hlk-night-navy); stroke: var(--hlk-stone-blue); stroke-width: 1.4; }
-.sn-art .a-ring { fill: none; stroke: var(--hlk-dusk-teal); stroke-width: 0.8; }
-.sn-art .a-ring-in { stroke: var(--hlk-stone-blue); }
+.sn-art .a-board { fill: var(--hlk-night-navy); stroke: var(--hlk-stone-blue); stroke-width: 1.6; }
+.sn-art .a-ring { fill: none; stroke: var(--hlk-dusk-teal); stroke-width: 0.7; stroke-dasharray: 1.2 1.6; }
+.sn-art .a-ring-in { stroke: var(--hlk-stone-blue); stroke-dasharray: none; }
 .sn-art .a-sun { fill: var(--hlk-candle); }
 .sn-art .a-moon { fill: var(--hlk-mist); }
 .sn-art .a-star { fill: var(--hlk-mist); }
+.sn-art text { fill: var(--hlk-mist); opacity: 0.55; font-family: var(--font-text); font-size: 4.6px; text-anchor: middle; dominant-baseline: central; }
+.sn-art .a-words text { fill: var(--hlk-candle); opacity: 0.8; font-size: 5.4px; letter-spacing: 0.4px; }
+.sn-art .a-words .a-bye { font-size: 4.4px; letter-spacing: 1.6px; }
 .sn-options { position: absolute; inset: 0; }
 .sn-board.is-numeric::after { content: ''; position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed var(--hlk-stone-blue); }
 
@@ -88,6 +111,7 @@ body {
   font-family: var(--font-text); font-size: clamp(13px, 3.5vw, 17px); line-height: 1.2; text-align: left; cursor: pointer;
 }
 .sn-option-text { min-width: 0; overflow-wrap: anywhere; }
+.sn-option.is-current, .sn-option.is-picked { border-color: var(--hlk-candle); box-shadow: 0 0 0 3px var(--hlk-ink), 0 0 16px color-mix(in srgb, var(--hlk-candle) 60%, transparent); }
 .sn-option.is-right { border-color: var(--hlk-slime); box-shadow: 0 0 0 3px var(--hlk-ink); }
 .sn-option.is-wrong { border-color: var(--hlk-pumpkin); box-shadow: 0 0 0 3px var(--hlk-ink); }
 .sn-tag { font-weight: 700; font-size: 0.8em; text-transform: uppercase; }
@@ -97,14 +121,17 @@ body {
 .sn-marker--triangle { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .sn-marker--diamond { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 
+/* The planchette: a wooden heart with a glass window. JS sets left, top (its tip) and the turn. It glides under the option boxes. */
 .sn-planchette {
-  position: absolute; z-index: 0; transform: translate(-50%, -50%); pointer-events: none;
-  border: 4px solid var(--hlk-candle); border-radius: 16px;
-  background: color-mix(in srgb, var(--hlk-candle) 22%, transparent);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--hlk-candle) 55%, transparent);
-  transition: left 0.6s cubic-bezier(0.3, 0.7, 0.2, 1), top 0.6s cubic-bezier(0.3, 0.7, 0.2, 1), width 0.25s ease, height 0.25s ease;
+  position: absolute; z-index: 0; left: 50%; top: 60%; width: clamp(56px, 16%, 84px); aspect-ratio: 9 / 10;
+  transform: translate(-50%, -100%); transform-origin: 50% 100%; pointer-events: none;
+  transition: left 0.6s cubic-bezier(0.3, 0.7, 0.2, 1), top 0.6s cubic-bezier(0.3, 0.7, 0.2, 1), transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
-.sn-planchette.is-resting { border-radius: 50%; }
+.sn-planchette svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 0 var(--hlk-ink-night)); }
+.p-wood { fill: color-mix(in srgb, var(--hlk-pumpkin) 52%, var(--hlk-ink-night)); stroke: var(--hlk-ink); stroke-width: 4; stroke-linejoin: round; }
+.p-grain { fill: none; stroke: color-mix(in srgb, var(--hlk-candle) 45%, transparent); stroke-width: 2; stroke-linecap: round; }
+.p-glass { fill: color-mix(in srgb, var(--hlk-mist) 30%, transparent); stroke: var(--hlk-candle); stroke-width: 4; }
+.p-shine { fill: none; stroke: var(--hlk-bone); stroke-width: 2.6; stroke-linecap: round; opacity: 0.9; }
 
 .sn-numeric { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .sn-input { flex: 1 1 160px; min-height: 48px; padding: 8px 12px; background: var(--hlk-bone); color: var(--hlk-ink); border: 3px solid var(--hlk-ink); border-radius: 10px; font-family: var(--font-text); font-size: 1.1rem; }
@@ -128,8 +155,10 @@ body {
 }
 
 @keyframes sn-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes sn-flare { 0%, 100% { filter: none; } 35% { filter: brightness(1.5) drop-shadow(0 0 10px var(--hlk-candle)); } }
-@keyframes sn-flicker { 0%, 100% { opacity: 1; } 30% { opacity: 0.55; } 60% { opacity: 0.9; } 80% { opacity: 0.6; } }
+/* Three separate properties, so they can run together: sway (rotate + filter), flare (scale), dim (opacity). */
+@keyframes sn-sway { 0%, 100% { rotate: -2deg; filter: brightness(1); } 35% { rotate: 2.5deg; filter: brightness(1.08); } 70% { rotate: -1deg; filter: brightness(0.96); } }
+@keyframes sn-flare { 0%, 100% { scale: 1; } 30% { scale: 1.45; } 60% { scale: 1.2; } }
+@keyframes sn-dim { 0%, 100% { opacity: 1; } 30% { opacity: 0.55; } 60% { opacity: 0.85; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

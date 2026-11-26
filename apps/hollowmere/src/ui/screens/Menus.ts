@@ -164,7 +164,8 @@ export class Menus {
         this.current = showResultsScreen(parent, {
           model: buildResultsModel(report, {
             seanceUrl: this.options.seanceUrl,
-            remotePackId: this.options.remotePackId,
+            // A saved pack goes along by id, a bundled lesson (also the default one) by name, so the Séance Tutor opens the same lesson.
+            remotePackId: this.options.remotePackId ?? this.options.currentLesson,
           }),
           reportText: reportToText(report),
           onPlayAgain: () => actions.playAgain(),

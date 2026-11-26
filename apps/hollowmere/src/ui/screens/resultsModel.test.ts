@@ -37,7 +37,12 @@ describe('Séance Tutor button (requirements 18.9, 18.10)', () => {
     expect(model.seanceHref).toBe('https://seance.example.com/?pack=pk_1-A');
   });
 
-  it('adds no pack parameter for the showcase pack, and keeps the address as it is', () => {
+  it('passes ?pack=<bundled name> so the Séance Tutor opens the same bundled lesson', () => {
+    const model = buildResultsModel(emptyReport, { seanceUrl: '/seance/', remotePackId: 'ancient-egypt', base: 'https://hw.example.com/' });
+    expect(model.seanceHref).toBe('https://hw.example.com/seance/?pack=ancient-egypt');
+  });
+
+  it('adds no pack parameter when there is no pack name or id, and keeps the address as it is', () => {
     expect(seanceHref('https://seance.example.com/play', null)).toBe('https://seance.example.com/play');
   });
 

@@ -22,7 +22,7 @@ This spec is deliberately lean. It follows `product.md`, `game-design.md` sectio
 
 ### 2. Question types
 1. `multipleChoice` and `numeric` questions are playable. Numeric answers accept fractions, as `checkAnswer` does.
-2. The kit cannot turn `order` or `match` questions into multiple choice, so they are skipped. The app plays a copy of the pack that holds only playable questions, checked with `validatePack()`. When questions were skipped, the title and results screens say so in one line ("N puzzle questions are saved for Hollowmere").
+2. The kit cannot turn `order` or `match` questions into multiple choice, so they are skipped. The app plays a copy of the pack that holds only playable questions, checked with `validatePack()`. When questions were skipped, the title and results screens say so in one line ("3 puzzle questions only play in Hollowmere.").
 3. If the playable copy fails `validatePack()` (for example fewer than 8 questions), the app shows the friendly line from 1.2 and the demo lesson button.
 
 ### 3. Playing
@@ -52,7 +52,7 @@ This spec is deliberately lean. It follows `product.md`, `game-design.md` sectio
 ### 7. Build and deploy
 1. `apps/seance` is its own npm workspace and Vite app (plain TypeScript, strict).
 2. The root build produces both apps. The Séance output is written to `apps/hollowmere/dist/seance`, so `/seance/` works on the same Vercel site and `/` and `/studio/` stay unchanged.
-3. `VITE_SEANCE_URL=/seance/` is set for production builds of Hollowmere, so the "Play in Séance Tutor" (Studio share) and "Try Séance Tutor" (results) buttons appear and carry the pack id.
+3. `VITE_SEANCE_URL=/seance/` is set for production builds of Hollowmere, so the "Play in Séance Tutor" (Studio share) and "Try Séance Tutor" (results) buttons appear. They carry the saved pack id, or the name of the bundled lesson being played, so the Séance Tutor opens the same lesson.
 
 ### 8. Tests
 1. Unit tests for the board model: option positions, arrow key movement with wrap, planchette target.

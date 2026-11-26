@@ -30,20 +30,62 @@ export interface PlayView {
   dispose(): void;
 }
 
+/** One decorative character on the board, as SVG text. The board is only for looks: none of this is clickable. */
+function boardChar(char: string, x: number, y: number, rotate = 0): string {
+  const spin = rotate === 0 ? '' : ` transform="rotate(${rotate.toFixed(1)} ${x.toFixed(2)} ${y.toFixed(2)})"`;
+  return `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}"${spin}>${char}</text>`;
+}
+
+/** The alphabet in two arches (A to M over the middle, N to Z under it), the numbers 0 to 9 and GOODBYE. */
+function boardLetters(): string {
+  const parts: string[] = [];
+  const point = (angle: number): [number, number] => [
+    50 + 40 * Math.cos((angle * Math.PI) / 180),
+    50 + 29 * Math.sin((angle * Math.PI) / 180),
+  ];
+  [...'ABCDEFGHIJKLM'].forEach((char, i) => {
+    const angle = 215 + (i * 110) / 12;
+    const [x, y] = point(angle);
+    parts.push(boardChar(char, x, y, angle + 90));
+  });
+  [...'NOPQRSTUVWXYZ'].forEach((char, i) => {
+    const angle = 145 - (i * 110) / 12;
+    const [x, y] = point(angle);
+    parts.push(boardChar(char, x, y, angle - 90));
+  });
+  [...'0123456789'].forEach((char, i) => parts.push(boardChar(char, 27 + i * 5.1, 89)));
+  return `<g class="a-letters">${parts.join('')}</g>`;
+}
+
 const BOARD_ART = `
-<svg class="sn-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+<svg class="sn-art" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
   <rect class="a-board" x="1.5" y="1.5" width="97" height="97" rx="9" />
-  <ellipse class="a-ring" cx="50" cy="50" rx="42" ry="40" />
-  <ellipse class="a-ring a-ring-in" cx="50" cy="50" rx="17" ry="16" />
-  <circle class="a-sun" cx="9" cy="9" r="3.2" />
-  <path class="a-moon" d="M91 6.2a3.6 3.6 0 1 0 3.6 5.4a4.6 4.6 0 0 1-3.6-5.4z" />
-  <circle class="a-star" cx="9" cy="91" r="1" /><circle class="a-star" cx="14" cy="94" r="0.8" />
-  <circle class="a-star" cx="91" cy="92" r="1" /><circle class="a-star" cx="86" cy="95" r="0.8" />
+  <ellipse class="a-ring" cx="50" cy="50" rx="46" ry="46" />
+  <ellipse class="a-ring a-ring-in" cx="50" cy="50" rx="13" ry="12" />
+  <circle class="a-sun" cx="9" cy="9" r="3.4" />
+  <path class="a-moon" d="M91 5.6a4 4 0 1 0 4 6a5 5 0 0 1-4-6z" />
+  <g class="a-words"><text x="21" y="10.4">YES</text><text x="79" y="10.4">NO</text><text x="50" y="96.5" class="a-bye">GOODBYE</text></g>
+  ${boardLetters()}
+  <circle class="a-star" cx="8" cy="92" r="1" /><circle class="a-star" cx="13" cy="95" r="0.8" />
+  <circle class="a-star" cx="92" cy="92" r="1" /><circle class="a-star" cx="87" cy="95" r="0.8" />
 </svg>`;
 
-/** How bright the candles burn: a base glow that grows a little with each right answer in a row. */
-function glowFor(streak: number): number {
-  return Math.min(1, 0.35 + streak * 0.15);
+/** A heart-shaped wooden planchette with a glass window. The tip points at the option. */
+const PLANCHETTE_ART = `
+<svg viewBox="0 0 90 100" aria-hidden="true" focusable="false">
+  <path class="p-wood" d="M45 97 C14 70 3 46 3 28 C3 12 15 3 27 3 C35 3 42 7 45 14 C48 7 55 3 63 3 C75 3 87 12 87 28 C87 46 76 70 45 97 Z" />
+  <path class="p-grain" d="M18 22 C26 17 35 19 39 25 M51 25 C55 19 64 17 72 22 M32 64 C38 70 42 74 45 80" />
+  <circle class="p-glass" cx="45" cy="45" r="15" />
+  <path class="p-shine" d="M36 41 A11 11 0 0 1 43 34" />
+</svg>`;
+
+/**
+ * How bright the candles burn, from 0 to 1: a base glow that grows a little with each right answer in a row,
+ * a clear boost while a right answer is shown, and a soft dip after a wrong one.
+ */
+function glowFor(streak: number, phase: FlowState['phase']): number {
+  if (phase === 'hint' || phase === 'card') return 0.22;
+  return Math.min(1, 0.3 + streak * 0.12 + (phase === 'right' ? 0.4 : 0));
 }
 
 function questionOf(state: FlowState): Question | null {
@@ -86,6 +128,7 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
   board.insertAdjacentHTML('afterbegin', BOARD_ART);
   const planchette = el('div', 'sn-planchette');
   planchette.setAttribute('aria-hidden', 'true');
+  planchette.insertAdjacentHTML('afterbegin', PLANCHETTE_ART);
   const optionHost = el('div', 'sn-options');
   board.append(planchette, optionHost);
 
@@ -118,6 +161,14 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
   let lastLine: string | null = null;
   let stopTyping: () => void = () => undefined;
   let hintTimer = 0;
+  let rotation = 0;
+  let placedOnce = false;
+  let lastDraw: { readonly state: FlowState; readonly question: Question } | null = null;
+  // The board is square and scales with the window, so the planchette is placed again when it resizes.
+  const onResize = (): void => {
+    if (lastDraw) placePlanchette(lastDraw.state, lastDraw.question);
+  };
+  window.addEventListener('resize', onResize);
 
   board.addEventListener('keydown', (event) => {
     if (isBoardKey(event.key)) {
@@ -157,20 +208,50 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
     });
   }
 
+  /**
+   * The planchette glides to the option from the middle of the board: its tip touches the edge of the option
+   * that faces the middle, and its body turns to point that way. On a numeric question it rests in the middle.
+   */
   function placePlanchette(state: FlowState, question: Question): void {
-    let target: Point = CENTER;
+    lastDraw = { state, question };
+    const w = board.clientWidth;
+    const h = board.clientHeight;
+    if (w === 0 || h === 0) return;
     let index = -1;
     if (question.type === 'multipleChoice') {
       const feedback = state.phase === 'right' || state.phase === 'hint' || state.phase === 'card';
       index = feedback ? (typeof state.answered?.response === 'number' ? state.answered.response : -1) : state.selected;
-      if (index >= 0) target = planchetteTarget(positions, index);
     }
-    planchette.style.left = `${target.x}%`;
-    planchette.style.top = `${target.y}%`;
     const chosen = index >= 0 ? buttons[index] : undefined;
-    planchette.style.width = chosen ? `${chosen.offsetWidth + 18}px` : '76px';
-    planchette.style.height = chosen ? `${chosen.offsetHeight + 18}px` : '76px';
-    planchette.classList.toggle('is-resting', chosen === undefined);
+    let tipX = w / 2;
+    let tipY = h * 0.6;
+    let turn = 0;
+    if (chosen) {
+      // The board model says where the option is (always a real option); the button gives its size in pixels.
+      const spot = planchetteTarget(positions, index);
+      const cx = (spot.x / 100) * w;
+      const cy = (spot.y / 100) * h;
+      const dx = cx - w / 2;
+      const dy = cy - h / 2;
+      const length = Math.hypot(dx, dy) || 1;
+      const reachX = Math.abs(dx) > 0.5 ? chosen.offsetWidth / 2 / Math.abs(dx) : Infinity;
+      const reachY = Math.abs(dy) > 0.5 ? chosen.offsetHeight / 2 / Math.abs(dy) : Infinity;
+      const edge = Math.min(1, reachX, reachY);
+      tipX = cx - dx * edge + (dx / length) * 5;
+      tipY = cy - dy * edge + (dy / length) * 5;
+      turn = (Math.atan2(dy, dx) * 180) / Math.PI - 90;
+    }
+    // Turn the short way round.
+    rotation += ((turn - rotation + 540) % 360) - 180;
+    if (!placedOnce) planchette.style.transition = 'none';
+    planchette.style.left = `${tipX.toFixed(1)}px`;
+    planchette.style.top = `${tipY.toFixed(1)}px`;
+    planchette.style.transform = `translate(-50%, -100%) rotate(${rotation.toFixed(1)}deg)`;
+    if (!placedOnce) {
+      void planchette.offsetWidth;
+      planchette.style.transition = '';
+      placedOnce = true;
+    }
   }
 
   function markOptions(state: FlowState, question: Question): void {
@@ -180,6 +261,7 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
       const right = feedback && question.type === 'multipleChoice' && index === question.correctIndex;
       const wrong = feedback && index === picked && !right;
       b.classList.toggle('is-picked', state.phase === 'moving' && index === state.selected);
+      b.classList.toggle('is-current', (state.phase === 'asking' || state.phase === 'moving') && index === state.selected);
       b.classList.toggle('is-right', right);
       b.classList.toggle('is-wrong', wrong);
       const tag = b.querySelector('.sn-tag');
@@ -243,7 +325,7 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
       const feedback = state.phase === 'right' || state.phase === 'hint' || state.phase === 'card';
       const key = `${state.session.answered - (feedback ? 1 : 0)}:${question.id}`;
       root.dataset.phase = state.phase;
-      root.style.setProperty('--glow', String(glowFor(state.session.streak)));
+      root.style.setProperty('--glow', glowFor(state.session.streak, state.phase).toFixed(2));
       stats.textContent = `Question ${state.session.answered + (feedback ? 0 : 1)} · Score ${state.session.score}`;
 
       const rebuilt = key !== shownKey;
@@ -278,6 +360,7 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
       }
     },
     dispose() {
+      window.removeEventListener('resize', onResize);
       window.clearTimeout(hintTimer);
       stopTyping();
     },

@@ -52,7 +52,10 @@ export interface ResultsModel {
 export interface ResultsOptions {
   /** `import.meta.env.VITE_SEANCE_URL`: empty or unset means the Séance Tutor is not available. */
   readonly seanceUrl: string | undefined;
-  /** The id of a pack loaded from the API, or null for the built in showcase pack. */
+  /**
+   * What goes after `?pack=` for the Séance Tutor: the id of a pack loaded from the API, or the name of the
+   * bundled lesson being played (for example `solar-system`). Null adds nothing.
+   */
   readonly remotePackId: string | null;
   /** Base for a relative `seanceUrl`. Defaults to the page address when there is one. */
   readonly base?: string;
@@ -60,8 +63,8 @@ export interface ResultsOptions {
 
 /**
  * The address of the Séance Tutor with the same pack, or null when it is not available (requirements 18.9, 18.10).
- * An empty value, a value that is not a web address, or a value with another protocol gives null. A remote pack
- * adds `?pack=<packId>`; the showcase pack adds nothing, because the Séance Tutor loads it by default.
+ * An empty value, a value that is not a web address, or a value with another protocol gives null. A saved pack
+ * id or a bundled lesson name adds `?pack=<it>`; null adds nothing.
  */
 export function seanceHref(seanceUrl: string | undefined, remotePackId: string | null, base?: string): string | null {
   const trimmed = (seanceUrl ?? '').trim();

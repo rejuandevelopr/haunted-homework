@@ -46,7 +46,7 @@
   - Read `studio/shareModel.ts` and `ui/screens/Menus.ts` (`onSeance`). Confirm a relative `/seance/` gives `/seance/?pack=<id>` (and nothing for a bundled lesson without an id). Fix only if wrong, with one unit test.
   - Run `npm run build` at the root. Check with `list_directory` that `apps/hollowmere/dist/seance/index.html` and `dist/index.html` both exist, and read the gzip size line of the Séance build (under 60 KB). Run `npm run check:prod --workspace apps/hollowmere`.
 
-- [ ] 6. One visual round, final checks, docs (Req 5, 6, 8) · Visual
+- [x] 6. One visual round, final checks, docs (Req 5, 6, 8) · Visual
   - Start `npm run preview --workspace apps/hollowmere` in the background (it serves `dist`, so `/seance/` works). Take ONE round: a 1280x800 shot of a question mid game (an option focused, planchette moved) and a 390x844 shot of the same, with `playwright`. Compare with `seance.jpg`. Fix differences by editing CSS once, without re-shooting. Stop the preview process.
   - In the same session of the browser, check the console is clean and that Tab, arrows, Enter and the explanation card work with the keyboard only (no extra shots).
   - Run `npm test` once at the root and `npm run typecheck`. Search `apps/seance` for the banned word (case insensitive) and fix any hit.

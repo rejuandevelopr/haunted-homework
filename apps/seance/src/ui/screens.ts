@@ -5,8 +5,8 @@ import { announce, button, el, typeInto } from './dom';
 
 function skippedNote(skipped: number): HTMLElement | null {
   if (skipped <= 0) return null;
-  const many = skipped === 1 ? 'puzzle question is' : 'puzzle questions are';
-  return el('p', 'sn-note', `${skipped} ${many} saved for Hollowmere.`);
+  const many = skipped === 1 ? 'puzzle question only plays' : 'puzzle questions only play';
+  return el('p', 'sn-note', `${skipped} ${many} in Hollowmere.`);
 }
 
 /** The title screen. The caller focuses the "Begin" button. */
