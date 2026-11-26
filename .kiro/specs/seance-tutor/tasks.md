@@ -31,7 +31,7 @@
   - Write `src/board/boardModel.ts` and `boardModel.test.ts`, including the property test.
   - Tests and typecheck for `apps/seance`.
 
-- [ ] 3. Flow model around the kit session (Req 2, 3.4, 3.5, 4.1)
+- [x] 3. Flow model around the kit session (Req 2, 3.4, 3.5, 4.1)
   - Write `src/game/flow.ts` and `flow.test.ts` as in design "Flow model". Read `kit/src/engine/checkAnswer.ts` for the response shape and `kit/src/ui/narrator.ts` for the categories to use for the right line, the hint line and the spirit's question lead in. Use kit lines only.
   - Tests cover: a right multiple choice answer, a wrong one (phase `hint` then `card` then `asking`, and the card text holds the explanation and the distractor reason), a numeric fraction answer, and the session finishing with `buildReport` and `reportToText` returning text.
   - Tests and typecheck for `apps/seance`.
