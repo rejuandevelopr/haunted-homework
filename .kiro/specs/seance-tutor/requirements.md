@@ -31,7 +31,7 @@ This spec is deliberately lean. It follows `product.md`, `game-design.md` sectio
 3. Numeric: a text field and a "Spell it" button below the board. Enter submits. The planchette glides to the centre of the board.
 4. The kit drives everything: `createSession` (preferring playable types, at most 12 answers), `checkAnswer`, `next`, score, streak and adaptive difficulty. The app adds no scoring or checking rules.
 5. Right answer: the candles glow brighter and the spirit smiles. Wrong answer: a gentle hint line first, then the explanation card with the correct answer and the reason this option was wrong, taken from the pack. The card stays until the player presses Enter, Space or a button.
-6. Spirit lines come from the kit narrator lines. The app writes only plain UI labels.
+6. The narrator is "The Lantern Spirit", a calm, kind spirit with its own small line set in `apps/seance/src/spirit/lines.ts`: at least 4 lines each for welcome, right answer, wrong answer (a gentle hint, never a roast), comeback and finish. Cozy and soft, never scary, no radio jokes. Mortimer stays in Hollowmere. The lines are only picked and shown by the app: choosing right or wrong, and the question order, still come from the kit.
 
 ### 4. Results
 1. At the end the app shows the score, accuracy, longest streak, the skills to revise and the text from the kit `reportToText(buildReport(session))` in a selectable box.

@@ -29,6 +29,7 @@ apps/seance/
   src/main.ts           boot: resolve request, load, playablePack, start the flow, mount views
   src/board/boardModel.ts   pure, see below
   src/game/flow.ts          pure reducer around the kit session
+  src/spirit/lines.ts       The Lantern Spirit: its own line set and `pickSpiritLine` (kit seeded generator)
   src/ui/                   dom.ts (el helper), board.ts, cards.ts, results.ts, style.css
 ```
 

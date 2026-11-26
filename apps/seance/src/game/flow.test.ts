@@ -1,5 +1,4 @@
 import {
-  NARRATOR_LINES,
   buildReport,
   bundledPackJson,
   playablePack,
@@ -9,6 +8,7 @@ import {
   type QuestionPack,
 } from '@hlk/kit';
 import { describe, expect, it } from 'vitest';
+import { SPIRIT_LINES } from '../spirit/lines';
 import { advance, choose, select, start, submit, type FlowState } from './flow';
 
 function loadPlayable(): { pack: QuestionPack; skipped: number } {
@@ -52,6 +52,7 @@ describe('start', () => {
     expect(['multipleChoice', 'numeric']).toContain(current(s).type);
     expect(s.skipped).toBe(3);
     expect(s.answered).toBeNull();
+    expect(SPIRIT_LINES.welcome).toContain(s.welcome);
   });
 });
 
@@ -83,7 +84,7 @@ describe('a right answer', () => {
     const after = submit(s, rightResponse(q));
     expect(after.phase).toBe('right');
     expect(after.answered?.correct).toBe(true);
-    expect(NARRATOR_LINES.correct).toContain(after.answered?.line);
+    expect(SPIRIT_LINES.right).toContain(after.answered?.line);
     expect(after.session.score).toBeGreaterThan(s.session.score);
     const onward = advance(after);
     expect(onward.phase).toBe('asking');
@@ -100,7 +101,7 @@ describe('a wrong answer', () => {
     const hint = submit(s, wrong);
     expect(hint.phase).toBe('hint');
     expect(hint.answered?.correct).toBe(false);
-    expect(NARRATOR_LINES.candleOut).toContain(hint.answered?.line);
+    expect(SPIRIT_LINES.wrong).toContain(hint.answered?.line);
     expect(hint.session.streak).toBe(0);
     expect(hint.session.log).toHaveLength(s.session.log.length + 1);
 
@@ -122,7 +123,7 @@ describe('a wrong answer', () => {
     for (let guard = 0; guard < 20 && s.phase !== 'done'; guard += 1) {
       if (s.phase === 'asking' && s.session.current?.comeback) {
         seen = true;
-        expect(NARRATOR_LINES.comeback).toContain(s.lead);
+        expect(SPIRIT_LINES.comeback).toContain(s.lead);
         break;
       }
       s = s.phase === 'asking' ? submit(s, rightResponse(current(s))) : advance(s);
@@ -148,6 +149,7 @@ describe('the end', () => {
     }
     expect(s.phase).toBe('done');
     expect(s.session.status).toBe('finished');
+    expect(SPIRIT_LINES.finish).toContain(s.closing);
     expect(s.session.answered).toBeLessThanOrEqual(12);
     const text = reportToText(buildReport(s.session));
     expect(text.length).toBeGreaterThan(0);

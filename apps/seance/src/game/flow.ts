@@ -6,7 +6,6 @@ import {
   checkAnswer,
   createSession,
   next,
-  pickLine,
   seedToState,
   type AnswerResponse,
   type Question,
@@ -14,6 +13,7 @@ import {
   type SessionState,
 } from '@hlk/kit';
 import { clampOptionCount, isBoardKey, moveSelection } from '../board/boardModel';
+import { pickSpiritLine } from '../spirit/lines';
 
 /** Most answers in one séance (3 rounds of 4 questions, game-design.md). */
 export const MAX_ANSWERS = 12;
@@ -41,7 +41,7 @@ export interface Answered {
   readonly reason: string | null;
   /** The right answer in words. */
   readonly correctText: string;
-  /** The spirit's line for this answer (a kit narrator line). */
+  /** The Lantern Spirit's line for this answer: a kind line for a right answer, a gentle hint for a wrong one. */
   readonly line: string;
 }
 
@@ -55,9 +55,13 @@ export interface FlowState {
   readonly answered: Answered | null;
   /** A line for the current question when it is a comeback, or an empty string. */
   readonly lead: string;
+  /** The spirit's welcome, shown on the title screen and before the first question. */
+  readonly welcome: string;
+  /** The spirit's goodbye, set when the séance is done. */
+  readonly closing: string;
   /** How many `order` and `match` questions were left out of this séance. */
   readonly skipped: number;
-  /** Generator state for narrator lines. */
+  /** Generator state for the spirit's lines. */
   readonly lineState: number;
 }
 
@@ -77,14 +81,17 @@ export function correctAnswerText(question: Question): string {
  */
 export function start(pack: QuestionPack, seed: number, skipped: number): FlowState {
   const session = createSession(pack, { seed, maxQuestions: MAX_ANSWERS, types: PLAYABLE_TYPES });
+  const welcome = pickSpiritLine('welcome', seedToState(seed + 1));
   return {
     session,
     phase: session.status === 'finished' ? 'done' : 'asking',
     selected: 0,
     answered: null,
     lead: '',
+    welcome: welcome.line,
+    closing: '',
     skipped,
-    lineState: seedToState(seed + 1),
+    lineState: welcome.state,
   };
 }
 
@@ -119,7 +126,7 @@ export function submit(state: FlowState, response: AnswerResponse): FlowState {
 
   const question = current.question;
   const result = checkAnswer(question, response);
-  const picked = pickLine(result.correct ? 'correct' : 'candleOut', state.lineState);
+  const picked = pickSpiritLine(result.correct ? 'right' : 'wrong', state.lineState);
   const session = next(state.session, { type: 'answer', response, types: PLAYABLE_TYPES });
   const reason = !result.correct && result.feedback !== question.explanation ? result.feedback : null;
   return {
@@ -145,9 +152,12 @@ export function submit(state: FlowState, response: AnswerResponse): FlowState {
 export function advance(state: FlowState): FlowState {
   if (state.phase === 'hint') return { ...state, phase: 'card' };
   if (state.phase !== 'card' && state.phase !== 'right') return state;
-  if (state.session.status === 'finished' || state.session.current === null) return { ...state, phase: 'done' };
+  if (state.session.status === 'finished' || state.session.current === null) {
+    const closing = pickSpiritLine('finish', state.lineState);
+    return { ...state, phase: 'done', closing: closing.line, lineState: closing.state };
+  }
   if (state.session.current.comeback) {
-    const picked = pickLine('comeback', state.lineState);
+    const picked = pickSpiritLine('comeback', state.lineState);
     return { ...state, phase: 'asking', selected: 0, lead: picked.line, lineState: picked.state };
   }
   return { ...state, phase: 'asking', selected: 0, lead: '' };

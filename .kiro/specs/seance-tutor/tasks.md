@@ -36,7 +36,7 @@
   - Tests cover: a right multiple choice answer, a wrong one (phase `hint` then `card` then `asking`, and the card text holds the explanation and the distractor reason), a numeric fraction answer, and the session finishing with `buildReport` and `reportToText` returning text.
   - Tests and typecheck for `apps/seance`.
 
-- [ ] 4. Views: title, board, cards, results, keyboard and a11y (Req 3, 4, 5, 6)
+- [x] 4. (The Lantern Spirit narrator instead of kit lines) Views: title, board, cards, results, keyboard and a11y (Req 3, 4, 5, 6)
   - Write `src/ui/*` and `src/main.ts`: boot with `resolvePackRequest`, `loadPack`, `playablePack`, friendly failure line and demo lesson button (Req 1.2, 2.3), then title, séance and results as in design "Views". Style from kit `PALETTE` and `FONTS` only (CSS custom properties set from the tokens at start up). Follow `seance.jpg` for the layout, ignoring the mock artifacts listed in `art-style.md` (no red health bar, no word "answer" on plates).
   - One `aria-live="polite"` region for hints and results, visible focus ring, `prefers-reduced-motion`, 44 px targets, 390 px layout.
   - Typecheck and `npm run build --workspace apps/seance`. No screenshots in this task. Check with `get_diagnostics` on the new files.
