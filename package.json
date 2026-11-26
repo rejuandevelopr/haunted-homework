@@ -9,7 +9,8 @@
     "api"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build:site",
+    "build:site": "npm run build --workspace apps/hollowmere && npm run build --workspace apps/seance",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
   }

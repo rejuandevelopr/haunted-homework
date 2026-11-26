@@ -11,6 +11,8 @@ asset-packs/
 .env
 .env.*
 !.env.example
+# Not a secret: the public address of the Séance Tutor, baked into the Hollowmere production build.
+!apps/hollowmere/.env.production
 
 # Neon CLI context (pins the project and dev branch for this machine)
 .neon

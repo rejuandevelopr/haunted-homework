@@ -41,7 +41,7 @@
   - One `aria-live="polite"` region for hints and results, visible focus ring, `prefers-reduced-motion`, 44 px targets, 390 px layout.
   - Typecheck and `npm run build --workspace apps/seance`. No screenshots in this task. Check with `get_diagnostics` on the new files.
 
-- [ ] 5. Build and deploy wiring (Req 7.2, 7.3)
+- [x] 5. Build and deploy wiring (Req 7.2, 7.3)
   - Add `build:site` and point `build` at it in the root `package.json`. Update `vercel.json` `buildCommand`. Add `apps/hollowmere/.env.production` with `VITE_SEANCE_URL=/seance/`, the `.gitignore` exception and a comment in `.env.example`.
   - Read `studio/shareModel.ts` and `ui/screens/Menus.ts` (`onSeance`). Confirm a relative `/seance/` gives `/seance/?pack=<id>` (and nothing for a bundled lesson without an id). Fix only if wrong, with one unit test.
   - Run `npm run build` at the root. Check with `list_directory` that `apps/hollowmere/dist/seance/index.html` and `dist/index.html` both exist, and read the gzip size line of the Séance build (under 60 KB). Run `npm run check:prod --workspace apps/hollowmere`.
