@@ -26,7 +26,7 @@
   - Export from `kit/src/index.ts` with TSDoc. Add `kit/test/playablePack.test.ts`.
   - Run tests and typecheck for `kit` and `apps/hollowmere`. If the `api` bundle test fails because `kit/src` changed, run `npm run build --workspace @hlk/api` and commit the regenerated bundles (tech.md).
 
-- [ ] 2. Séance workspace and board model (Req 5.3, 7.1, 8.1, 8.2)
+- [x] 2. Séance workspace and board model (Req 5.3, 7.1, 8.1, 8.2)
   - Create `apps/seance` (`package.json` named `seance-game`, `tsconfig.json`, `vite.config.ts`, `index.html`, empty `src/main.ts`) as in design "Séance app files". Run `npm install` once at the repo root so the workspace links.
   - Write `src/board/boardModel.ts` and `boardModel.test.ts`, including the property test.
   - Tests and typecheck for `apps/seance`.
