@@ -2,7 +2,6 @@
 // the séance and the results. All game rules live in the kit and in game/flow.ts.
 import './ui/style.css';
 import {
-  FONTS,
   PALETTE,
   PALETTE_NAMES,
   buildReport,
@@ -19,17 +18,14 @@ import { createPlayView, type PlayHooks, type PlayView } from './ui/board';
 import { el, reducedMotion } from './ui/dom';
 import { messageScreen, resultsScreen, titleScreen } from './ui/screens';
 
-/** How long the planchette takes to glide to the chosen option, in milliseconds. */
-const GLIDE_MS = 600;
+/** How long the planchette takes to glide to the chosen option, in milliseconds. Matches the CSS transition. */
+const GLIDE_MS = 900;
 
 const app = document.getElementById('app');
 if (!app) throw new Error('Missing #app container');
 
-// Palette tokens and font stacks become CSS variables, so style.css never writes a color of its own.
+// Palette tokens become CSS variables, so style.css never writes a color of its own. This app uses one serif font.
 for (const name of PALETTE_NAMES) document.documentElement.style.setProperty(`--hlk-${name}`, PALETTE[name]);
-document.documentElement.style.setProperty('--font-text', FONTS.typewriter);
-document.documentElement.style.setProperty('--font-numbers', FONTS.numbers);
-document.documentElement.style.setProperty('--font-title', FONTS.title);
 
 let request: PackRequest = { kind: 'showcase' };
 let pack: QuestionPack | null = null;

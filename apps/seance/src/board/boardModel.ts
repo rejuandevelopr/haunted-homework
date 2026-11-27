@@ -15,8 +15,8 @@ export type BoardKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown';
 export const CENTER: Point = { x: 50, y: 50 };
 
 /** Half the width and height of the ring the options sit on, in percent of the board. */
-const RADIUS_X = 30;
-const RADIUS_Y = 24;
+const RADIUS_X = 28;
+const RADIUS_Y = 20;
 /** The first option sits at the top left. Angles run clockwise on screen. */
 const START_ANGLE = (-135 * Math.PI) / 180;
 

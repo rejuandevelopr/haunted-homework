@@ -59,9 +59,9 @@ No scoring, checking or difficulty code of its own. Views call `submit` after th
 ### Views
 
 - **Title**: board fades in, pack title, one line about skipped puzzle questions, "Begin the séance" (autofocus).
-- **Séance**: top: spirit line (typed out) and three candles drawn as a "glow" meter (not lives). Centre: SVG board with option `<button>`s absolutely placed at the model positions, the planchette `<div>` moved with `transform` and a CSS transition. Below: numeric field when needed. Right: candles get a `.bright` class for 1.5 s and the streak raises a base glow level. Wrong: hint line (aria-live), then the explanation card dialog.
+- **Séance** (quiet candlelight: the candle icons were removed, the page glow is the candlelight: `--glow` and `data-phase` on `<html>` drive one radial glow): top: spirit line (typed out). Centre: SVG board with option `<button>`s absolutely placed at the model positions, the planchette `<div>` moved with `transform` and a CSS transition. Below: numeric field when needed. Right: candles get a `.bright` class for 1.5 s and the streak raises a base glow level. Wrong: hint line (aria-live), then the explanation card dialog.
 - **Results**: kit `buildReport` and `reportToText`, buttons as in requirements 4.
-- Focus: arrow keys move focus between option buttons and the planchette follows `:focus`, so click, tap and keyboard share one path. Enter or click picks. Focus ring: 3 px candle colour outline with an ink offset.
+- Focus: arrow keys move focus between option buttons and the planchette follows `:focus`, so click, tap and keyboard share one path. Enter or click picks. Focus: a thin amber outline on buttons, and a soft amber glow plus underline on options and the answer field.
 - 390 px: board is a square `min(92vw, 70vh)`, option buttons are at least 44 px, the card is a bottom sheet.
 
 ### Deploy wiring

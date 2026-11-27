@@ -26,8 +26,8 @@ This spec is deliberately lean. It follows `product.md`, `game-design.md` sectio
 3. If the playable copy fails `validatePack()` (for example fewer than 8 questions), the app shows the friendly line from 1.2 and the demo lesson button.
 
 ### 3. Playing
-1. One question at a time, shown on a parchment card, with the spirit's line typed out (skipped when the player prefers reduced motion).
-2. Multiple choice: 3 to 5 options sit around the board, each with its shape marker from the kit (`answerMarker`). The player clicks an option, or moves with the arrow keys and presses Enter. The planchette glides to the option, then the answer is sent to the kit.
+1. One question at a time, shown as plain text, with the spirit's line typed out (skipped when the player prefers reduced motion).
+2. Multiple choice: 3 to 5 options sit around the board, written as plain text with no boxes or icons. The player clicks an option, or moves with the arrow keys and presses Enter. The planchette glides to the option, then the answer is sent to the kit.
 3. Numeric: a text field and a "Spell it" button below the board. Enter submits. The planchette glides to the centre of the board.
 4. The kit drives everything: `createSession` (preferring playable types, at most 12 answers), `checkAnswer`, `next`, score, streak and adaptive difficulty. The app adds no scoring or checking rules.
 5. Right answer: the candles glow brighter and the spirit smiles. Wrong answer: a gentle hint line first, then the explanation card with the correct answer and the reason this option was wrong, taken from the pack. The card stays until the player presses Enter, Space or a button.
@@ -38,14 +38,14 @@ This spec is deliberately lean. It follows `product.md`, `game-design.md` sectio
 2. Buttons: "Copy report" (shows the box when no clipboard exists), "Play again" (new seed) and "Back to Hollowmere" (same `?pack` id).
 
 ### 5. Look and tone
-1. Calm and cozy: palette tokens and fonts from the kit only, candlelit board, no gore, nothing scary for a 9 year old.
+1. Quiet candlelight: a near black page, one soft warm radial glow in the middle (it blooms warmer on a right answer and dims slightly on a wrong one), one serif font, one amber accent from the kit palette. A single hairline board frame, very faint (about 15% opacity) printed letters, no candle icons, no boxes. Calm and cozy, nothing scary for a 9 year old.
 2. The product words are "spirit board" and "Séance Tutor". The common brand name for spirit boards (the owner's banned word, spelled O-u-i-j-a) never appears in code, comments or text of the app. Task 6 greps `apps/seance` for it.
 3. No Three.js and no GSAP. Motion is CSS transitions. The built JavaScript for the app is under 60 KB gzipped.
 
 ### 6. Accessibility
 1. Full keyboard play from the title screen to the results. Focus is always visible, in high contrast against the board.
 2. Results and hints are announced through an `aria-live="polite"` region. The question text is real text, not drawn on the canvas.
-3. Colour is never the only cue: shape markers on every option, plus the words "Right" and "Not quite".
+3. Colour is never the only cue: the selected option has an underline, and answered options carry the words "Right" and "Not quite" (a wrong choice also has a dotted underline). There are no shape icons.
 4. `prefers-reduced-motion` turns off typing, gliding and flare animations (the state still changes).
 5. Layout works at 390 px wide with no horizontal scroll, and tap targets are at least 44 px.
 

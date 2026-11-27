@@ -1,6 +1,7 @@
-// The séance screen: question, spirit board, planchette, candles and the feedback after an answer.
+// The séance screen: question, spirit board, planchette and the feedback after an answer. The only light is one
+// soft glow behind the page ("quiet candlelight"): `--glow` and `data-phase` on the page root drive it.
 // `createPlayView` builds the screen once. `update(state)` redraws it from a `FlowState` and never changes the state.
-import { answerMarker, type Question } from '@hlk/kit';
+import type { Question } from '@hlk/kit';
 import { CENTER, isBoardKey, optionPositions, planchetteTarget, type Point } from '../board/boardModel';
 import type { FlowState } from '../game/flow';
 import { SPIRIT_NAME } from '../spirit/lines';
@@ -40,8 +41,8 @@ function boardChar(char: string, x: number, y: number, rotate = 0): string {
 function boardLetters(): string {
   const parts: string[] = [];
   const point = (angle: number): [number, number] => [
-    50 + 40 * Math.cos((angle * Math.PI) / 180),
-    50 + 29 * Math.sin((angle * Math.PI) / 180),
+    50 + 41 * Math.cos((angle * Math.PI) / 180),
+    50 + 30 * Math.sin((angle * Math.PI) / 180),
   ];
   [...'ABCDEFGHIJKLM'].forEach((char, i) => {
     const angle = 215 + (i * 110) / 12;
@@ -53,39 +54,41 @@ function boardLetters(): string {
     const [x, y] = point(angle);
     parts.push(boardChar(char, x, y, angle - 90));
   });
-  [...'0123456789'].forEach((char, i) => parts.push(boardChar(char, 27 + i * 5.1, 89)));
+  [...'0123456789'].forEach((char, i) => parts.push(boardChar(char, 28.2 + i * 4.8, 88)));
   return `<g class="a-letters">${parts.join('')}</g>`;
 }
 
+/** A single hairline frame, a tiny sun and moon outline, and the faint printed words. All decorative. */
 const BOARD_ART = `
 <svg class="sn-art" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-  <rect class="a-board" x="1.5" y="1.5" width="97" height="97" rx="9" />
-  <ellipse class="a-ring" cx="50" cy="50" rx="46" ry="46" />
-  <ellipse class="a-ring a-ring-in" cx="50" cy="50" rx="13" ry="12" />
-  <circle class="a-sun" cx="9" cy="9" r="3.4" />
-  <path class="a-moon" d="M91 5.6a4 4 0 1 0 4 6a5 5 0 0 1-4-6z" />
-  <g class="a-words"><text x="21" y="10.4">YES</text><text x="79" y="10.4">NO</text><text x="50" y="96.5" class="a-bye">GOODBYE</text></g>
+  <rect class="a-board" x="0.5" y="0.5" width="99" height="99" rx="3" />
+  <circle class="a-sun" cx="8" cy="8.4" r="1.8" />
+  <path class="a-moon" d="M92.6 6.6a2.4 2.4 0 1 0 2.4 3.6a3 3 0 0 1-2.4-3.6z" />
+  <g class="a-words"><text x="17" y="8.6">YES</text><text x="83" y="8.6">NO</text><text x="50" y="95" class="a-bye">GOODBYE</text></g>
   ${boardLetters()}
-  <circle class="a-star" cx="8" cy="92" r="1" /><circle class="a-star" cx="13" cy="95" r="0.8" />
-  <circle class="a-star" cx="92" cy="92" r="1" /><circle class="a-star" cx="87" cy="95" r="0.8" />
 </svg>`;
 
-/** A heart-shaped wooden planchette with a glass window. The tip points at the option. */
+/** A smooth wooden teardrop with a small glass circle. The tip points at the option. */
 const PLANCHETTE_ART = `
 <svg viewBox="0 0 90 100" aria-hidden="true" focusable="false">
-  <path class="p-wood" d="M45 97 C14 70 3 46 3 28 C3 12 15 3 27 3 C35 3 42 7 45 14 C48 7 55 3 63 3 C75 3 87 12 87 28 C87 46 76 70 45 97 Z" />
-  <path class="p-grain" d="M18 22 C26 17 35 19 39 25 M51 25 C55 19 64 17 72 22 M32 64 C38 70 42 74 45 80" />
-  <circle class="p-glass" cx="45" cy="45" r="15" />
-  <path class="p-shine" d="M36 41 A11 11 0 0 1 43 34" />
+  <defs>
+    <linearGradient id="sn-wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" style="stop-color: color-mix(in srgb, var(--hlk-pumpkin) 60%, var(--hlk-ink))" />
+      <stop offset="1" style="stop-color: color-mix(in srgb, var(--hlk-pumpkin) 28%, var(--hlk-ink))" />
+    </linearGradient>
+  </defs>
+  <path class="p-wood" d="M45 97 C24 70 9 52 9 34 C9 17 25 5 45 5 C65 5 81 17 81 34 C81 52 66 70 45 97 Z" />
+  <circle class="p-glass" cx="45" cy="38" r="11" />
+  <path class="p-shine" d="M38 34 A8 8 0 0 1 44 29" />
 </svg>`;
 
 /**
- * How bright the candles burn, from 0 to 1: a base glow that grows a little with each right answer in a row,
- * a clear boost while a right answer is shown, and a soft dip after a wrong one.
+ * How strong the candlelight is, from 0 to 1: a calm base that grows a little with each right answer in a row,
+ * a clear lift while a right answer is shown, and a slight dip after a wrong one.
  */
 function glowFor(streak: number, phase: FlowState['phase']): number {
-  if (phase === 'hint' || phase === 'card') return 0.22;
-  return Math.min(1, 0.3 + streak * 0.12 + (phase === 'right' ? 0.4 : 0));
+  if (phase === 'hint' || phase === 'card') return 0.12;
+  return Math.min(1, 0.3 + streak * 0.1 + (phase === 'right' ? 0.4 : 0));
 }
 
 function questionOf(state: FlowState): Question | null {
@@ -98,24 +101,17 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
   root.replaceChildren();
   root.classList.add('sn-play');
 
-  // Top: the spirit with its line, three candles, the question number and the score.
+  // Top: the spirit with its line, then the question number and the score.
   const top = el('header', 'sn-top');
   const spirit = el('div', 'sn-spirit');
   spirit.append(el('p', 'sn-spirit-name', SPIRIT_NAME));
   const bubble = el('p', 'sn-bubble');
   bubble.setAttribute('aria-hidden', 'true');
   spirit.append(bubble);
-  const candles = el('div', 'sn-candles');
-  candles.setAttribute('aria-hidden', 'true');
-  for (let i = 0; i < 3; i += 1) {
-    const candle = el('span', 'sn-candle');
-    candle.append(el('span', 'sn-flame'), el('span', 'sn-wax'));
-    candles.append(candle);
-  }
   const stats = el('p', 'sn-stats');
-  top.append(spirit, candles, stats);
+  top.append(spirit, stats);
 
-  // The question on parchment.
+  // The question.
   const questionCard = el('section', 'sn-question');
   const heading = el('h2', 'sn-question-text');
   heading.id = 'sn-question-text';
@@ -132,7 +128,7 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
   const optionHost = el('div', 'sn-options');
   board.append(planchette, optionHost);
 
-  // Numeric questions: a text field below the board.
+  // Numeric questions: an underline field in the lower area of the board.
   const form = el('form', 'sn-numeric');
   const label = el('label', 'sn-numeric-label', 'Spell the answer (fractions like 3/4 are fine)');
   const input = el('input', 'sn-input');
@@ -143,16 +139,17 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
   input.spellcheck = false;
   input.enterKeyHint = 'done';
   label.htmlFor = input.id;
-  const spell = el('button', 'sn-button', 'Spell it');
+  const spell = el('button', 'sn-textbutton', 'Spell it');
   spell.type = 'submit';
   form.append(label, input, spell);
+  board.append(form);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     hooks.numeric(input.value);
   });
 
   const feedbackHost = el('div', 'sn-feedback');
-  root.append(top, questionCard, board, form, feedbackHost);
+  root.append(top, questionCard, board, feedbackHost);
 
   let buttons: HTMLButtonElement[] = [];
   let positions: readonly Point[] = [];
@@ -171,7 +168,8 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
   window.addEventListener('resize', onResize);
 
   board.addEventListener('keydown', (event) => {
-    if (isBoardKey(event.key)) {
+    // The answer field sits inside the board: its arrow keys must still move the text cursor.
+    if (event.target !== input && isBoardKey(event.key)) {
       event.preventDefault();
       hooks.arrow(event.key);
     }
@@ -195,9 +193,7 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
       const b = el('button', 'sn-option');
       b.type = 'button';
       b.dataset.index = String(index);
-      const marker = el('span', `sn-marker sn-marker--${answerMarker(index)}`);
-      marker.setAttribute('aria-hidden', 'true');
-      b.append(marker, el('span', 'sn-option-text', text), el('span', 'sn-tag'));
+      b.append(el('span', 'sn-option-text', text), el('span', 'sn-tag'));
       const spot = positions[index] ?? CENTER;
       b.style.left = `${spot.x}%`;
       b.style.top = `${spot.y}%`;
@@ -224,7 +220,7 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
     }
     const chosen = index >= 0 ? buttons[index] : undefined;
     let tipX = w / 2;
-    let tipY = h * 0.6;
+    let tipY = h * 0.44;
     let turn = 0;
     if (chosen) {
       // The board model says where the option is (always a real option); the button gives its size in pixels.
@@ -324,8 +320,10 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
       if (!question) return;
       const feedback = state.phase === 'right' || state.phase === 'hint' || state.phase === 'card';
       const key = `${state.session.answered - (feedback ? 1 : 0)}:${question.id}`;
+      // The candlelight is one glow behind the whole page, so its settings live on the page root.
       root.dataset.phase = state.phase;
-      root.style.setProperty('--glow', glowFor(state.session.streak, state.phase).toFixed(2));
+      document.documentElement.dataset.phase = state.phase;
+      document.documentElement.style.setProperty('--glow', glowFor(state.session.streak, state.phase).toFixed(2));
       stats.textContent = `Question ${state.session.answered + (feedback ? 0 : 1)} · Score ${state.session.score}`;
 
       const rebuilt = key !== shownKey;
@@ -361,6 +359,8 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
     },
     dispose() {
       window.removeEventListener('resize', onResize);
+      document.documentElement.removeAttribute('data-phase');
+      document.documentElement.style.removeProperty('--glow');
       window.clearTimeout(hintTimer);
       stopTyping();
     },
