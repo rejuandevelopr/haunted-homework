@@ -30,7 +30,8 @@ apps/seance/
   src/board/boardModel.ts   pure, see below
   src/game/flow.ts          pure reducer around the kit session
   src/spirit/lines.ts       The Lantern Spirit: its own line set and `pickSpiritLine` (kit seeded generator)
-  src/ui/                   dom.ts (el helper), board.ts, cards.ts, results.ts, style.css
+  src/scene/                scene.ts (room, beam, layers, Lights on), sceneModel.ts (ghostVisible, puffVisible)
+  src/ui/                   dom.ts (el helper), board.ts (the séance screen), screens.ts (title, message, results), style.css
 ```
 
 ### Board model (pure)
@@ -54,15 +55,28 @@ select(state, key): FlowState                 // board model only
 submit(state, response): FlowState            // checkAnswer, then next(session, { type: 'answer', response }); phase right or hint
 advance(state): FlowState                     // hint -> card -> asking, or done when session.status is 'finished'
 ```
-No scoring, checking or difficulty code of its own. Views call `submit` after the planchette transition ends (a 600 ms timer, 0 ms with reduced motion).
+No scoring, checking or difficulty code of its own. Views call `submit` a short beat (350 ms, 0 ms with reduced motion) after `choose`, so the chosen answer lights up first.
 
-### Views
+### Views (Ghost Flashlight)
 
-- **Title**: board fades in, pack title, one line about skipped puzzle questions, "Begin the séance" (autofocus).
-- **Séance** (quiet candlelight: the candle icons were removed, the page glow is the candlelight: `--glow` and `data-phase` on `<html>` drive one radial glow): top: spirit line (typed out). Centre: SVG board with option `<button>`s absolutely placed at the model positions, the planchette `<div>` moved with `transform` and a CSS transition. Below: numeric field when needed. Right: candles get a `.bright` class for 1.5 s and the streak raises a base glow level. Wrong: hint line (aria-live), then the explanation card dialog.
-- **Results**: kit `buildReport` and `reportToText`, buttons as in requirements 4.
-- Focus: arrow keys move focus between option buttons and the planchette follows `:focus`, so click, tap and keyboard share one path. Enter or click picks. Focus: a thin amber outline on buttons, and a soft amber glow plus underline on options and the answer field.
-- 390 px: board is a square `min(92vw, 70vh)`, option buttons are at least 44 px, the card is a bottom sheet.
+`src/scene/scene.ts` builds one persistent scene into `#app`: a `<main>` with these layers, bottom to top.
+
+| Layer | What | Masked by the beam |
+|---|---|---|
+| `.sn-room` | CSS/SVG room: wallpaper, cobweb, window, door, floor, dust | yes, with a 7% floor so the walls are faintly there |
+| `.sn-tint` | warm tint where the light falls | follows the beam |
+| `.sn-ghosts` | the ghost (right) and the dust puff (wrong) | no |
+| `.sn-wall` | the answers, or the title | yes, floor 0: only visible inside the beam |
+| `.sn-top` | spirit line, score, the question | no: always readable |
+| `.sn-front` | numeric field, banner, explanation card, hint line, panels | no |
+
+- **Beam**: `--bx`, `--by` (px) set by `pointermove` and `pointerdown` (mouse, finger, pen). Any key press hands the steering back to the keyboard (`is-pointer` class off), and then the beam goes to the selected answer through `beamTarget(positions, selected)` (the board model) or to the focused element. The mask radius is `--reach = --beam * --beam-k + --lift * 160vmax`. `--lift` and `--beam-k` are registered `@property` numbers so keyframes can animate them: a right answer runs `--lift` 0 to 1 and back (the room lights up warm), a wrong answer flickers `--beam-k`. "Lights on" and the results screens set `--lift` to 1.
+- **Answers**: a real `<ul role="list">` of `<li><button>`, in reading order, placed with `wallPositions(count, seedFrom(questionKey))`: 2 by 3 grid cells picked by the seeded kit generator with a small jitter, so answers never overlap and stay inside the screen. The darkness is CSS only, so a screen reader reads every answer.
+- **Ghost**: `ghostVisible(state)` (phase `right` and a correct answer) decides whether the view builds the ghost at all, so it cannot exist before a choice. `puffVisible(state)` does the same for the wrong answer puff.
+- **Title**: written on the wall, so it is revealed as the pointer moves. A dim always visible line says how to play.
+- **Results and messages**: the room is forced lit (`is-forced`) and the content sits on a readable dark panel. The explanation card is a light panel with dark text.
+- **Focus**: a thick amber outline everywhere, and the beam follows focus. The "Lights on" button is a toggle (`aria-pressed`) in the top right corner.
+- **390 px**: answers are at most 34% wide, cells are 42% wide, the top block is reserved in the upper 36% of the screen.
 
 ### Deploy wiring
 

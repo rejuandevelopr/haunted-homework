@@ -1,24 +1,28 @@
-// The séance screen: question, spirit board, planchette and the feedback after an answer. The only light is one
-// soft glow behind the page ("quiet candlelight"): `--glow` and `data-phase` on the page root drive it.
+// The séance screen in the Ghost Flashlight look: the question in its own dim light at the top, the answers written
+// on the wall (seen only inside the beam), the friendly ghost after a right answer and a dust puff after a wrong one.
 // `createPlayView` builds the screen once. `update(state)` redraws it from a `FlowState` and never changes the state.
 import type { Question } from '@hlk/kit';
-import { CENTER, isBoardKey, optionPositions, planchetteTarget, type Point } from '../board/boardModel';
+import { beamTarget, isBoardKey, seedFrom, wallPositions, type Point } from '../board/boardModel';
 import type { FlowState } from '../game/flow';
+import type { Scene } from '../scene/scene';
+import { ghostVisible, puffVisible } from '../scene/sceneModel';
 import { SPIRIT_NAME } from '../spirit/lines';
 import { announce, button, el, typeInto } from './dom';
 
 /** How long the hint shows before the explanation card opens by itself, in milliseconds. */
 const HINT_MS = 1800;
+/** Where the ghost and the puff go when there is no answer on the wall (a numeric question). */
+const MIDDLE: Point = { x: 50, y: 58 };
 
 /** What the player can do. `main.ts` turns these into flow steps. */
 export interface PlayHooks {
-  /** A click, tap or Enter on option `index`. */
+  /** A click, tap or Enter on answer `index`. */
   readonly choose: (index: number) => void;
   /** The numeric form was sent with this text. */
   readonly numeric: (text: string) => void;
-  /** Option `index` got focus (Tab or click): the planchette follows. */
+  /** Answer `index` got focus (Tab or click): the beam follows. */
   readonly focusOption: (index: number) => void;
-  /** An arrow key was pressed on the board. */
+  /** An arrow key was pressed on the answers. */
   readonly arrow: (key: string) => void;
   /** The player asked to go on (Next, Show me why, Continue). */
   readonly advance: () => void;
@@ -26,109 +30,48 @@ export interface PlayHooks {
 
 /** The screen. */
 export interface PlayView {
-  readonly root: HTMLElement;
   update(state: FlowState): void;
   dispose(): void;
 }
 
-/** One decorative character on the board, as SVG text. The board is only for looks: none of this is clickable. */
-function boardChar(char: string, x: number, y: number, rotate = 0): string {
-  const spin = rotate === 0 ? '' : ` transform="rotate(${rotate.toFixed(1)} ${x.toFixed(2)} ${y.toFixed(2)})"`;
-  return `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}"${spin}>${char}</text>`;
-}
-
-/** The alphabet in two arches (A to M over the middle, N to Z under it), the numbers 0 to 9 and GOODBYE. */
-function boardLetters(): string {
-  const parts: string[] = [];
-  const point = (angle: number): [number, number] => [
-    50 + 41 * Math.cos((angle * Math.PI) / 180),
-    50 + 30 * Math.sin((angle * Math.PI) / 180),
-  ];
-  [...'ABCDEFGHIJKLM'].forEach((char, i) => {
-    const angle = 215 + (i * 110) / 12;
-    const [x, y] = point(angle);
-    parts.push(boardChar(char, x, y, angle + 90));
-  });
-  [...'NOPQRSTUVWXYZ'].forEach((char, i) => {
-    const angle = 145 - (i * 110) / 12;
-    const [x, y] = point(angle);
-    parts.push(boardChar(char, x, y, angle - 90));
-  });
-  [...'0123456789'].forEach((char, i) => parts.push(boardChar(char, 28.2 + i * 4.8, 88)));
-  return `<g class="a-letters">${parts.join('')}</g>`;
-}
-
-/** A single hairline frame, a tiny sun and moon outline, and the faint printed words. All decorative. */
-const BOARD_ART = `
-<svg class="sn-art" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-  <rect class="a-board" x="0.5" y="0.5" width="99" height="99" rx="3" />
-  <circle class="a-sun" cx="8" cy="8.4" r="1.8" />
-  <path class="a-moon" d="M92.6 6.6a2.4 2.4 0 1 0 2.4 3.6a3 3 0 0 1-2.4-3.6z" />
-  <g class="a-words"><text x="17" y="8.6">YES</text><text x="83" y="8.6">NO</text><text x="50" y="95" class="a-bye">GOODBYE</text></g>
-  ${boardLetters()}
+/** A cute cartoon ghost: round head, wavy hem, rosy cheeks, little arms up. Not scary. */
+const GHOST_ART = `
+<svg viewBox="0 0 100 120" aria-hidden="true" focusable="false">
+  <path class="g-arm" d="M14 62 C2 56 0 44 6 38 C12 42 16 50 20 56 Z M86 62 C98 56 100 44 94 38 C88 42 84 50 80 56 Z" />
+  <path class="g-body" d="M12 108 V52 C12 22 29 6 50 6 C71 6 88 22 88 52 V108 L76 97 L63 108 L50 97 L37 108 L24 97 Z" />
+  <ellipse class="g-eye" cx="36" cy="50" rx="6" ry="8" /><ellipse class="g-eye" cx="64" cy="50" rx="6" ry="8" />
+  <circle class="g-shine" cx="38" cy="46" r="2.2" /><circle class="g-shine" cx="66" cy="46" r="2.2" />
+  <ellipse class="g-cheek" cx="27" cy="64" rx="6" ry="4" /><ellipse class="g-cheek" cx="73" cy="64" rx="6" ry="4" />
+  <ellipse class="g-mouth" cx="50" cy="68" rx="6" ry="7" />
 </svg>`;
-
-/** A smooth wooden teardrop with a small glass circle. The tip points at the option. */
-const PLANCHETTE_ART = `
-<svg viewBox="0 0 90 100" aria-hidden="true" focusable="false">
-  <defs>
-    <linearGradient id="sn-wood" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" style="stop-color: color-mix(in srgb, var(--hlk-pumpkin) 60%, var(--hlk-ink))" />
-      <stop offset="1" style="stop-color: color-mix(in srgb, var(--hlk-pumpkin) 28%, var(--hlk-ink))" />
-    </linearGradient>
-  </defs>
-  <path class="p-wood" d="M45 97 C24 70 9 52 9 34 C9 17 25 5 45 5 C65 5 81 17 81 34 C81 52 66 70 45 97 Z" />
-  <circle class="p-glass" cx="45" cy="38" r="11" />
-  <path class="p-shine" d="M38 34 A8 8 0 0 1 44 29" />
-</svg>`;
-
-/**
- * How strong the candlelight is, from 0 to 1: a calm base that grows a little with each right answer in a row,
- * a clear lift while a right answer is shown, and a slight dip after a wrong one.
- */
-function glowFor(streak: number, phase: FlowState['phase']): number {
-  if (phase === 'hint' || phase === 'card') return 0.12;
-  return Math.min(1, 0.3 + streak * 0.1 + (phase === 'right' ? 0.4 : 0));
-}
 
 function questionOf(state: FlowState): Question | null {
   const feedback = state.phase === 'right' || state.phase === 'hint' || state.phase === 'card';
   return feedback && state.answered ? state.answered.question : (state.session.current?.question ?? null);
 }
 
-/** Builds the séance screen into `root`. */
-export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
-  root.replaceChildren();
-  root.classList.add('sn-play');
+/** Builds the séance screen into the scene. */
+export function createPlayView(scene: Scene, hooks: PlayHooks): PlayView {
+  scene.reset();
 
-  // Top: the spirit with its line, then the question number and the score.
-  const top = el('header', 'sn-top');
-  const spirit = el('div', 'sn-spirit');
-  spirit.append(el('p', 'sn-spirit-name', SPIRIT_NAME));
+  // Top, always readable: the spirit with its line, the question number and score, then the question itself.
+  const header = el('header', 'sn-head');
+  header.append(el('p', 'sn-spirit-name', SPIRIT_NAME));
   const bubble = el('p', 'sn-bubble');
   bubble.setAttribute('aria-hidden', 'true');
-  spirit.append(bubble);
   const stats = el('p', 'sn-stats');
-  top.append(spirit, stats);
-
-  // The question.
-  const questionCard = el('section', 'sn-question');
+  header.append(bubble, stats);
   const heading = el('h2', 'sn-question-text');
   heading.id = 'sn-question-text';
-  questionCard.append(heading);
+  scene.top.append(header, heading);
 
-  // The board: options are real buttons placed at the model positions, the planchette glides between them.
-  const board = el('div', 'sn-board');
-  board.setAttribute('role', 'group');
-  board.setAttribute('aria-labelledby', 'sn-question-text');
-  board.insertAdjacentHTML('afterbegin', BOARD_ART);
-  const planchette = el('div', 'sn-planchette');
-  planchette.setAttribute('aria-hidden', 'true');
-  planchette.insertAdjacentHTML('afterbegin', PLANCHETTE_ART);
-  const optionHost = el('div', 'sn-options');
-  board.append(planchette, optionHost);
+  // The wall: the answers as a normal list. Only the beam shows them, but a screen reader reads every one.
+  const list = el('ul', 'sn-answers');
+  list.setAttribute('role', 'list');
+  list.setAttribute('aria-labelledby', 'sn-question-text');
+  scene.wall.append(list);
 
-  // Numeric questions: an underline field in the lower area of the board.
+  // Numeric questions: a chalk underline field, always visible.
   const form = el('form', 'sn-numeric');
   const label = el('label', 'sn-numeric-label', 'Spell the answer (fractions like 3/4 are fine)');
   const input = el('input', 'sn-input');
@@ -142,14 +85,12 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
   const spell = el('button', 'sn-textbutton', 'Spell it');
   spell.type = 'submit';
   form.append(label, input, spell);
-  board.append(form);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     hooks.numeric(input.value);
   });
-
   const feedbackHost = el('div', 'sn-feedback');
-  root.append(top, questionCard, board, feedbackHost);
+  scene.front.append(form, feedbackHost);
 
   let buttons: HTMLButtonElement[] = [];
   let positions: readonly Point[] = [];
@@ -158,95 +99,60 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
   let lastLine: string | null = null;
   let stopTyping: () => void = () => undefined;
   let hintTimer = 0;
-  let rotation = 0;
-  let placedOnce = false;
-  let lastDraw: { readonly state: FlowState; readonly question: Question } | null = null;
-  // The board is square and scales with the window, so the planchette is placed again when it resizes.
-  const onResize = (): void => {
-    if (lastDraw) placePlanchette(lastDraw.state, lastDraw.question);
-  };
-  window.addEventListener('resize', onResize);
 
-  board.addEventListener('keydown', (event) => {
-    // The answer field sits inside the board: its arrow keys must still move the text cursor.
-    if (event.target !== input && isBoardKey(event.key)) {
+  list.addEventListener('keydown', (event) => {
+    if (isBoardKey(event.key)) {
       event.preventDefault();
       hooks.arrow(event.key);
     }
   });
 
-  function buildQuestion(question: Question): void {
+  function buildQuestion(question: Question, key: string): void {
     heading.textContent = question.prompt;
-    optionHost.replaceChildren();
+    list.replaceChildren();
     buttons = [];
     positions = [];
     const numeric = question.type === 'numeric';
     form.hidden = !numeric;
-    board.classList.toggle('is-numeric', numeric);
     if (numeric) {
       input.value = '';
       return;
     }
     if (question.type !== 'multipleChoice') return;
-    positions = optionPositions(question.options.length);
+    positions = wallPositions(question.options.length, seedFrom(key));
     question.options.forEach((text, index) => {
+      const item = el('li', 'sn-answer');
+      const spot = positions[index] ?? MIDDLE;
+      item.style.left = `${spot.x}%`;
+      item.style.top = `${spot.y}%`;
+      // A little hand-written tilt, from -2.5 to 2.5 degrees, the same every time for the same question.
+      item.style.setProperty('--tilt', `${((seedFrom(`${key}:${index}`) % 51) / 10 - 2.5).toFixed(1)}deg`);
       const b = el('button', 'sn-option');
       b.type = 'button';
       b.dataset.index = String(index);
       b.append(el('span', 'sn-option-text', text), el('span', 'sn-tag'));
-      const spot = positions[index] ?? CENTER;
-      b.style.left = `${spot.x}%`;
-      b.style.top = `${spot.y}%`;
       b.addEventListener('click', () => hooks.choose(index));
       b.addEventListener('focus', () => hooks.focusOption(index));
-      optionHost.append(b);
+      item.append(b);
+      list.append(item);
       buttons.push(b);
     });
   }
 
-  /**
-   * The planchette glides to the option from the middle of the board: its tip touches the edge of the option
-   * that faces the middle, and its body turns to point that way. On a numeric question it rests in the middle.
-   */
-  function placePlanchette(state: FlowState, question: Question): void {
-    lastDraw = { state, question };
-    const w = board.clientWidth;
-    const h = board.clientHeight;
-    if (w === 0 || h === 0) return;
-    let index = -1;
-    if (question.type === 'multipleChoice') {
-      const feedback = state.phase === 'right' || state.phase === 'hint' || state.phase === 'card';
-      index = feedback ? (typeof state.answered?.response === 'number' ? state.answered.response : -1) : state.selected;
-    }
-    const chosen = index >= 0 ? buttons[index] : undefined;
-    let tipX = w / 2;
-    let tipY = h * 0.44;
-    let turn = 0;
-    if (chosen) {
-      // The board model says where the option is (always a real option); the button gives its size in pixels.
-      const spot = planchetteTarget(positions, index);
-      const cx = (spot.x / 100) * w;
-      const cy = (spot.y / 100) * h;
-      const dx = cx - w / 2;
-      const dy = cy - h / 2;
-      const length = Math.hypot(dx, dy) || 1;
-      const reachX = Math.abs(dx) > 0.5 ? chosen.offsetWidth / 2 / Math.abs(dx) : Infinity;
-      const reachY = Math.abs(dy) > 0.5 ? chosen.offsetHeight / 2 / Math.abs(dy) : Infinity;
-      const edge = Math.min(1, reachX, reachY);
-      tipX = cx - dx * edge + (dx / length) * 5;
-      tipY = cy - dy * edge + (dy / length) * 5;
-      turn = (Math.atan2(dy, dx) * 180) / Math.PI - 90;
-    }
-    // Turn the short way round.
-    rotation += ((turn - rotation + 540) % 360) - 180;
-    if (!placedOnce) planchette.style.transition = 'none';
-    planchette.style.left = `${tipX.toFixed(1)}px`;
-    planchette.style.top = `${tipY.toFixed(1)}px`;
-    planchette.style.transform = `translate(-50%, -100%) rotate(${rotation.toFixed(1)}deg)`;
-    if (!placedOnce) {
-      void planchette.offsetWidth;
-      planchette.style.transition = '';
-      placedOnce = true;
+  /** Where the answer the player picked is, or the middle of the wall when there is none. */
+  function chosenSpot(state: FlowState): Point {
+    const response = state.answered?.response;
+    return typeof response === 'number' ? beamTarget(positions, response) : MIDDLE;
+  }
+
+  /** With the keyboard the beam goes to the selected answer. A mouse or finger steers it by itself. */
+  function aimBeam(state: FlowState, question: Question): void {
+    if (scene.pointerActive()) return;
+    const feedback = state.phase === 'right' || state.phase === 'hint' || state.phase === 'card';
+    if (question.type === 'multipleChoice' && positions.length > 0) {
+      scene.beamToPct(feedback ? chosenSpot(state) : beamTarget(positions, state.selected));
+    } else {
+      scene.beamToPct(MIDDLE);
     }
   }
 
@@ -266,12 +172,32 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
     input.readOnly = state.phase !== 'asking';
   }
 
+  /** The ghost (only after a right answer) or the dust puff (only after a wrong one), and the lines under them. */
   function buildFeedback(state: FlowState): void {
     window.clearTimeout(hintTimer);
     feedbackHost.replaceChildren();
-    board.inert = false;
+    scene.ghosts.replaceChildren();
+    scene.wall.inert = false;
+    form.inert = false;
+    scene.lights.inert = false;
     const answered = state.answered;
     if (!answered) return;
+    const spot = chosenSpot(state);
+    if (ghostVisible(state)) {
+      const ghost = el('div', 'sn-ghost');
+      ghost.style.left = `${spot.x}%`;
+      ghost.style.top = `${spot.y}%`;
+      ghost.insertAdjacentHTML('afterbegin', GHOST_ART);
+      ghost.append(el('span', 'sn-boo', 'Boo!'));
+      scene.ghosts.append(ghost);
+    }
+    if (puffVisible(state)) {
+      const puff = el('div', 'sn-puff');
+      puff.style.left = `${spot.x}%`;
+      puff.style.top = `${spot.y}%`;
+      for (let i = 0; i < 6; i += 1) puff.append(el('i'));
+      scene.ghosts.append(puff);
+    }
     if (state.phase === 'right') {
       const banner = el('div', 'sn-banner is-right');
       banner.append(el('p', 'sn-banner-title', 'Right'));
@@ -288,7 +214,9 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
       why.focus();
       hintTimer = window.setTimeout(hooks.advance, HINT_MS);
     } else if (state.phase === 'card') {
-      board.inert = true;
+      scene.wall.inert = true;
+      form.inert = true;
+      scene.lights.inert = true;
       const scrim = el('div', 'sn-scrim');
       const card = el('div', 'sn-card');
       card.setAttribute('role', 'dialog');
@@ -314,25 +242,21 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
   }
 
   return {
-    root,
     update(state) {
       const question = questionOf(state);
       if (!question) return;
       const feedback = state.phase === 'right' || state.phase === 'hint' || state.phase === 'card';
       const key = `${state.session.answered - (feedback ? 1 : 0)}:${question.id}`;
-      // The candlelight is one glow behind the whole page, so its settings live on the page root.
-      root.dataset.phase = state.phase;
-      document.documentElement.dataset.phase = state.phase;
-      document.documentElement.style.setProperty('--glow', glowFor(state.session.streak, state.phase).toFixed(2));
+      scene.root.dataset.phase = state.phase;
       stats.textContent = `Question ${state.session.answered + (feedback ? 0 : 1)} · Score ${state.session.score}`;
 
       const rebuilt = key !== shownKey;
       if (rebuilt) {
-        buildQuestion(question);
+        buildQuestion(question, key);
         shownKey = key;
       }
       markOptions(state, question);
-      placePlanchette(state, question);
+      aimBeam(state, question);
 
       // The spirit's line is typed for the eyes and spoken once through the live region.
       const line = lineFor(state);
@@ -354,13 +278,10 @@ export function createPlayView(root: HTMLElement, hooks: PlayHooks): PlayView {
       } else if (state.phase === 'asking') {
         // An arrow key moved the selection: the focus follows it.
         const wanted = buttons[state.selected];
-        if (wanted && document.activeElement !== wanted && board.contains(document.activeElement)) wanted.focus();
+        if (wanted && document.activeElement !== wanted && list.contains(document.activeElement)) wanted.focus();
       }
     },
     dispose() {
-      window.removeEventListener('resize', onResize);
-      document.documentElement.removeAttribute('data-phase');
-      document.documentElement.style.removeProperty('--glow');
       window.clearTimeout(hintTimer);
       stopTyping();
     },

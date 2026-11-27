@@ -3,11 +3,19 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   CENTER,
+  WALL_AREA,
+  WALL_COLS,
+  WALL_JITTER_X,
+  WALL_JITTER_Y,
+  WALL_ROWS,
+  beamTarget,
   clampOptionCount,
   isBoardKey,
   moveSelection,
   optionPositions,
   planchetteTarget,
+  seedFrom,
+  wallPositions,
   type BoardKey,
 } from './boardModel';
 
@@ -86,6 +94,78 @@ describe('isBoardKey', () => {
     for (const key of KEYS) expect(isBoardKey(key)).toBe(true);
     expect(isBoardKey('Enter')).toBe(false);
     expect(isBoardKey('a')).toBe(false);
+  });
+});
+
+describe('wallPositions', () => {
+  it('is the same for the same seed and different for another seed (somewhere)', () => {
+    expect(wallPositions(4, 11)).toEqual(wallPositions(4, 11));
+    const layouts = new Set(Array.from({ length: 20 }, (_, seed) => JSON.stringify(wallPositions(4, seed))));
+    expect(layouts.size).toBeGreaterThan(5);
+  });
+
+  it('gives 3 to 5 answers in reading order, each in its own cell', () => {
+    for (let n = MIN_OPTIONS; n <= MAX_OPTIONS; n += 1) {
+      const points = wallPositions(n, 3);
+      expect(points).toHaveLength(n);
+      const keys = points.map((p) => Math.floor((p.y - WALL_AREA.y0) / ((WALL_AREA.y1 - WALL_AREA.y0) / WALL_ROWS)) * WALL_COLS + Math.floor((p.x - WALL_AREA.x0) / ((WALL_AREA.x1 - WALL_AREA.x0) / WALL_COLS)));
+      expect(new Set(keys).size).toBe(n);
+      expect([...keys].sort((a, b) => a - b)).toEqual(keys);
+    }
+  });
+
+  it('seeds a number from text the same way every time', () => {
+    expect(seedFrom('ss-01')).toBe(seedFrom('ss-01'));
+    expect(seedFrom('ss-01')).not.toBe(seedFrom('ss-02'));
+  });
+});
+
+// Feature: seance-tutor, Property 2: wall answers are inside the screen and never overlap
+describe('property: the wall layout', () => {
+  it('keeps every answer inside the wall area and every pair apart, for any count and seed', () => {
+    const cellW = (WALL_AREA.x1 - WALL_AREA.x0) / WALL_COLS;
+    const cellH = (WALL_AREA.y1 - WALL_AREA.y0) / WALL_ROWS;
+    fc.assert(
+      fc.property(fc.integer({ min: -2, max: 9 }), fc.integer({ min: 0, max: 2_000_000_000 }), (count, seed) => {
+        const points = wallPositions(count, seed);
+        for (const p of points) {
+          expect(p.x).toBeGreaterThanOrEqual(WALL_AREA.x0);
+          expect(p.x).toBeLessThanOrEqual(WALL_AREA.x1);
+          expect(p.y).toBeGreaterThanOrEqual(WALL_AREA.y0);
+          expect(p.y).toBeLessThanOrEqual(WALL_AREA.y1);
+        }
+        for (let i = 0; i < points.length; i += 1) {
+          for (let j = i + 1; j < points.length; j += 1) {
+            const a = points[i];
+            const b = points[j];
+            if (!a || !b) continue;
+            const apartSideways = Math.abs(a.x - b.x) >= cellW - 2 * WALL_JITTER_X - 0.01;
+            const apartUpDown = Math.abs(a.y - b.y) >= cellH - 2 * WALL_JITTER_Y - 0.01;
+            expect(apartSideways || apartUpDown).toBe(true);
+          }
+        }
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  it('the beam lands on a real answer for any wall layout and any keys', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 8 }),
+        fc.integer({ min: 0, max: 2_000_000_000 }),
+        fc.array(fc.constantFrom(...KEYS), { maxLength: 40 }),
+        (count, seed, keys) => {
+          const positions = wallPositions(count, seed);
+          let selected = 0;
+          for (const key of keys) {
+            selected = moveSelection(selected, count, key);
+            expect(positions).toContain(beamTarget(positions, selected));
+          }
+        },
+      ),
+      { numRuns: 100 },
+    );
   });
 });
 

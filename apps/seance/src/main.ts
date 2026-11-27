@@ -14,18 +14,21 @@ import {
 } from '@hlk/kit';
 import { advance, choose, select, start, submit, type FlowState } from './game/flow';
 import { DEFAULT_LESSON_HREF, hollowmereHref, lessonRequest } from './links';
+import { createScene } from './scene/scene';
 import { createPlayView, type PlayHooks, type PlayView } from './ui/board';
-import { el, reducedMotion } from './ui/dom';
+import { reducedMotion } from './ui/dom';
 import { messageScreen, resultsScreen, titleScreen } from './ui/screens';
 
-/** How long the planchette takes to glide to the chosen option, in milliseconds. Matches the CSS transition. */
-const GLIDE_MS = 900;
+/** A short beat between picking an answer and sending it, so the chosen answer visibly lights up first. */
+const SETTLE_MS = 350;
 
 const app = document.getElementById('app');
 if (!app) throw new Error('Missing #app container');
 
-// Palette tokens become CSS variables, so style.css never writes a color of its own. This app uses one serif font.
+// Palette tokens become CSS variables, so style.css never writes a color of its own.
 for (const name of PALETTE_NAMES) document.documentElement.style.setProperty(`--hlk-${name}`, PALETTE[name]);
+
+const scene = createScene(app);
 
 let request: PackRequest = { kind: 'showcase' };
 let pack: QuestionPack | null = null;
@@ -39,21 +42,21 @@ function newSeed(): number {
   return (bytes[0] ?? 1) % 2_000_000_000;
 }
 
-function show(node: HTMLElement): void {
+/** Stops the séance screen (timers, typing) before another screen takes the scene. */
+function leavePlay(): void {
   play?.dispose();
   play = null;
-  app?.replaceChildren(node);
 }
 
 function showProblem(heading: string, text: string, withHollowmere: boolean): void {
-  const screen = messageScreen({
+  leavePlay();
+  const screen = messageScreen(scene, {
     heading,
     text,
     buttonLabel: 'Play the bundled lesson',
     onClick: () => window.location.assign(DEFAULT_LESSON_HREF),
     ...(withHollowmere ? { linkLabel: 'Play this lesson in Hollowmere', linkHref: hollowmereHref(request) } : {}),
   });
-  show(screen.root);
   screen.main?.focus();
 }
 
@@ -70,10 +73,10 @@ const hooks: PlayHooks = {
     const moving = choose(flow, index);
     if (moving === flow) return;
     apply(moving);
-    // The planchette glides first, then the answer goes to the kit.
+    // The answer lights up first, then it goes to the kit.
     window.setTimeout(() => {
       if (flow === moving) apply(submit(moving, index));
-    }, reducedMotion() ? 0 : GLIDE_MS);
+    }, reducedMotion() ? 0 : SETTLE_MS);
   },
   numeric(text) {
     if (flow) apply(submit(flow, text));
@@ -91,23 +94,23 @@ const hooks: PlayHooks = {
 
 function beginPlay(): void {
   if (!pack || !flow) return;
-  const root = el('main');
-  show(root);
-  play = createPlayView(root, hooks);
+  leavePlay();
+  play = createPlayView(scene, hooks);
   play.update(flow);
 }
 
 function showTitle(): void {
   if (!pack || !flow) return;
-  const title = titleScreen({ packTitle: pack.title, welcome: flow.welcome, skipped, onBegin: beginPlay });
-  show(title.root);
+  leavePlay();
+  const title = titleScreen(scene, { packTitle: pack.title, welcome: flow.welcome, skipped, onBegin: beginPlay });
   title.begin.focus();
 }
 
 function showResults(): void {
   if (!pack || !flow) return;
+  leavePlay();
   const report = buildReport(flow.session);
-  const results = resultsScreen({
+  const results = resultsScreen(scene, {
     report,
     reportText: reportToText(report),
     closing: flow.closing,
@@ -119,12 +122,11 @@ function showResults(): void {
       beginPlay();
     },
   });
-  show(results.root);
   results.heading.focus();
 }
 
 async function boot(): Promise<void> {
-  show(messageScreen({ heading: 'Lighting the candles', text: 'One moment, please.' }).root);
+  messageScreen(scene, { heading: 'Finding your flashlight', text: 'One moment, please.' });
   request = lessonRequest(resolvePackRequest(window.location.search));
   const loaded = await loadPack(request, { apiBase: String(import.meta.env.VITE_API_BASE ?? '/api') });
   if (!loaded.ok) {
@@ -134,9 +136,9 @@ async function boot(): Promise<void> {
   }
   const playable = playablePack(loaded.pack);
   if (!playable.ok) {
-    console.warn('The lesson has too few questions for the spirit board.', playable.messages);
+    console.warn('The lesson has too few questions for the flashlight game.', playable.messages);
     showProblem(
-      'This lesson needs puzzles the spirit board cannot show.',
+      'This lesson needs puzzles that do not fit here.',
       'Hollowmere can play every kind of question.',
       true,
     );
