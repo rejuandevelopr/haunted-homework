@@ -165,6 +165,8 @@ export function createPlayView(scene: Scene, hooks: PlayHooks): PlayView {
       b.classList.toggle('is-picked', state.phase === 'moving' && index === state.selected);
       b.classList.toggle('is-current', (state.phase === 'asking' || state.phase === 'moving') && index === state.selected);
       b.classList.toggle('is-right', right);
+      // With the ghost out, the right answer is written just below it instead of on its body.
+      b.parentElement?.classList.toggle('is-below-ghost', right && ghostVisible(state));
       b.classList.toggle('is-wrong', wrong);
       const tag = b.querySelector('.sn-tag');
       if (tag) tag.textContent = right ? 'Right' : wrong ? 'Not quite' : '';

@@ -494,7 +494,8 @@
   margin: 0 0 0 calc(var(--hud-unit) * 2.4);
   padding: 0;
   list-style: none;
-  display: flex;
+  /* Abilities are not built yet, so the row stays hidden. Change this to flex when they exist. */
+  display: none;
   gap: calc(var(--hud-unit) * 1.6);
 }
 
