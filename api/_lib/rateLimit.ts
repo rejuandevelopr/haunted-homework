@@ -98,6 +98,50 @@ export async function checkSave(db: Db, options: { readonly clientHash: string; 
   return { allowed: true };
 }
 
+/** Voice requests allowed per client per hour. A cached clip counts too, so a classroom behind one address has room. */
+export const TTS_PER_HOUR = 120;
+
+/**
+ * Counts one voice request for a client and says whether it may go ahead.
+ *
+ * @param db Database.
+ * @param options `clientHash` and the time.
+ * @throws When the database fails. Treat that as a refusal.
+ */
+export async function checkTts(db: Db, options: { readonly clientHash: string; readonly now: Date }): Promise<RateDecision> {
+  const hour = hourWindow(options.now);
+  const count = await increment(db, `tts:${options.clientHash}:${hour.label}`, hour.expiresAt);
+  if (count > TTS_PER_HOUR) return { allowed: false, scope: 'client', retryAfterSeconds: hour.retryAfterSeconds };
+  return { allowed: true };
+}
+
+/**
+ * Reserves characters of the daily voice budget, before ElevenLabs is called. The characters stay counted
+ * if the call then fails, which errs on the side of spending less. A cap of 0 refuses everything and touches
+ * no counter.
+ *
+ * @param db Database.
+ * @param options Characters to send, the time, and `TTS_DAILY_CHAR_CAP`.
+ * @throws When the database fails. Treat that as a refusal.
+ */
+export async function reserveTtsChars(
+  db: Db,
+  options: { readonly chars: number; readonly now: Date; readonly dailyCharCap: number },
+): Promise<RateDecision> {
+  const day = dayWindow(options.now);
+  if (options.dailyCharCap <= 0) return { allowed: false, scope: 'day', retryAfterSeconds: day.retryAfterSeconds };
+  const rows = await db.query(
+    `INSERT INTO rate_limits (key, count, expires_at) VALUES ($1, $3::integer, $2::timestamptz)
+     ON CONFLICT (key) DO UPDATE SET count = rate_limits.count + $3::integer
+     RETURNING count`,
+    [`ttschars:${day.label}`, day.expiresAt.toISOString(), options.chars],
+  );
+  const total = Number(rows[0]?.count);
+  if (!Number.isInteger(total) || total < 1) throw new Error('The rate limit counter did not answer.');
+  if (total > options.dailyCharCap) return { allowed: false, scope: 'day', retryAfterSeconds: day.retryAfterSeconds };
+  return { allowed: true };
+}
+
 /**
  * Deletes counters that can no longer matter. Call it now and then, for example once per generation.
  *

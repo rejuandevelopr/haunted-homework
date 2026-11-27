@@ -61,10 +61,11 @@ export const CRACKLE_VOLUME = 0.25;
 
 /**
  * The Licensed_Voice of this build (the TTS service named in `ASSETS.md`), or null when none is logged there
- * (requirements 25.11 to 25.13). No service is chosen yet. `soundCues.test.ts` keeps this value in step with
- * the "Narrator voice" section of `ASSETS.md`, so the two cannot disagree.
+ * (requirements 25.11 to 25.13). It is ElevenLabs, called through `/api/tts`. `soundCues.test.ts` keeps this value
+ * in step with the "Narrator voice" section of `ASSETS.md`, so the two cannot disagree. With a licensed voice the
+ * radio crackle is off: the voice is clean, and the lines that are not voiced show as subtitles only.
  */
-export const LICENSED_VOICE: string | null = null;
+export const LICENSED_VOICE: string | null = 'ElevenLabs (Starter plan)';
 
 /** True when each narrator subtitle gets the radio crackle, which is exactly when no Licensed_Voice is included. */
 export function shouldCrackle(licensedVoice: string | null): boolean {

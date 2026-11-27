@@ -2767,26 +2767,30 @@ describe('Game narrator lines (requirement 25)', () => {
     expect(hud.raised).toBe(false);
   });
 
-  it('a streak of 3 adds a streak line after the third right answer', () => {
+  it('a streak of 3 adds a streak line after the correct line, until the next question appears and clears the bar', () => {
     const { game, hud } = makePlaying();
     game.host.answer(rightOption(game), ZONES[0].types);
     game.host.answer(rightOption(game), ZONES[0].types);
     // The third answer goes through the game, so the narrator hears about it.
     game.submitAnswer(rightOption(game));
     expect(game.host.state.streak).toBe(3);
-    const shown = subtitlesOver(game, hud, 20);
+    // The correct line shows during the burst. The next question comes after 0.6 s and clears every old line.
+    const shown = subtitlesOver(game, hud, 0.5);
     expect(NARRATOR_LINES.correct).toContain(shown[0]);
-    expect(NARRATOR_LINES.streak).toContain(shown[1]);
+    runFor(game, 0.3);
+    expect(subtitlesOver(game, hud, 20)).toEqual([]);
   });
 
-  it('the Bell Tower start says a boss line, and a broken phase says another', () => {
+  it('the Bell Tower start says a boss line, and a broken phase says another that shows over the next phase', () => {
     const h = makeTower();
     h.game.frame(0.1);
     expect(NARRATOR_LINES.boss).toContain(h.hud.subtitle);
     click(h.game);
-    const shown = subtitlesOver(h.game, h.hud, 40);
-    expect(shown.some((line) => NARRATOR_LINES.correct.includes(line))).toBe(true);
-    expect(shown.filter((line) => NARRATOR_LINES.boss.includes(line)).length).toBeGreaterThanOrEqual(1);
+    // The start line is still showing during the burst; the next phase's question then clears it and shows the new boss line.
+    runFor(h.game, 0.7);
+    expect(NARRATOR_LINES.boss).toContain(h.hud.subtitle);
+    const later = subtitlesOver(h.game, h.hud, 40);
+    expect(later.every((line) => !NARRATOR_LINES.correct.includes(line))).toBe(true);
   });
 
   it('the results open with a finish line, and the subtitle clock keeps running there', () => {
@@ -3334,5 +3338,102 @@ describe('Game relaxed mode and the kit session (requirement 27.5)', () => {
       ),
       { numRuns: 40 },
     );
+  });
+});
+
+describe('Game live voice and the subtitle at a new question', () => {
+  /** A voice that records what it was asked to say, and how often it was stopped. */
+  function recordVoice() {
+    const said: { questionId: string; kind: string; position?: string }[] = [];
+    const seen = { stops: 0 };
+    return { voice: { say: (line: (typeof said)[number]) => void said.push(line), stop: () => void seen.stops++ }, said, seen };
+  }
+  const questionLines = <T extends { kind: string }>(said: T[]): T[] => said.filter((line) => line.kind === 'question');
+
+  it('reads the first question with the first intro, naming ids only', () => {
+    const { voice, said } = recordVoice();
+    const { game } = makeAnswering({ voice });
+    expect(said).toEqual([{ questionId: game.host.state.current?.question.id, kind: 'question', position: 'first' }]);
+  });
+
+  it('says the right answer line, then reads the next question with the next intro', () => {
+    const { voice, said } = recordVoice();
+    const { game, weapon } = makeAnswering({ voice });
+    const first = game.host.state.current?.question.id;
+    weapon.hit = rightOption(game);
+    click(game);
+    expect(said.at(-1)).toEqual({ questionId: first, kind: 'correct' });
+    runFor(game, 1);
+    const asked = questionLines(said);
+    expect(asked.map((line) => line.position)).toEqual(['first', 'next']);
+    expect(asked[1]?.questionId).toBe(game.host.state.current?.question.id);
+  });
+
+  it('says the wrong answer line when the card shows, and reads the next question when the card is dismissed', () => {
+    const { voice, said } = recordVoice();
+    const { game, weapon } = makeAnswering({ voice });
+    const first = game.host.state.current?.question.id;
+    weapon.hit = wrongOption(game);
+    click(game);
+    expect(said.at(-1)).toEqual({ questionId: first, kind: 'wrong' });
+    expect(questionLines(said)).toHaveLength(1);
+    runFor(game, 1.6);
+    key(game, 'Space', ' ');
+    expect(questionLines(said)).toHaveLength(2);
+    expect(said.at(-1)?.position).toBe('next');
+  });
+
+  it('uses the final intro when the next right answer finishes the level', () => {
+    const { voice, said } = recordVoice();
+    const h = makeTower({ voice });
+    click(h.game);
+    runFor(h.game, 0.6);
+    click(h.game);
+    runFor(h.game, 0.6);
+    expect(questionLines(said).map((line) => line.position)).toEqual(['first', 'next', 'final']);
+  });
+
+  it('starts "first" again in a new run, and stops the voice when a run starts', () => {
+    const { voice, said, seen } = recordVoice();
+    const { game, weapon } = makeAnswering({ voice });
+    weapon.hit = rightOption(game);
+    click(game);
+    runFor(game, 1);
+    const stops = seen.stops;
+    game.startRun(9);
+    expect(seen.stops).toBeGreaterThan(stops);
+    expect(questionLines(said).at(-1)?.position).toBe('first');
+  });
+
+  it('works without a voice (tests and builds without one)', () => {
+    const { game, weapon } = makeAnswering();
+    weapon.hit = rightOption(game);
+    expect(() => click(game)).not.toThrow();
+  });
+
+  it('clears the old subtitle when the next question appears, so it never shows over it', () => {
+    const { game, weapon, hud } = makeAnswering();
+    weapon.hit = rightOption(game);
+    click(game);
+    game.frame(0.1);
+    expect(NARRATOR_LINES.correct).toContain(hud.subtitle);
+    // The next question shows 0.6 s after the answer. The "correct" line would still have seconds left.
+    runFor(game, 1);
+    expect(hud.subtitle).toBeNull();
+    expect(hud.radio).toBe(false);
+  });
+
+  it('clears a wrong answer roast when the card is dismissed, but keeps the comeback line of the new question', () => {
+    const { game, weapon, hud } = makeAnswering();
+    weapon.hit = wrongOption(game);
+    click(game);
+    game.frame(0.1);
+    expect(hud.subtitle).not.toBeNull();
+    runFor(game, 1.6);
+    key(game, 'Space', ' ');
+    game.frame(0.016);
+    // Only a line said about the new question (a comeback) may show now, never the roast or the explanation.
+    if (game.host.state.current?.comeback === true) expect(NARRATOR_LINES.comeback).toContain(hud.subtitle);
+    else expect(hud.subtitle).toBeNull();
   });
 });

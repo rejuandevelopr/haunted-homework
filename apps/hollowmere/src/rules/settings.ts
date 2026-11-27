@@ -8,6 +8,8 @@ export interface Settings {
   /** 0 to 1. */
   readonly volume: number;
   readonly subtitles: boolean;
+  /** Mortimer's live voice (questions, right and wrong answers). Off keeps the subtitles only. */
+  readonly voice: boolean;
   readonly relaxed: boolean;
   /** Never true together with `relaxed`. */
   readonly midnight: boolean;
@@ -23,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   highContrast: false,
   volume: 0.7,
   subtitles: true,
+  voice: true,
   relaxed: false,
   midnight: false,
 };
@@ -62,6 +65,7 @@ export function parseSettings(raw: string | null): Settings {
     highContrast: booleanField(o.highContrast, DEFAULT_SETTINGS.highContrast),
     volume: numberField(o.volume, DEFAULT_SETTINGS.volume, 0, 1),
     subtitles: booleanField(o.subtitles, DEFAULT_SETTINGS.subtitles),
+    voice: booleanField(o.voice, DEFAULT_SETTINGS.voice),
     relaxed,
     midnight,
   };
@@ -74,6 +78,7 @@ export function serializeSettings(s: Settings): string {
     highContrast: s.highContrast,
     volume: s.volume,
     subtitles: s.subtitles,
+    voice: s.voice,
     relaxed: s.relaxed,
     midnight: s.midnight,
   });

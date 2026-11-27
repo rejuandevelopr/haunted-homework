@@ -4,6 +4,7 @@
   "outputDirectory": "apps/hollowmere/dist",
   "rewrites": [{ "source": "/studio", "destination": "/studio/index.html" }],
   "functions": {
-    "api/generate.js": { "maxDuration": 60 }
+    "api/generate.js": { "maxDuration": 60 },
+    "api/tts.js": { "maxDuration": 20 }
   }
 }

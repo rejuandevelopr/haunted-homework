@@ -11,7 +11,7 @@ describe('SettingsScreen relaxed mode switch (requirement 27.1)', () => {
   const code = readFileSync(path.join(SCREENS_DIR, 'SettingsScreen.ts'), 'utf8');
 
   it('has a "Relaxed mode" switch row that goes through the same onChange and withSetting as the other switches', () => {
-    expect(code).toContain("type BooleanSettingKey = 'subtitles' | 'highContrast' | 'relaxed';");
+    expect(code).toContain("type BooleanSettingKey = 'subtitles' | 'voice' | 'highContrast' | 'relaxed';");
     expect(code).toContain("switchRow('hlk-relaxed-label', 'Relaxed mode', 'relaxed')");
     expect(code).toContain('current = withSetting(current, key, !current[key]);');
     expect(code).toMatch(/panel\.append\([^)]*relaxedRow[^)]*\)/);

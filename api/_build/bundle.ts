@@ -31,6 +31,7 @@ export const ROUTES: readonly Route[] = [
   { entry: '_routes/generate.ts', out: 'generate.js' },
   { entry: '_routes/packSave.ts', out: 'pack/index.js' },
   { entry: '_routes/packLoad.ts', out: 'pack/[id].js' },
+  { entry: '_routes/tts.ts', out: 'tts.js' },
 ];
 
 const HEADER = [

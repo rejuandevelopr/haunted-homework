@@ -77,10 +77,10 @@ describe('AudioBus radio crackle (requirements 25.11, 25.12)', () => {
     expect(() => bus.narratorLine()).not.toThrow();
   });
 
-  it('uses no Licensed_Voice in this build, so the crackle is on by default', () => {
+  it('uses the ElevenLabs voice in this build, so the radio crackle is never loaded or played', () => {
     const bus = new AudioBus(0.7);
+    expect(crackleOf()).toBeUndefined();
     bus.unlock();
-    bus.narratorLine();
-    expect(crackleOf()?.plays).toBe(1);
+    expect(() => bus.narratorLine()).not.toThrow();
   });
 });

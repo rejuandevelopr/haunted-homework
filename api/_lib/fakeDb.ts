@@ -15,6 +15,8 @@ export class FakeDb implements Db {
   readonly calls: RecordedCall[] = [];
   readonly counters = new Map<string, { count: number; expiresAt: string }>();
   readonly packs = new Map<string, unknown>();
+  /** Voice clips by cache key, as base64 text (the form the API sends and reads). */
+  readonly clips = new Map<string, string>();
   failWith: Error | null = null;
 
   async query(text: string, params: readonly unknown[] = []): Promise<Row[]> {
@@ -25,7 +27,9 @@ export class FakeDb implements Db {
       const key = String(params[0]);
       const expiresAt = String(params[1]);
       const existing = this.counters.get(key);
-      const count = (existing?.count ?? 0) + 1;
+      // The voice character counter passes the amount as a third parameter; every other counter adds one.
+      const amount = params.length > 2 ? Number(params[2]) : 1;
+      const count = (existing?.count ?? 0) + amount;
       this.counters.set(key, { count, expiresAt: existing?.expiresAt ?? expiresAt });
       return [{ count }];
     }
@@ -38,6 +42,15 @@ export class FakeDb implements Db {
     if (text.includes('SELECT pack FROM packs')) {
       const id = String(params[0]);
       return this.packs.has(id) ? [{ pack: this.packs.get(id) }] : [];
+    }
+    if (text.includes('FROM tts_cache')) {
+      const clip = this.clips.get(String(params[0]));
+      return clip === undefined ? [] : [{ audio: clip }];
+    }
+    if (text.includes('INSERT INTO tts_cache')) {
+      const key = String(params[0]);
+      if (!this.clips.has(key)) this.clips.set(key, String(params[1]));
+      return [];
     }
     if (text.includes('DELETE FROM rate_limits')) {
       const before = String(params[0]);

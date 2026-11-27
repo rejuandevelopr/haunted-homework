@@ -43,6 +43,45 @@ describe('Narrator', () => {
     expect(a.say('candleOut')).toBe(linesA[0]);
   });
 
+  it('clearForNewQuestion drops the line on screen and the waiting lines, and keeps the lines about the new question', () => {
+    const narrator = new Narrator();
+    narrator.begin(3);
+    narrator.sayWrong('Because.', 'Because.');
+    const comeback = narrator.sayComeback();
+    narrator.step(0);
+    expect(narrator.line).not.toBe('');
+
+    narrator.clearForNewQuestion();
+    expect(narrator.line).toBe('');
+    const shown: string[] = [];
+    for (let guard = 0; guard < 20; guard++) {
+      const change = narrator.step(1000);
+      if (change === 1) shown.push(narrator.line);
+      if (change === -1) break;
+    }
+    expect(shown).toEqual([comeback]);
+
+    // Said once: the next new question has nothing left to keep.
+    narrator.clearForNewQuestion();
+    expect(narrator.step(0)).toBe(0);
+  });
+
+  it('clearForNewQuestion keeps the boss line of the new phase, and does not change which lines come next', () => {
+    const a = new Narrator();
+    const b = new Narrator();
+    a.begin(11);
+    b.begin(11);
+    a.say('correct');
+    const boss = a.sayBoss();
+    a.clearForNewQuestion();
+    a.step(0);
+    expect(a.line).toBe(boss);
+
+    b.say('correct');
+    b.sayBoss();
+    expect(a.say('candleOut')).toBe(b.say('candleOut'));
+  });
+
   /** Plays the queue out and returns every subtitle in the order it showed. */
   function drain(narrator: Narrator): string[] {
     const shown: string[] = [];

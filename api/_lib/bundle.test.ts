@@ -12,7 +12,7 @@ import { API_DIR, ROUTES, bundleRoute } from '../_build/bundle';
 const readOut = (out: string): string => readFileSync(resolve(API_DIR, out), 'utf8').replace(/\r\n/g, '\n');
 
 /** Settings the API reads. They are removed from the child's environment unless a test sets them. */
-const API_VARS = ['ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL', 'DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'IP_HASH_SALT', 'GENERATE_DAILY_CAP'];
+const API_VARS = ['ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL', 'DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'IP_HASH_SALT', 'GENERATE_DAILY_CAP', 'ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_MORTIMER', 'TTS_DAILY_CHAR_CAP'];
 
 /** Runs a script as an ES module in a fresh plain Node process and returns what it printed. */
 function runInNode(script: string, extraEnv: Record<string, string> = {}): string {
@@ -49,6 +49,7 @@ describe('generated route bundles', () => {
     expect(readOut('generate.js')).toContain('@anthropic-ai/sdk');
     expect(readOut('pack/index.js')).not.toContain('@anthropic-ai/sdk');
     expect(readOut('pack/[id].js')).not.toContain('@anthropic-ai/sdk');
+    expect(readOut('tts.js')).not.toContain('@anthropic-ai/sdk');
   });
 
   it('puts no secret value in a bundle', () => {
@@ -65,6 +66,7 @@ describe('generated route bundles, loaded by plain Node', () => {
     ['generate.js', ['POST']],
     ['pack/index.js', ['POST']],
     ['pack/[id].js', ['GET']],
+    ['tts.js', ['POST']],
   ] as const)('%s loads and exports exactly %j', (out, names) => {
     const printed = runInNode(`const m = await import(${JSON.stringify(url(out))}); console.log(JSON.stringify(Object.keys(m).sort()));`);
     expect(JSON.parse(printed)).toEqual([...names]);
@@ -79,6 +81,7 @@ describe('generated route bundles, loaded by plain Node', () => {
     const post = (out: string): string => script(out, `m.POST(new Request('https://x.test/api', { method: 'POST' }))`);
     expect(JSON.parse(runInNode(post('generate.js')))).toEqual({ status: 503, code: 'upstream_unavailable' });
     expect(JSON.parse(runInNode(post('pack/index.js')))).toEqual({ status: 503, code: 'upstream_unavailable' });
+    expect(JSON.parse(runInNode(post('tts.js')))).toEqual({ status: 503, code: 'upstream_unavailable' });
     expect(JSON.parse(runInNode(script('pack/[id].js', `m.GET(new Request('https://x.test/api/pack/AbCdEfGhIj'))`)))).toEqual({
       status: 503,
       code: 'upstream_unavailable',

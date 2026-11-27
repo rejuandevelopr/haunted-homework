@@ -1,6 +1,8 @@
 import type { QuestionPack } from '@hlk/kit';
 import { FogExp2, HemisphereLight, PerspectiveCamera, Scene, Timer } from 'three';
 import { AudioBus } from './audio/AudioBus';
+import { Voice } from './audio/Voice';
+import { playVoiceWithHowler } from './audio/voicePlayer';
 import { bundledLessons } from './content/lessons';
 import { AssetLoader } from './core/AssetLoader';
 import { Blaster } from './entities/Blaster';
@@ -285,6 +287,11 @@ export async function startGame(pack: QuestionPack, options: StartOptions = {}):
   window.addEventListener('pointerdown', unlockAudio, true);
   window.addEventListener('keydown', unlockAudio, true);
 
+  // Mortimer's live voice (POST /api/tts). Nothing is requested until the first line is spoken. Only a lesson the
+  // server knows (a bundled one or a saved pack) has a voice.
+  const voicePackId = options.remotePackId ?? options.bundledName ?? null;
+  const voice = voicePackId === null ? null : new Voice({ packId: voicePackId, enabled: settings.voice, play: playVoiceWithHowler });
+
   // The pointer lock hint shows in play while the mouse is not locked: the lock was refused, or the player
   // resumed with the keyboard (requirement 4.3). Keyboard play works either way.
   let lockPending = false;
@@ -405,6 +412,7 @@ export async function startGame(pack: QuestionPack, options: StartOptions = {}):
         saveSettings(storage, next);
         input.setSensitivity(LOOK_SENSITIVITY * next.sensitivity);
         audio.setVolume(next.volume);
+        voice?.setEnabled(next.voice);
       },
       // The sky goes back to night (or to the start time of a zone the dev `?zone=` chose); `zones.activate`
       // then puts the player at the spawn of that zone.
@@ -416,6 +424,7 @@ export async function startGame(pack: QuestionPack, options: StartOptions = {}):
     settings,
     dev,
     audio,
+    ...(voice !== null ? { voice } : {}),
   });
   game.router.attach(window, document);
 

@@ -19,7 +19,7 @@ export interface SettingsScreen {
 const SENSITIVITY_STEP = 0.05;
 
 /** The settings this screen switches on and off. */
-type BooleanSettingKey = 'subtitles' | 'highContrast' | 'relaxed';
+type BooleanSettingKey = 'subtitles' | 'voice' | 'highContrast' | 'relaxed';
 
 /** "1.25x" for a sensitivity of 1.25. */
 export function formatSensitivity(value: number): string {
@@ -120,12 +120,13 @@ export function showSettingsScreen(parent: HTMLElement, options: SettingsScreenO
     return row;
   };
   const subtitlesRow = switchRow('hlk-subtitles-label', 'Subtitles', 'subtitles');
+  const voiceRow = switchRow('hlk-voice-label', 'Voice', 'voice');
   const contrastRow = switchRow('hlk-contrast-label', 'High contrast answer signs', 'highContrast');
 
   const relaxedRow = switchRow('hlk-relaxed-label', 'Relaxed mode', 'relaxed');
 
   const back = createPlankButton('Back', options.onBack);
-  panel.append(sensitivityRow, volumeRow, subtitlesRow, contrastRow, relaxedRow, back);
+  panel.append(sensitivityRow, volumeRow, subtitlesRow, voiceRow, contrastRow, relaxedRow, back);
   root.append(panel);
   parent.appendChild(root);
   focusFirst(root);

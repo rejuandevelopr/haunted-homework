@@ -94,7 +94,8 @@ describe('sound cues', () => {
 
   it('keeps LICENSED_VOICE in step with ASSETS.md, and logs the crackle file there', () => {
     expect(assetsLogLicensedVoice(ASSETS_MD)).toBe(LICENSED_VOICE !== null);
-    expect(shouldCrackle(LICENSED_VOICE)).toBe(true);
+    expect(LICENSED_VOICE).toContain('ElevenLabs');
+    expect(shouldCrackle(LICENSED_VOICE)).toBe(false);
     expect(existsSync(path.join(AUDIO_DIR, CRACKLE_FILE))).toBe(true);
     expect(ASSETS_MD).toContain('`apps/hollowmere/public/audio/' + CRACKLE_FILE + '`');
   });

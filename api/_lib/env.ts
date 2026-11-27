@@ -33,6 +33,37 @@ export function readVars(source: Readonly<Record<string, string | undefined>>, n
 /** Raised when a required variable is missing or malformed. The message holds names only. */
 export class EnvError extends Error {}
 
+/** Settings of the voice route. */
+export interface TtsEnv {
+  readonly elevenLabsApiKey: string;
+  readonly voiceId: string;
+  readonly databaseUrl: string;
+  readonly ipHashSalt: string;
+  /** Most characters sent to ElevenLabs per UTC day, for all clients. 0 turns new voice clips off. */
+  readonly dailyCharCap: number;
+}
+
+/** An ElevenLabs voice id is letters and digits. It goes into a URL path, so nothing else is accepted. */
+const VOICE_ID_PATTERN = /^[A-Za-z0-9]{8,64}$/;
+
+/**
+ * @param source An environment object, normally `process.env`.
+ * @throws EnvError when a variable is missing, `ELEVENLABS_VOICE_MORTIMER` is not a plain id, or
+ *   `TTS_DAILY_CHAR_CAP` is not a whole number of 0 or more. Values never appear in the message.
+ */
+export function readTtsEnv(source: Readonly<Record<string, string | undefined>>): TtsEnv {
+  const vars = readVars(source, ['ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_MORTIMER', 'DATABASE_URL', 'IP_HASH_SALT', 'TTS_DAILY_CHAR_CAP']);
+  if (!VOICE_ID_PATTERN.test(vars.ELEVENLABS_VOICE_MORTIMER ?? '')) throw new EnvError('ELEVENLABS_VOICE_MORTIMER must be a voice id of letters and digits');
+  if (!/^\d{1,9}$/.test(vars.TTS_DAILY_CHAR_CAP ?? '')) throw new EnvError('TTS_DAILY_CHAR_CAP must be a whole number of 0 or more');
+  return {
+    elevenLabsApiKey: vars.ELEVENLABS_API_KEY ?? '',
+    voiceId: vars.ELEVENLABS_VOICE_MORTIMER ?? '',
+    databaseUrl: vars.DATABASE_URL ?? '',
+    ipHashSalt: vars.IP_HASH_SALT ?? '',
+    dailyCharCap: Number(vars.TTS_DAILY_CHAR_CAP),
+  };
+}
+
 /**
  * @param source An environment object, normally `process.env`.
  * @throws EnvError when a required variable is missing, or `GENERATE_DAILY_CAP` is not a whole number of 0 or more.

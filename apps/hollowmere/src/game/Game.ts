@@ -14,6 +14,7 @@ import {
   type QuestionType,
   type SessionLogEntry,
 } from '@hlk/kit';
+import type { GameVoice } from '../audio/Voice';
 import type { DevTools } from '../debug/devTools';
 import type { CryptOpening } from '../entities/CryptDoors';
 import type { PlayerController } from '../entities/PlayerController';
@@ -40,7 +41,7 @@ import * as enemyDirectorRules from '../rules/enemyDirector';
 import * as hitFeedbackRules from '../rules/hitFeedback';
 import { COLLAPSE_RADIUS } from '../rules/skeletonBrain';
 import type { SoundCue } from '../rules/soundCues';
-import { LEVEL_ZONES, ZONES, type ZoneId } from '../rules/zones';
+import { LEVEL_ZONES, TOTAL_QUOTA, ZONES, type ZoneId } from '../rules/zones';
 import { createTargetSet, TargetKind, type TargetSet } from '../rules/hitscan';
 import type { WispArea, WispPoint } from '../rules/wispPath';
 import * as zoneTransitionRules from '../rules/zoneTransition';
@@ -359,6 +360,8 @@ export interface GameContext {
   readonly lamps?: GameLamps;
   /** The sound. Optional, so tests and builds without audio can leave it out. */
   readonly audio?: GameAudio;
+  /** Mortimer's live voice: the question, a right answer and a wrong answer. Optional, so tests and builds without it stay silent. */
+  readonly voice?: GameVoice;
   /** The white hit flash of the shot target. Optional, so tests without a scene can leave it out. */
   readonly hitFlash?: GameHitFlash;
   readonly renderer: Pick<Renderer, 'render'>;
@@ -440,6 +443,9 @@ export class Game {
   private readonly timeOfDay: GameTimeOfDay | null;
   private readonly lamps: GameLamps | null;
   private readonly audio: GameAudio | null;
+  private readonly voice: GameVoice | null;
+  /** Questions shown in this run. The first one gets the "First question." intro. */
+  private questionsShown = 0;
   private readonly hitFlash: GameHitFlash | null;
   /** The real time timers of the hit flash, the hit marker and the candle bar flash (requirements 24.1, 24.8). */
   private readonly feedback = hitFeedbackRules.createHitFeedback();
@@ -541,6 +547,7 @@ export class Game {
     this.timeOfDay = context.timeOfDay ?? null;
     this.lamps = context.lamps ?? null;
     this.audio = context.audio ?? null;
+    this.voice = context.voice ?? null;
     this.hitFlash = context.hitFlash ?? null;
 
     const routerHost: InputRouterHost = {
@@ -816,6 +823,7 @@ export class Game {
     this.shotCount = 0;
     this.lastHit = -1;
     // The first question of the run, with its wisps and the world parchment.
+    this.questionsShown = 0;
     this.presenter?.begin(seed);
     this.presentCurrent();
     // The HUD shows the new run at once, before the next frame.
@@ -856,6 +864,15 @@ export class Game {
   private presentCurrent(): void {
     const current = this.host.state.current;
     const zoneIndex = this.runProgress.zoneIndex;
+    // A new question: no old subtitle stays over it (the lines about this question itself, comeback and boss, show),
+    // and Mortimer reads it. The voice never waits: the clip loads while play goes on.
+    this.narrator.clearForNewQuestion();
+    this.subtitleText = null;
+    this.crackleDue = false;
+    if (current !== null) {
+      this.voice?.say({ questionId: current.question.id, kind: 'question', position: this.questionPosition() });
+      this.questionsShown += 1;
+    }
     if (current !== null && ZONES[zoneIndex].id === 'crypt') {
       const station = routeQuestion(this.crypt, current.question.type);
       this.cryptStation = station;
@@ -864,6 +881,15 @@ export class Game {
     }
     this.cryptStation = null;
     this.presenter?.present(current, this.anchorFor(zoneIndex));
+  }
+
+  /**
+   * The intro of the question about to show: "first" for the first question of the run, "final" when the next right
+   * answer finishes the level, "next" for all others.
+   */
+  private questionPosition(): 'first' | 'next' | 'final' {
+    if (this.questionsShown === 0) return 'first';
+    return this.runProgress.quotaAnswers >= TOTAL_QUOTA - 1 ? 'final' : 'next';
   }
 
   /** The present anchor of a zone: its world's wisp area when it has one, else the look test street's. */
@@ -1345,6 +1371,7 @@ export class Game {
       // A solved puzzle bursts at its middle and stays on screen, locked, until the next question shows.
       if (this.wisps?.resolveCorrect(option, at) || this.presenter?.answerPoint(at)) this.vfx?.burstCorrect(at.x, at.y, at.z);
       this.audio?.play('correct');
+      this.voice?.say({ questionId: question.id, kind: 'correct' });
       // Every skeleton within 10 m collapses into a bone pile, and the answer that meets a zone quota
       // collapses all of them, so the zone is empty when the burst ends (requirements 7.5, 10.8, 10.12).
       if (this.skeletons !== null) {
@@ -1362,6 +1389,7 @@ export class Game {
     if (this.wisps?.resolveWrong(option, at) || this.presenter?.answerPoint(at)) this.vfx?.puffWrong(at.x, at.y, at.z);
     this.presenter?.resetPuzzle();
     this.audio?.play('wrong');
+    this.voice?.say({ questionId: question.id, kind: 'wrong' });
     cardLockRules.show(this.cardLock);
     this.card?.show(buildCardContent(question, entry.feedback));
     this.dispatch({ type: 'wrongAnswer' });
@@ -1465,6 +1493,7 @@ export class Game {
 
   /** Removes the sprites, the card and a waiting next question (a new run, back to the title). */
   private clearFeedback(): void {
+    this.voice?.stop();
     this.nextQuestionIn = 0;
     this.zoneCompleteQueued = false;
     this.levelCompleteQueued = false;

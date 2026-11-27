@@ -9,9 +9,17 @@ describe('settings', () => {
       highContrast: false,
       volume: 0.7,
       subtitles: true,
+      voice: true,
       relaxed: false,
       midnight: false,
     });
+  });
+
+  it('saves the voice switch, and settings saved before it existed keep the voice on', () => {
+    expect(parseSettings(serializeSettings({ ...DEFAULT_SETTINGS, voice: false })).voice).toBe(false);
+    expect(parseSettings('{"volume":0.2}').voice).toBe(true);
+    expect(parseSettings('{"voice":"no"}').voice).toBe(true);
+    expect(withSetting(DEFAULT_SETTINGS, 'voice', false).voice).toBe(false);
   });
 
   it('gives the defaults for missing, broken or non object text', () => {

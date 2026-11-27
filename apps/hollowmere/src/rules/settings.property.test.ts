@@ -17,6 +17,7 @@ const arbSettings: fc.Arbitrary<Settings> = fc
     highContrast: fc.boolean(),
     volume: fc.double({ min: 0, max: 1, noNaN: true }),
     subtitles: fc.boolean(),
+    voice: fc.boolean(),
     relaxed: fc.boolean(),
     midnight: fc.boolean(),
   })

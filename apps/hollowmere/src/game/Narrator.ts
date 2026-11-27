@@ -13,11 +13,25 @@ export class Narrator {
   /** Kit generator state. Replay: the same seed gives the same lines in the same order. */
   private state = 0;
   private queue: SubtitleQueue = createSubtitleQueue();
+  /** Lines said about the question that comes next (comeback and boss). `clearForNewQuestion` keeps them. */
+  private readonly aboutNext: string[] = [];
 
   /** A new run: the generator starts from the run seed and the queue is empty. */
   begin(seed: number): void {
     this.state = seedToState(seed);
     this.queue = createSubtitleQueue();
+    this.aboutNext.length = 0;
+  }
+
+  /**
+   * A new question appears: the line on screen and every waiting line go, so a line about the last answer never
+   * shows over the next question. Lines said about the new question itself (comeback, boss) stay and show now.
+   * The generator state is untouched, so the same seed still gives the same lines.
+   */
+  clearForNewQuestion(): void {
+    this.queue = createSubtitleQueue();
+    for (const line of this.aboutNext) enqueue(this.queue, line);
+    this.aboutNext.length = 0;
   }
 
   /** Picks one line of the category with `pickLine`, queues it as a subtitle, and returns it. */
@@ -57,12 +71,16 @@ export class Narrator {
 
   /** The kit picked a comeback question (requirement 25.4). */
   sayComeback(): string {
-    return this.say('comeback');
+    const line = this.say('comeback');
+    this.aboutNext.push(line);
+    return line;
   }
 
   /** Zone 4 starts, or a boss phase changes (requirement 25.5). */
   sayBoss(): string {
-    return this.say('boss');
+    const line = this.say('boss');
+    this.aboutNext.push(line);
+    return line;
   }
 
   /** The results open (requirement 25.6). */
